@@ -77,6 +77,27 @@ public static class AppMenu
         }));
         menu.Items.Add(category);
 
+        var color = new MenuFlyoutSubItem { Text = "Name color", Icon = Glyph("\uE790") };
+        var colors = items.Select(i => i.NameColor).Distinct().ToList();
+        AddColor("Default", null, "\uE8D2");
+        foreach (var (name, hex) in Theme.Presets) AddColor(name, hex, "\uEA3B");
+        color.Items.Add(new MenuFlyoutSeparator());
+        color.Items.Add(Item("More colors…", "\uE710", async () =>
+        {
+            var current = Theme.ParseHex(items[0].NameColor, Theme.ResolveAccent(host.Settings.Current));
+            if (await ColorDialog.AskAsync(root, one is null ? "Color of these names" : $"Color of \u201C{one.Name}\u201D", current) is { } hex) library.SetNameColor(ids, hex);
+        }));
+        menu.Items.Add(color);
+
+        void AddColor(string text, string? hex, string glyph)
+        {
+            var icon = Glyph(glyph);
+            if (hex is not null) icon.Foreground = new SolidColorBrush(Theme.ParseHex(hex, default));
+            var radio = new RadioMenuFlyoutItem { Text = text, GroupName = "nameColor", IsChecked = colors.Count == 1 && colors[0] == hex, Icon = icon };
+            radio.Click += (_, _) => library.SetNameColor(ids, hex);
+            color.Items.Add(radio);
+        }
+
         if (host.Apps.View is { Kind: ViewKind.Collection, Id: { } current })
             menu.Items.Add(Item("Take out of this collection", "\uE738", () => library.RemoveFromCollection(current, ids)));
 

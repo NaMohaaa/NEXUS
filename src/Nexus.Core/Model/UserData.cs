@@ -12,6 +12,8 @@ public sealed record AppUserData
     public string? Name { get; init; }
     public string? CategoryId { get; init; }
     public string? IconPath { get; init; }
+    /// <summary>#RRGGBB for its name; null for the colour of the theme.</summary>
+    public string? NameColor { get; init; }
     public string? Target { get; init; }
     public string? Arguments { get; init; }
     public string? WorkingDirectory { get; init; }

@@ -61,14 +61,14 @@
                 <StackPanel Padding="0,6,0,12">
                     <ItemsRepeater x:Name="MainNavList" ItemTemplate="{StaticResource NavTemplate}" />
                     <Grid x:Name="CollectionsHeader" Margin="20,18,12,4" Height="28">
-                        <TextBlock Text="Collections" Style="{StaticResource NxCaption}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock Text="Collections" Style="{StaticResource NxCaption}" Foreground="{ThemeResource NxSidebarBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
                         <Button Style="{StaticResource NxGhostButton}" Width="28" Height="28" MinWidth="28" Padding="0" HorizontalAlignment="Right" Click="OnNewCollection" ToolTipService.ToolTip="New collection" AutomationProperties.Name="New collection">
                             <FontIcon Glyph="&#xE710;" FontSize="12" />
                         </Button>
                     </Grid>
                     <ItemsRepeater x:Name="CollectionNavList" ItemTemplate="{StaticResource NavTemplate}" />
                     <Grid x:Name="CategoriesHeader" Margin="20,14,12,4" Height="28">
-                        <TextBlock Text="Categories" Style="{StaticResource NxCaption}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock Text="Categories" Style="{StaticResource NxCaption}" Foreground="{ThemeResource NxSidebarBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
                         <Button Style="{StaticResource NxGhostButton}" Width="28" Height="28" MinWidth="28" Padding="0" HorizontalAlignment="Right" Click="OnNewCategory" ToolTipService.ToolTip="New category" AutomationProperties.Name="New category">
                             <FontIcon Glyph="&#xE710;" FontSize="12" />
                         </Button>

@@ -71,6 +71,8 @@ public sealed class LibraryService : ILibraryService, IDisposable
         };
     }));
 
+    public void SetNameColor(IReadOnlyList<string> appIds, string? color) => EditApps(appIds, u => u with { NameColor = LibraryRules.HexColor(color) });
+
     public void SetCategory(IReadOnlyList<string> appIds, string? categoryId) => Mutate(d =>
     {
         var category = LibraryRules.KnownCategory(categoryId, d.CustomCategories);

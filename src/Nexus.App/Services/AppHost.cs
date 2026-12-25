@@ -98,6 +98,7 @@ public sealed class AppHost
     {
         var clock = Stopwatch.StartNew();
         Theme.ApplyAccent(Theme.ResolveAccent(_settings.Current));
+        Theme.ApplyLabels(_settings.Current);
 
         var cached = Catalog.LoadCache();
         _knownEntries = Catalog.Current.Entries;
@@ -299,6 +300,7 @@ public sealed class AppHost
         var old = _applied;
         _applied = s;
         if (old.Accent != s.Accent) Theme.ApplyAccent(Theme.ResolveAccent(s));
+        if (old.HeadingColor != s.HeadingColor || old.SidebarColor != s.SidebarColor) Theme.ApplyLabels(s);
         if (old.Theme != s.Theme || old.Backdrop != s.Backdrop || old.DesktopMode != s.DesktopMode)
         {
             _main?.ApplyAppearance(s);

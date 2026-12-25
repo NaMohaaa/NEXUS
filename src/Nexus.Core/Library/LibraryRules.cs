@@ -119,6 +119,7 @@ internal static class LibraryRules
         Name = Blank(u.Name),
         CategoryId = KnownCategory(u.CategoryId, custom),
         IconPath = Blank(u.IconPath),
+        NameColor = HexColor(u.NameColor),
         Target = Blank(u.Target),
         Arguments = Blank(u.Arguments),
         WorkingDirectory = Blank(u.WorkingDirectory),

@@ -3,6 +3,12 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Nexus.App.Controls">
+    <UserControl.Resources>
+        <!-- The choice "as the theme has it": an empty ring next to the filled dots. -->
+        <Style x:Key="ThemeColorDot" TargetType="Ellipse">
+            <Setter Property="Stroke" Value="{ThemeResource NxTextMutedBrush}" />
+        </Style>
+    </UserControl.Resources>
     <ScrollViewer x:Name="Scroller" HorizontalScrollMode="Disabled" Padding="28,20,28,0">
         <Grid>
         <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="860" /></Grid.ColumnDefinitions>
@@ -20,6 +26,14 @@
                     <Border Style="{StaticResource NxDivider}" />
                     <controls:SettingRow Glyph="&#xE790;" Header="Accent color" Description="Used for selection, highlights and switches.">
                         <StackPanel Orientation="Horizontal" Spacing="2" x:Name="AccentRow" />
+                    </controls:SettingRow>
+                    <Border Style="{StaticResource NxDivider}" />
+                    <controls:SettingRow Glyph="&#xE8A0;" Header="Sidebar color" Description="Home, Favorites, collections and categories on the left.">
+                        <StackPanel Orientation="Horizontal" Spacing="2" x:Name="SidebarColorRow" />
+                    </controls:SettingRow>
+                    <Border Style="{StaticResource NxDivider}" />
+                    <controls:SettingRow Glyph="&#xE8D2;" Header="Heading color" Description="Page and section titles. To color a single app's name, right-click the app.">
+                        <StackPanel Orientation="Horizontal" Spacing="2" x:Name="HeadingColorRow" />
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
                     <controls:SettingRow x:Name="BackdropRow" Glyph="&#xEF1F;" Header="Window material" Description="Mica picks up your wallpaper once and costs nothing. Acrylic blurs what is behind the window. Solid is plain.">

@@ -37,6 +37,8 @@ public sealed partial class AppItem : Observable
     public ResolvedApp App { get; private set; }
     public string Id => App.Id;
     public string Name => App.Name;
+    /// <summary>#RRGGBB, or null for the colour of the theme.</summary>
+    public string? NameColor => App.User.NameColor;
     public bool IsFavorite => App.User.Favorite;
     public bool IsHidden => App.User.Hidden;
     public bool IsNew => _isNew;
@@ -91,7 +93,7 @@ public sealed partial class AppItem : Observable
         if (_isNew != isNew) { _isNew = isNew; Raise(nameof(IsNew)); Raise(nameof(NewVisibility)); }
         if (changed)
         {
-            Raise(nameof(Name)); Raise(nameof(Subtitle)); Raise(nameof(Publisher)); Raise(nameof(CategoryName)); Raise(nameof(LastUsed));
+            Raise(nameof(Name)); Raise(nameof(NameColor)); Raise(nameof(Subtitle)); Raise(nameof(Publisher)); Raise(nameof(CategoryName)); Raise(nameof(LastUsed));
             Raise(nameof(Tooltip)); Raise(nameof(IsFavorite)); Raise(nameof(FavoriteVisibility)); Raise(nameof(IsHidden)); Raise(nameof(Dim));
             Raise(nameof(Monogram)); Raise(nameof(MonogramBrush));
         }

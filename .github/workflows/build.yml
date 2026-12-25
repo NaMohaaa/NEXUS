@@ -1,4 +1,5 @@
 # Builds NEXUS, then installs, uses and removes it on Windows machines that have never seen it.
+# If all of that works and <Version> in Directory.Build.props is new, it is published. NEXUS offers it to everybody from then on.
 name: Build
 on:
   push:
@@ -68,3 +69,26 @@ jobs:
         with:
           name: result-${{ matrix.os }}-${{ matrix.culture }}
           path: result
+
+  release:
+    needs: [test, try]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: installer
+          path: setup
+      - name: Publish, if this version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n "s:.*<Version>\(.*\)</Version>.*:\1:p" Directory.Build.props)
+          if gh release view "v$version" > /dev/null 2>&1; then echo "$version is already published."; exit 0; fi
+          setup="setup/NEXUS-Setup-$version.exe"
+          sh tools/release-notes.sh "$version" "$setup" > notes.md
+          gh release create "v$version" "$setup" --target "$GITHUB_SHA" --title "NEXUS $version" --notes-file notes.md --latest

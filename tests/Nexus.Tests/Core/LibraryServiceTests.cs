@@ -46,6 +46,17 @@ public sealed class LibraryServiceTests : IDisposable
     }
 
     [Fact]
+    public void A_name_color_survives_a_restart_and_editing_the_details_until_it_is_taken_back()
+    {
+        _library.SetNameColor(["a", "b"], "#e86aa6");
+        _library.SetEdits("a", NoEdits);
+        using (var again = Reopen()) Assert.Equal("#E86AA6", again.Get("a").NameColor);
+        _library.SetNameColor(["a"], null);
+        _library.SetNameColor(["b"], "pink");
+        Assert.Empty(_library.Data.Apps);
+    }
+
+    [Fact]
     public void Removing_a_favorite_and_adding_it_again_puts_it_last()
     {
         foreach (var id in new[] { "a", "b" }) _library.SetFavorite(id, true);

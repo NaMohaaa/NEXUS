@@ -22,6 +22,8 @@ public static class Theme
     private static readonly string[] FillBrushes = ["AccentFillColorDefaultBrush", "AccentFillColorSecondaryBrush", "AccentFillColorTertiaryBrush"];
     private static readonly string[] TextBrushes = ["AccentTextFillColorPrimaryBrush", "AccentTextFillColorSecondaryBrush", "AccentTextFillColorTertiaryBrush"];
 
+    private static readonly Dictionary<string, SolidColorBrush> LabelBrushes = [];
+
     private static ElementTheme _shown = ElementTheme.Dark;
 
     public static ElementTheme ToElementTheme(ThemeMode mode) => mode switch
@@ -77,6 +79,37 @@ public static class Theme
         }
     }
 
+    /// <summary>The colours the user chose for headings and the sidebar, or the ones of the theme. A contrast theme keeps its own.</summary>
+    public static void ApplyLabels(NexusSettings settings)
+    {
+        foreach (var (key, dictionary) in ThemeDictionaries(Application.Current.Resources))
+        {
+            if (key == "HighContrast") continue;
+            Label("NxHeadingBrush", settings.HeadingColor, "NxTextBrush");
+            Label("NxSidebarBrush", settings.SidebarColor, "NxTextMutedBrush");
+            Label("NxSidebarActiveBrush", settings.SidebarColor, "NxTextBrush");
+
+            void Label(string brush, string? hex, string standard)
+            {
+                if (!dictionary.TryGetValue(standard, out var value) || value is not SolidColorBrush own) return;
+                Paint(dictionary, brush, hex is null ? own.Color : EnsureContrast(ParseHex(hex, own.Color), dark: key != "Light"));
+            }
+        }
+    }
+
+    /// <summary>One brush per colour, shared by every name that has it and repainted when the theme changes.</summary>
+    public static SolidColorBrush LabelBrush(string hex)
+    {
+        if (!LabelBrushes.TryGetValue(hex, out var brush)) LabelBrushes[hex] = brush = new SolidColorBrush(LabelColor(hex));
+        return brush;
+    }
+
+    private static Color LabelColor(string hex)
+    {
+        var standard = ((SolidColorBrush)Brush("NxTextBrush")).Color;
+        return SystemAppearance.IsHighContrast() ? standard : EnsureContrast(ParseHex(hex, standard), _shown != ElementTheme.Light);
+    }
+
     public static Color OnAccent(Color accent) =>
         Luminance(accent) > 0.42 ? Color.FromArgb(255, 0x10, 0x13, 0x1A) : Color.FromArgb(255, 255, 255, 255);
 
@@ -96,6 +129,7 @@ public static class Theme
         if (window.Content is not FrameworkElement root) return;
         var theme = ToElementTheme(settings.Theme);
         root.RequestedTheme = _shown = theme;
+        foreach (var (hex, brush) in LabelBrushes) brush.Color = LabelColor(hex);
 
         var bar = window.AppWindow.TitleBar;
         bar.PreferredTheme = theme == ElementTheme.Dark

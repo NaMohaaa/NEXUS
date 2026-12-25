@@ -22,6 +22,9 @@ public sealed record NexusSettings
     public ThemeMode Theme { get; init; } = ThemeMode.Dark;
     /// <summary>"system" or #RRGGBB.</summary>
     public string Accent { get; init; } = "#5B8CFF";
+    /// <summary>#RRGGBB, or null for the colour of the theme.</summary>
+    public string? SidebarColor { get; init; }
+    public string? HeadingColor { get; init; }
     public BackdropMode Backdrop { get; init; } = BackdropMode.Mica;
     public bool Animations { get; init; } = true;
     public IconScale IconScale { get; init; } = IconScale.Medium;

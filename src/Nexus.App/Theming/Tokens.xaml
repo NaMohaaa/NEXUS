@@ -1,7 +1,7 @@
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- Every colour NEXUS paints with. The three Accent brushes are recoloured at run time by Theme.ApplyAccent. -->
+    <!-- Every colour NEXUS paints with. The Accent brushes are recoloured at run time by Theme.ApplyAccent, the Heading and Sidebar brushes by Theme.ApplyLabels. -->
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Default">
             <SolidColorBrush x:Key="NxBaseBrush" Color="#0F1115" />
@@ -14,6 +14,9 @@
             <SolidColorBrush x:Key="NxTextBrush" Color="#F3F5F9" />
             <SolidColorBrush x:Key="NxTextMutedBrush" Color="#A9B0BE" />
             <SolidColorBrush x:Key="NxTextFaintBrush" Color="#7F8797" />
+            <SolidColorBrush x:Key="NxHeadingBrush" Color="#F3F5F9" />
+            <SolidColorBrush x:Key="NxSidebarBrush" Color="#A9B0BE" />
+            <SolidColorBrush x:Key="NxSidebarActiveBrush" Color="#F3F5F9" />
             <SolidColorBrush x:Key="NxPopupBrush" Color="#F21B1E25" />
             <SolidColorBrush x:Key="NxDangerBrush" Color="#FF7A70" />
             <SolidColorBrush x:Key="NxAccentBrush" Color="#5B8CFF" />
@@ -33,6 +36,9 @@
             <SolidColorBrush x:Key="NxTextBrush" Color="#171A21" />
             <SolidColorBrush x:Key="NxTextMutedBrush" Color="#4E5666" />
             <SolidColorBrush x:Key="NxTextFaintBrush" Color="#697184" />
+            <SolidColorBrush x:Key="NxHeadingBrush" Color="#171A21" />
+            <SolidColorBrush x:Key="NxSidebarBrush" Color="#4E5666" />
+            <SolidColorBrush x:Key="NxSidebarActiveBrush" Color="#171A21" />
             <SolidColorBrush x:Key="NxPopupBrush" Color="#F7FFFFFF" />
             <SolidColorBrush x:Key="NxDangerBrush" Color="#C4322A" />
             <SolidColorBrush x:Key="NxAccentBrush" Color="#5B8CFF" />
@@ -52,6 +58,9 @@
             <SolidColorBrush x:Key="NxTextBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="NxTextMutedBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="NxTextFaintBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="NxHeadingBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="NxSidebarBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="NxSidebarActiveBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="NxPopupBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="NxDangerBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="NxAccentBrush" Color="{ThemeResource SystemColorHighlightColor}" />

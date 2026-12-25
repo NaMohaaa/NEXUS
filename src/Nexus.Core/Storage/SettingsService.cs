@@ -58,6 +58,8 @@ internal static class SettingsRules
         Schema = NexusSettings.CurrentSchema,
         Theme = Defined(s.Theme, fallback.Theme),
         Accent = Accent(s.Accent) ?? fallback.Accent,
+        SidebarColor = LibraryRules.HexColor(s.SidebarColor),
+        HeadingColor = LibraryRules.HexColor(s.HeadingColor),
         Backdrop = Defined(s.Backdrop, fallback.Backdrop),
         IconScale = Defined(s.IconScale, fallback.IconScale),
         Layout = Defined(s.Layout, fallback.Layout),

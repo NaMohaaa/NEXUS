@@ -102,6 +102,8 @@ public interface ILibraryService
     void SetHidden(string appId, bool hidden);
     void SetRemoved(string appId, bool removed);
     void SetEdits(string appId, AppEdits edits);
+    /// <summary>#RRGGBB, or null for the colour of the theme.</summary>
+    void SetNameColor(IReadOnlyList<string> appIds, string? color);
     void SetCategory(IReadOnlyList<string> appIds, string? categoryId);
     void SetCustomOrder(IReadOnlyList<string> appIds);
     void RecordLaunch(string appId, DateTimeOffset when);

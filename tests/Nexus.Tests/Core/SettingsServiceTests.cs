@@ -158,6 +158,18 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.Equal(expected, service.Current.Accent);
     }
 
+    [Theory]
+    [InlineData(" #00ff7a ", "#00FF7A")]
+    [InlineData("red", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void Label_colors_are_a_color_or_left_to_the_theme(string? given, string? expected)
+    {
+        using var service = new SettingsService(_data.Paths);
+        service.Update(s => s with { SidebarColor = given, HeadingColor = given });
+        Assert.Equal((expected, expected), (service.Current.SidebarColor, service.Current.HeadingColor));
+    }
+
     [Fact]
     public void A_bad_update_keeps_the_previous_value_rather_than_the_default()
     {

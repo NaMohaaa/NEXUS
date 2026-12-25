@@ -31,7 +31,9 @@ public sealed partial class SettingsView : UserControl
         _host = host;
         _loading = true;
         InitializeComponent();
-        BuildAccents();
+        BuildSwatches(AccentRow, "accent color", ("Windows accent", "system"), s => s.Accent, (s, c) => s with { Accent = c });
+        BuildSwatches(SidebarColorRow, "sidebar color", ("Default", ""), s => s.SidebarColor ?? "", (s, c) => s with { SidebarColor = c });
+        BuildSwatches(HeadingColorRow, "heading color", ("Default", ""), s => s.HeadingColor ?? "", (s, c) => s with { HeadingColor = c });
         var version = Assembly.GetExecutingAssembly().GetName().Version;
         AboutText.Text = $"NEXUS {version?.ToString(3)} · Works offline, sends nothing anywhere";
         DataRow.Description = host.Paths.Root;
@@ -79,7 +81,9 @@ public sealed partial class SettingsView : UserControl
 
         var helpers = _host.Catalog.Current.Entries.Count(e => e.IsHelper);
         HelpersRow.Description = helpers == 0 ? "" : $"{helpers} were found and set aside.";
-        SyncAccents();
+        SyncSwatches(AccentRow, s.Accent);
+        SyncSwatches(SidebarColorRow, s.SidebarColor ?? "");
+        SyncSwatches(HeadingColorRow, s.HeadingColor ?? "");
         LoadHotkey();
         LoadScan();
         LoadTidy();
@@ -125,45 +129,49 @@ public sealed partial class SettingsView : UserControl
         Load();
     }
 
-    // ---- Accent ------------------------------------------------------------------------------
+    // ---- Colors ------------------------------------------------------------------------------
 
-    private void BuildAccents()
+    /// <param name="what">For screen readers: three rows have the same colours.</param>
+    /// <param name="own">The choice that is no fixed colour, and how it is stored.</param>
+    private void BuildSwatches(StackPanel row, string what, (string Name, string Value) own, Func<NexusSettings, string> get, Func<NexusSettings, string, NexusSettings> set)
     {
         foreach (var (name, hex) in Theme.Presets) AddSwatch(name, hex, Theme.ParseHex(hex, default));
-        AddSwatch("Windows accent", "system", Theme.ParseHex(SystemAppearance.AccentHex(), default));
+        AddSwatch(own.Name, own.Value, own.Value == "system" ? Theme.ParseHex(SystemAppearance.AccentHex(), default) : null);
 
-        var picker = new ColorPicker { IsAlphaEnabled = false, IsColorChannelTextInputVisible = false, ColorSpectrumShape = ColorSpectrumShape.Ring, IsMoreButtonVisible = false };
+        var picker = ColorDialog.Picker();
         var apply = new Button { Content = "Use this color", Style = (Style)Application.Current.Resources["AccentButtonStyle"], HorizontalAlignment = HorizontalAlignment.Stretch, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 10, 0, 0) };
         var flyout = new Flyout { Content = new StackPanel { Children = { picker, apply } } };
-        flyout.Opening += (_, _) => picker.Color = Theme.ResolveAccent(_host.Settings.Current);
-        apply.Click += (_, _) => { _host.Settings.Update(s => s with { Accent = Theme.ToHex(picker.Color) }); flyout.Hide(); };
+        flyout.Opening += (_, _) => picker.Color = Theme.ParseHex(get(_host.Settings.Current), Theme.ResolveAccent(_host.Settings.Current));
+        apply.Click += (_, _) => { _host.Settings.Update(s => set(s, Theme.ToHex(picker.Color))); flyout.Hide(); };
         var custom = new Button { Width = 30, Height = 30, Padding = new Thickness(0), CornerRadius = new CornerRadius(15), Flyout = flyout, Tag = "custom", Content = new FontIcon { Glyph = "\uE710", FontSize = 11 } };
-        AutomationProperties.SetName(custom, "Custom color");
+        AutomationProperties.SetName(custom, $"Custom {what}");
         ToolTipService.SetToolTip(custom, "Custom color");
-        AccentRow.Children.Add(custom);
+        row.Children.Add(custom);
 
-        void AddSwatch(string name, string value, global::Windows.UI.Color color)
+        void AddSwatch(string name, string value, global::Windows.UI.Color? color)
         {
+            var dot = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 18, Height = 18 };
+            if (color is { } fill) dot.Fill = new SolidColorBrush(fill);
+            else (dot.Style, dot.StrokeThickness) = ((Style)Resources["ThemeColorDot"], 2);
             var button = new Button
             {
                 Width = 30, Height = 30, Padding = new Thickness(0), CornerRadius = new CornerRadius(15), Tag = value,
                 Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new Thickness(2),
-                Content = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 18, Height = 18, Fill = new SolidColorBrush(color) },
+                Content = dot,
             };
-            AutomationProperties.SetName(button, name);
+            AutomationProperties.SetName(button, $"{name}, {what}");
             ToolTipService.SetToolTip(button, name);
-            button.Click += (_, _) => _host.Settings.Update(s => s with { Accent = value });
-            AccentRow.Children.Add(button);
+            button.Click += (_, _) => _host.Settings.Update(s => set(s, value));
+            row.Children.Add(button);
         }
     }
 
-    private void SyncAccents()
+    private static void SyncSwatches(StackPanel row, string chosen)
     {
-        var accent = _host.Settings.Current.Accent;
         var matched = false;
-        foreach (var b in AccentRow.Children.OfType<Button>())
+        foreach (var b in row.Children.OfType<Button>())
         {
-            var on = (string)b.Tag == accent || ((string)b.Tag == "custom" && !matched);
+            var on = (string)b.Tag == chosen || ((string)b.Tag == "custom" && !matched);
             matched |= on;
             b.BorderBrush = on ? Theme.Brush("NxAccentBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         }

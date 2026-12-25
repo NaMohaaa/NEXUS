@@ -45,19 +45,32 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 
 [Icons]
 Name: "{userprograms}\NEXUS"; Filename: "{app}\NEXUS.exe"; Comment: "All your apps in one place"
-Name: "{userdesktop}\NEXUS"; Filename: "{app}\NEXUS.exe"; Comment: "All your apps in one place"; Tasks: desktopicon
+Name: "{userdesktop}\NEXUS"; Filename: "{app}\NEXUS.exe"; Comment: "All your apps in one place"; Tasks: desktopicon; Check: WantsDesktopIcon
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "NEXUS"; ValueData: """{app}\NEXUS.exe"" --autostart"; Tasks: startup; Flags: uninsdeletevalue
 
 [Run]
 Filename: "{app}\NEXUS.exe"; Description: "Open NEXUS"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\NEXUS.exe"; Parameters: "--updated"; Flags: nowait; Check: IsUpdate
 
 [Code]
 { After that, start-up is switched in the settings of NEXUS. An upgrade that remembers the first choice would undo that. }
 function IsFirstInstall(): Boolean;
 begin
   Result := not RegKeyExists(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6E7B1C52-3B0E-4C57-9D0B-2F0A6C1E9A41}_is1');
+end;
+
+{ NEXUS updates itself by running this setup with /SILENT /UPDATE=1. }
+function IsUpdate(): Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
+
+{ An update must not bring back a shortcut that the user, or "Tidy desktop", took away. }
+function WantsDesktopIcon(): Boolean;
+begin
+  Result := not IsUpdate() or FileExists(ExpandConstant('{userdesktop}\NEXUS.lnk'));
 end;
 
 { Removes the files of the installed version, because the new one may no longer ship all of them. That version lists them in

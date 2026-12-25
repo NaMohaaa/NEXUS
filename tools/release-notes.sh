@@ -1,0 +1,19 @@
+#!/bin/sh
+# usage: release-notes.sh <version> <installer>; prints the text of the GitHub release. NEXUS itself shows only what is above "## Install".
+set -eu
+changes=$(awk -v v="## $1" '$0 == v { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md)
+[ -n "$(echo "$changes" | tr -d '[:space:]')" ] || { echo "CHANGELOG.md has nothing about $1" >&2; exit 1; }
+hash=$(sha256sum "$2" | cut -d' ' -f1)
+cat <<TEXT
+$changes
+
+## Install
+
+1. Download **NEXUS-Setup-$1.exe** below and run it.
+2. If Windows says "Windows protected your PC", choose **More info**, then **Run anyway**. NEXUS is not code-signed.
+3. Press **Alt+Space** and type the name of an app.
+
+It needs 64-bit Windows 10 (version 2004 or newer) or Windows 11; PCs with an ARM processor need Windows 11. PCs with *Smart App Control* switched on block unsigned apps, so NEXUS cannot run there for now.
+
+SHA-256 of the installer: \`$hash\`
+TEXT
