@@ -1,0 +1,104 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Nexus.App.Services;
+using Nexus.App.Theming;
+using Nexus.App.ViewModels;
+using Nexus.Core.Model;
+using Windows.System;
+using Windows.UI;
+
+namespace Nexus.App.Views;
+
+/// <summary>The right-click menu of an app, the same everywhere an app appears.</summary>
+public static class AppMenu
+{
+    public static MenuFlyout Build(AppHost host, IReadOnlyList<AppItem> items, XamlRoot root)
+    {
+        var menu = new MenuFlyout();
+        var one = items.Count == 1 ? items[0] : null;
+        var library = host.Library;
+        var ids = items.Select(i => i.Id).ToList();
+
+        if (one is not null)
+        {
+            var open = Item("Open", "\uE8A7", () => _ = host.LaunchAsync(one));
+            open.KeyboardAcceleratorTextOverride = "Enter";
+            open.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+            menu.Items.Add(open);
+            var admin = Item("Run as administrator", "\uE7EF", () => _ = host.LaunchAsync(one, asAdmin: true));
+            admin.KeyboardAcceleratorTextOverride = "Ctrl+Enter";
+            admin.IsEnabled = host.Launcher.CanRunAsAdmin(one.App.Entry);
+            menu.Items.Add(admin);
+            var location = Item("Open file location", "\uE838", () => _ = host.OpenLocationAsync(one));
+            location.IsEnabled = host.Launcher.CanOpenLocation(one.App.Entry);
+            menu.Items.Add(location);
+            menu.Items.Add(Item("Create desktop shortcut", "\uE71B", () => _ = host.CreateShortcutAsync(one)));
+            menu.Items.Add(new MenuFlyoutSeparator());
+        }
+
+        var allFavorite = items.All(i => i.IsFavorite);
+        menu.Items.Add(Item(allFavorite ? "Remove from favorites" : "Add to favorites", allFavorite ? "\uE8D9" : "\uE734", () =>
+        {
+            foreach (var id in ids) library.SetFavorite(id, !allFavorite);
+        }));
+
+        var collections = new MenuFlyoutSubItem { Text = "Add to collection", Icon = Glyph("\uE8B7") };
+        foreach (var c in library.Data.Collections)
+        {
+            var inAll = ids.All(c.AppIds.Contains);
+            var toggle = new ToggleMenuFlyoutItem
+            {
+                Text = c.Name,
+                IsChecked = inAll,
+                Icon = new FontIcon { Glyph = c.Glyph, Foreground = new SolidColorBrush(Theme.ParseHex(c.Color, Color.FromArgb(255, 0x7C, 0x8C, 0xFF))) },
+            };
+            toggle.Click += (_, _) => { if (inAll) library.RemoveFromCollection(c.Id, ids); else library.AddToCollection(c.Id, ids); };
+            collections.Items.Add(toggle);
+        }
+        if (collections.Items.Count > 0) collections.Items.Add(new MenuFlyoutSeparator());
+        collections.Items.Add(Item("New collection…", "\uE710", () => _ = CollectionDialog.CreateAsync(host, root, ids)));
+        menu.Items.Add(collections);
+
+        var category = new MenuFlyoutSubItem { Text = "Category", Icon = Glyph("\uE8EC") };
+        foreach (var c in library.Categories)
+        {
+            var radio = new RadioMenuFlyoutItem { Text = c.Name, GroupName = "category", IsChecked = items.All(i => i.App.CategoryId == c.Id), Icon = Glyph(c.Glyph) };
+            radio.Click += (_, _) => library.SetCategory(ids, c.Id);
+            category.Items.Add(radio);
+        }
+        category.Items.Add(new MenuFlyoutSeparator());
+        if (items.Any(i => !string.IsNullOrEmpty(i.App.User.CategoryId)))
+            category.Items.Add(Item("Back to automatic", "\uE777", () => library.SetCategory(ids, null)));
+        category.Items.Add(Item("New category…", "\uE710", async () =>
+        {
+            if (await NameDialog.AskAsync(root, "New category", "Name", "", "Create") is { } name)
+                library.SetCategory(ids, library.CreateCategory(name).Id);
+        }));
+        menu.Items.Add(category);
+
+        if (host.Apps.View is { Kind: ViewKind.Collection, Id: { } current })
+            menu.Items.Add(Item("Take out of this collection", "\uE738", () => library.RemoveFromCollection(current, ids)));
+
+        menu.Items.Add(new MenuFlyoutSeparator());
+        if (one is not null)
+        {
+            var edit = Item("Edit details…", "\uE70F", () => _ = EditAppDialog.ShowAsync(host, one, root));
+            edit.KeyboardAcceleratorTextOverride = "F2";
+            menu.Items.Add(edit);
+        }
+        var hidden = items.All(i => i.IsHidden);
+        menu.Items.Add(Item(hidden ? "Show again" : "Hide", hidden ? "\uE7B3" : "\uED1A", () => host.SetHidden(items, !hidden)));
+        menu.Items.Add(Item("Remove from launcher", "\uE74D", () => host.Remove(items)));
+        return menu;
+    }
+
+    private static MenuFlyoutItem Item(string text, string glyph, Action action)
+    {
+        var item = new MenuFlyoutItem { Text = text, Icon = Glyph(glyph) };
+        item.Click += (_, _) => action();
+        return item;
+    }
+
+    private static FontIcon Glyph(string glyph) => new() { Glyph = glyph };
+}

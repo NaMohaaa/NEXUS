@@ -1,0 +1,56 @@
+namespace Nexus.Core.Model;
+
+public enum ThemeMode { Dark, Light, System }
+public enum BackdropMode { Mica, Acrylic, Solid }
+public enum IconScale { Small, Medium, Large }
+public enum LibraryLayout { Grid, List }
+public enum ClickMode { Single, Double }
+public enum SortMode { Custom, Name, MostUsed, RecentlyUsed, RecentlyInstalled }
+public enum HotkeyAction { QuickSearch, Dashboard }
+public enum DesktopMode { Supplement, Replace }
+
+/// <summary>Physical pixels, virtual-screen coordinates.</summary>
+public sealed record WindowPlacement(int X, int Y, int Width, int Height, bool Maximized, string? Monitor, int Dpi);
+
+/// <summary>settings.json. Immutable; change it through ISettingsService.Update(s => s with { … }).</summary>
+public sealed record NexusSettings
+{
+    public const int CurrentSchema = 1;
+    public int Schema { get; init; } = CurrentSchema;
+
+    // Appearance
+    public ThemeMode Theme { get; init; } = ThemeMode.Dark;
+    /// <summary>"system" or #RRGGBB.</summary>
+    public string Accent { get; init; } = "#5B8CFF";
+    public BackdropMode Backdrop { get; init; } = BackdropMode.Mica;
+    public bool Animations { get; init; } = true;
+    public IconScale IconScale { get; init; } = IconScale.Medium;
+    public LibraryLayout Layout { get; init; } = LibraryLayout.Grid;
+    public SortMode Sort { get; init; } = SortMode.Name;
+
+    // Behaviour
+    public ClickMode GridClick { get; init; } = ClickMode.Double;
+    public bool HotkeyEnabled { get; init; } = true;
+    public string Hotkey { get; init; } = "Alt+Space";
+    public HotkeyAction HotkeyAction { get; init; } = HotkeyAction.QuickSearch;
+    public bool StartWithWindows { get; init; }
+    public bool StartMinimized { get; init; } = true;
+    public bool CloseToTray { get; init; } = true;
+    public bool MinimizeToTray { get; init; } = true;
+    public bool HideAfterLaunch { get; init; }
+    public DesktopMode DesktopMode { get; init; } = DesktopMode.Supplement;
+
+    // Discovery
+    public bool WatchForChanges { get; init; } = true;
+    /// <summary>0 turns the periodic safety-net rescan off.</summary>
+    public int RescanMinutes { get; init; } = 60;
+    public AppSources Sources { get; init; } = AppSources.All;
+    public IReadOnlyList<string> ExtraFolders { get; init; } = [];
+    public bool ShowHelpers { get; init; }
+    public bool ShowSystemTools { get; init; } = true;
+    public bool NotifyNewApps { get; init; } = true;
+
+    // State
+    public WindowPlacement? Placement { get; init; }
+    public bool FirstRunDone { get; init; }
+}

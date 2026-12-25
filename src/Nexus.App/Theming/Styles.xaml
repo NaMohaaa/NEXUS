@@ -1,0 +1,243 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Nexus.App.Controls">
+
+    <!-- Type. Segoe UI Variable has optical sizes: Display for titles, Text for body, Small for captions. -->
+    <FontFamily x:Key="NxDisplayFont">Segoe UI Variable Display, Segoe UI</FontFamily>
+    <FontFamily x:Key="NxTextFont">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="NxSmallFont">Segoe UI Variable Small, Segoe UI</FontFamily>
+
+    <Style x:Key="NxTitle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource NxDisplayFont}" />
+        <Setter Property="FontSize" Value="26" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="CharacterSpacing" Value="-15" />
+        <Setter Property="Foreground" Value="{ThemeResource NxTextBrush}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style x:Key="NxSection" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource NxTextFont}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{ThemeResource NxTextBrush}" />
+    </Style>
+    <Style x:Key="NxBody" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource NxTextFont}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Foreground" Value="{ThemeResource NxTextBrush}" />
+    </Style>
+    <Style x:Key="NxCaption" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource NxSmallFont}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{ThemeResource NxTextMutedBrush}" />
+    </Style>
+
+    <!-- Quiet icon/text button used in headers. -->
+    <Style x:Key="NxGhostButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="Height" Value="34" />
+        <Setter Property="MinWidth" Value="34" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Foreground" Value="{ThemeResource NxTextMutedBrush}" />
+    </Style>
+
+    <!-- Sidebar row. The marker and background are driven by NavButton.IsActive. -->
+    <Style TargetType="controls:NavButton">
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Margin" Value="8,1" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="Foreground" Value="{ThemeResource NxTextMutedBrush}" />
+        <Setter Property="FontFamily" Value="{StaticResource NxTextFont}" />
+        <Setter Property="FontSize" Value="13.5" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:NavButton">
+                    <Grid x:Name="Root" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Hover.Background" Value="{ThemeResource NxHoverBrush}" />
+                                        <Setter Target="Presenter.Foreground" Value="{ThemeResource NxTextBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Hover.Background" Value="{ThemeResource NxPressedBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled" />
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="ActiveStates">
+                                <VisualState x:Name="Inactive" />
+                                <VisualState x:Name="Active">
+                                    <VisualState.Setters>
+                                        <Setter Target="Presenter.Foreground" Value="{ThemeResource NxTextBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="DropTarget">
+                                    <VisualState.Setters>
+                                        <Setter Target="Selected.BorderThickness" Value="1.5" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Border x:Name="Selected" Opacity="0" Background="{ThemeResource NxAccentSoftBrush}" BorderBrush="{ThemeResource NxAccentBrush}" CornerRadius="{TemplateBinding CornerRadius}">
+                            <Border.OpacityTransition><ScalarTransition Duration="0:0:0.12" /></Border.OpacityTransition>
+                        </Border>
+                        <Border x:Name="Hover" CornerRadius="{TemplateBinding CornerRadius}">
+                            <Border.BackgroundTransition><BrushTransition Duration="0:0:0.083" /></Border.BackgroundTransition>
+                        </Border>
+                        <ContentPresenter x:Name="Presenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Foreground="{TemplateBinding Foreground}"
+                                          HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- App tiles and rows share one container look: soft hover, accent selection, no check marks. -->
+    <Style x:Key="NxTileContainer" TargetType="GridViewItem">
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="FocusVisualMargin" Value="3" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="GridViewItem">
+                    <ListViewItemPresenter
+                        ContentTransitions="{TemplateBinding ContentTransitions}"
+                        Control.IsTemplateFocusTarget="True"
+                        FocusVisualMargin="{TemplateBinding FocusVisualMargin}"
+                        SelectionCheckMarkVisualEnabled="False"
+                        CheckBrush="Transparent"
+                        CheckBoxBrush="Transparent"
+                        DragBackground="{ThemeResource NxHoverBrush}"
+                        DragForeground="{ThemeResource NxTextBrush}"
+                        FocusBorderBrush="{ThemeResource NxAccentBrush}"
+                        FocusSecondaryBorderBrush="Transparent"
+                        PlaceholderBackground="{ThemeResource NxHoverBrush}"
+                        PointerOverBackground="{ThemeResource NxHoverBrush}"
+                        PointerOverForeground="{ThemeResource NxTextBrush}"
+                        PressedBackground="{ThemeResource NxPressedBrush}"
+                        SelectedBackground="{ThemeResource NxAccentSoftBrush}"
+                        SelectedForeground="{ThemeResource NxTextBrush}"
+                        SelectedPointerOverBackground="{ThemeResource NxAccentSoftBrush}"
+                        SelectedPressedBackground="{ThemeResource NxAccentSoftBrush}"
+                        SelectedBorderBrush="Transparent"
+                        SelectedBorderThickness="0"
+                        SelectedInnerBorderBrush="Transparent"
+                        SelectionIndicatorVisualEnabled="False"
+                        PointerOverBorderBrush="Transparent"
+                        DisabledOpacity="0.4"
+                        DragOpacity="0.85"
+                        ReorderHintOffset="10"
+                        CheckMode="Overlay"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        ContentMargin="0"
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="NxRowContainer" TargetType="ListViewItem">
+        <Setter Property="Margin" Value="0,1" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListViewItem">
+                    <ListViewItemPresenter
+                        ContentTransitions="{TemplateBinding ContentTransitions}"
+                        Control.IsTemplateFocusTarget="True"
+                        SelectionCheckMarkVisualEnabled="False"
+                        DragBackground="{ThemeResource NxHoverBrush}"
+                        FocusBorderBrush="{ThemeResource NxAccentBrush}"
+                        FocusSecondaryBorderBrush="Transparent"
+                        PlaceholderBackground="{ThemeResource NxHoverBrush}"
+                        PointerOverBackground="{ThemeResource NxHoverBrush}"
+                        PressedBackground="{ThemeResource NxPressedBrush}"
+                        SelectedBackground="{ThemeResource NxAccentSoftBrush}"
+                        SelectedPointerOverBackground="{ThemeResource NxAccentSoftBrush}"
+                        SelectedPressedBackground="{ThemeResource NxAccentSoftBrush}"
+                        SelectionIndicatorVisualEnabled="True"
+                        SelectionIndicatorMode="Overlay"
+                        SelectionIndicatorCornerRadius="1.5"
+                        SelectionIndicatorBrush="{ThemeResource NxSelectionMarkBrush}"
+                        SelectionIndicatorPointerOverBrush="{ThemeResource NxSelectionMarkBrush}"
+                        SelectionIndicatorPressedBrush="{ThemeResource NxSelectionMarkBrush}"
+                        DisabledOpacity="0.4"
+                        DragOpacity="0.85"
+                        ReorderHintOffset="8"
+                        CheckMode="Overlay"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        ContentMargin="0"
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- One settings line: icon, title, explanation, control on the right. -->
+    <Style TargetType="controls:SettingRow">
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Right" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:SettingRow">
+                    <Grid Padding="16,12" ColumnSpacing="16" MinHeight="60">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="{TemplateBinding Glyph}" FontSize="17" Width="20" Foreground="{ThemeResource NxTextMutedBrush}" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                            <TextBlock Text="{TemplateBinding Header}" Style="{StaticResource NxBody}" TextWrapping="Wrap" />
+                            <TextBlock x:Name="DescriptionText" Text="{TemplateBinding Description}" Style="{StaticResource NxCaption}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ContentPresenter Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="NxCard" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource NxFieldBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource NxPanelStrokeBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="12" />
+    </Style>
+    <Style x:Key="NxDivider" TargetType="Border">
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Margin" Value="52,0,0,0" />
+        <Setter Property="Background" Value="{ThemeResource NxPanelStrokeBrush}" />
+    </Style>
+    <Style x:Key="NxKey" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource NxHoverBrush}" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="6,1,6,2" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+</ResourceDictionary>

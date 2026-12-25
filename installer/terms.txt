@@ -1,0 +1,10 @@
+NEXUS is free to download and use.
+
+It comes as it is, without any warranty. As far as the law allows, its author is not liable for damage that comes from
+using it.
+
+NEXUS contains components from Microsoft and others: the .NET runtime, the Windows App SDK, WebView2 files, the Windows SDK
+projection and Inno Setup. They have terms of their own, which apply to those components and protect their makers in the same
+way. They are in THIRD-PARTY-NOTICES.txt in the program folder. By installing NEXUS you accept them.
+
+NEXUS itself opens no network connection and collects nothing. It never uninstalls or changes your other apps.

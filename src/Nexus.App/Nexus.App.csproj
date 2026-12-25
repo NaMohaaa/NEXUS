@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>$(WindowsTfm)</TargetFramework>
+    <TargetPlatformMinVersion>$(WindowsMinimum)</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>$(WindowsMinimum)</SupportedOSPlatformVersion>
+    <RootNamespace>Nexus.App</RootNamespace>
+    <AssemblyName>NEXUS</AssemblyName>
+    <AssemblyTitle>NEXUS</AssemblyTitle>
+    <Description>All your Windows apps in one place</Description>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\nexus.ico</ApplicationIcon>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <!-- Both runtimes ship inside the app folder, so it runs on a PC that has neither, offline. -->
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <!-- Start-up and idle memory matter more than peak throughput for a launcher. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <EventSourceSupport>false</EventSourceSupport>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <PublishReadyToRun>true</PublishReadyToRun>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Only the WinUI part of the Windows App SDK; the metapackage would add AI and widget runtimes. -->
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools.MSIX" Version="1.7.261201100" />
+  </ItemGroup>
+  <!-- Compiling these ahead of time rewrites them and drops Microsoft's signature; they are to be passed on as they are. -->
+  <ItemGroup>
+    <PublishReadyToRunExclude Include="Microsoft.WinUI.dll;Microsoft.Windows.SDK.NET.dll;WinRT.Runtime.dll;Microsoft.WindowsAppRuntime.Bootstrap.Net.dll" />
+    <PublishReadyToRunExclude Include="Microsoft.InteractiveExperiences.Projection.dll;Microsoft.Security.Authentication.OAuth.Projection.dll;Microsoft.Web.WebView2.Core.Projection.dll;Microsoft.Windows.AppLifecycle.Projection.dll;Microsoft.Windows.AppNotifications.Builder.Projection.dll;Microsoft.Windows.AppNotifications.Projection.dll;Microsoft.Windows.ApplicationModel.Background.Projection.dll;Microsoft.Windows.ApplicationModel.DynamicDependency.Projection.dll;Microsoft.Windows.ApplicationModel.Resources.Projection.dll;Microsoft.Windows.ApplicationModel.WindowsAppRuntime.Projection.dll;Microsoft.Windows.BadgeNotifications.Projection.dll;Microsoft.Windows.Foundation.Projection.dll;Microsoft.Windows.Management.Deployment.Projection.dll;Microsoft.Windows.Media.Capture.Projection.dll;Microsoft.Windows.PushNotifications.Projection.dll;Microsoft.Windows.Security.AccessControl.Projection.dll;Microsoft.Windows.Storage.Pickers.Projection.dll;Microsoft.Windows.Storage.Projection.dll;Microsoft.Windows.System.Power.Projection.dll;Microsoft.Windows.System.Projection.dll" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Assets\nexus.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\nexus-256.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Nexus.Core\Nexus.Core.csproj" />
+    <ProjectReference Include="..\Nexus.Windows\Nexus.Windows.csproj" />
+  </ItemGroup>
+</Project>

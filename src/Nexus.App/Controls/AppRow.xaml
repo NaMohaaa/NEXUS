@@ -1,0 +1,31 @@
+<UserControl
+    x:Class="Nexus.App.Controls.AppRow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- List layout and search results. Highlights the matched part of the name when there is one. -->
+    <Grid Background="Transparent" Padding="12,7" ColumnSpacing="14" Opacity="{x:Bind Item.Dim, Mode=OneWay, FallbackValue=1}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Grid Width="32" Height="32">
+            <Border CornerRadius="8" Background="{x:Bind Item.MonogramBrush, Mode=OneWay}" Visibility="{x:Bind Item.MonogramVisibility, Mode=OneWay}">
+                <TextBlock Text="{x:Bind Item.Monogram, Mode=OneWay}" Foreground="White" FontFamily="{StaticResource NxDisplayFont}" FontWeight="SemiBold" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <Image Source="{x:Bind Item.SmallIcon, Mode=OneWay}" Stretch="Uniform" />
+            <Border Margin="-4" CornerRadius="11" BorderThickness="2" BorderBrush="{ThemeResource NxAccentBrush}" IsHitTestVisible="False" Opacity="{x:Bind Item.LaunchOpacity, Mode=OneWay, FallbackValue=0}">
+                <Border.OpacityTransition><ScalarTransition Duration="0:0:0.25" /></Border.OpacityTransition>
+            </Border>
+        </Grid>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+            <Grid HorizontalAlignment="Left" ColumnSpacing="6">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <TextBlock x:Name="NameText" Text="{x:Bind Item.Name, Mode=OneWay}" Style="{StaticResource NxBody}" TextTrimming="CharacterEllipsis" />
+                <FontIcon Grid.Column="1" Glyph="&#xE735;" FontSize="10" Foreground="{ThemeResource NxAccentTextBrush}" Visibility="{x:Bind Item.FavoriteVisibility, Mode=OneWay}" />
+            </Grid>
+            <TextBlock Text="{x:Bind Item.Subtitle, Mode=OneWay}" Style="{StaticResource NxCaption}" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+        <TextBlock Grid.Column="2" x:Name="TrailingText" Text="{x:Bind Item.LastUsed, Mode=OneWay}" Style="{StaticResource NxCaption}" Foreground="{ThemeResource NxTextFaintBrush}" VerticalAlignment="Center" />
+    </Grid>
+</UserControl>

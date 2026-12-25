@@ -1,0 +1,70 @@
+# Builds NEXUS, then installs, uses and removes it on Windows machines that have never seen it.
+name: Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - run: dotnet test tests/Nexus.Tests/Nexus.Tests.csproj
+
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Publish and make the installer
+        shell: powershell
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          .\build.ps1 -Installer -SkipTests
+        env:
+          NEXUS_DIST: ${{ github.workspace }}\dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: dist/NEXUS-Setup-*.exe
+
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, culture: en-US }   # the Windows 10 generation: no Segoe Fluent Icons, no Mica
+          - { os: windows-2025, culture: tr-TR }
+          - { os: windows-2025, culture: ar-SA }
+          - { os: windows-11-arm, culture: de-DE } # runs the x64 app through emulation
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: installer
+          path: setup
+      - name: Install, use, upgrade, uninstall
+        shell: powershell
+        run: .\tools\try-on-clean-pc.ps1 -Setup (Get-Item setup\*.exe).FullName -Out result -Culture ${{ matrix.culture }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-${{ matrix.os }}-${{ matrix.culture }}
+          path: result

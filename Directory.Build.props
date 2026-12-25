@@ -1,0 +1,26 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>1.1.0</Version>
+    <Product>NEXUS</Product>
+    <Company>NaMoha</Company>
+    <Copyright>© 2026 NaMoha</Copyright>
+    <WindowsTfm>net10.0-windows10.0.26100.0</WindowsTfm>
+    <WindowsMinimum>10.0.19041.0</WindowsMinimum>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <InvariantGlobalization>false</InvariantGlobalization>
+
+    <!-- Line numbers in error logs, without the folders of whoever built it. -->
+    <DebugType>embedded</DebugType>
+    <DeterministicSourcePaths Condition="'$(Configuration)' == 'Release'">true</DeterministicSourcePaths>
+    <PathMap>$(USERPROFILE)=/home</PathMap>
+
+    <!-- Build output lives outside the source tree: the sources may sit in a OneDrive folder,
+         and syncing bin/obj there locks files mid-build. Override with NEXUS_ARTIFACTS. -->
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath Condition="'$(NEXUS_ARTIFACTS)' != ''">$(NEXUS_ARTIFACTS)</ArtifactsPath>
+    <ArtifactsPath Condition="'$(ArtifactsPath)' == ''">$(USERPROFILE)\.nexus-build\artifacts</ArtifactsPath>
+  </PropertyGroup>
+</Project>

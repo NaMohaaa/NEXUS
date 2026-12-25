@@ -1,0 +1,415 @@
+using System.Globalization;
+using System.Reflection;
+using Microsoft.UI.Input;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Nexus.App.Services;
+using Nexus.App.Theming;
+using Nexus.App.ViewModels;
+using Nexus.Core;
+using Nexus.Core.Model;
+using ClickMode = Nexus.Core.Model.ClickMode;
+using Nexus.Windows.Integration;
+using Windows.System;
+using Windows.UI.Core;
+
+namespace Nexus.App.Views;
+
+public sealed partial class SettingsView : UserControl
+{
+    private static readonly int[] Intervals = [15, 60, 360, 0];
+
+    private readonly AppHost _host;
+    private bool _loading;
+    private bool _recording;
+
+    public SettingsView(AppHost host)
+    {
+        _host = host;
+        _loading = true;
+        InitializeComponent();
+        BuildAccents();
+        var version = Assembly.GetExecutingAssembly().GetName().Version;
+        AboutText.Text = $"NEXUS {version?.ToString(3)} · Works offline, sends nothing anywhere";
+        DataRow.Description = host.Paths.Root;
+        if (!Theme.HasMica) BackdropRow.Description = "Mica needs Windows 11, so it looks like Solid on this PC. Acrylic blurs what is behind the window. Solid is plain.";
+        _host.Settings.Changed += (_, _) => _host.OnUi(Load);
+        _host.Library.Changed += (_, _) => _host.OnUi(() => { if (IsVisible) { LoadRemoved(); LoadTidy(); } });
+        _host.HotkeyStateChanged += () => { if (!_recording) LoadHotkey(); };
+        _host.Apps.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(LibraryViewModel.Status) && IsVisible) LoadScan(); };
+    }
+
+    /// <summary>The page is listening for a new global shortcut, so every key belongs to it.</summary>
+    public bool IsRecording => _recording;
+    private bool IsVisible => Visibility == Visibility.Visible;
+
+    public void OnShown() => Load();
+
+    private void Load()
+    {
+        if (!IsVisible && IsLoaded) return;
+        _loading = true;
+        var s = _host.Settings.Current;
+        ThemeBox.SelectedIndex = (int)s.Theme;
+        BackdropBox.SelectedIndex = (int)s.Backdrop;
+        ScaleBox.SelectedIndex = (int)s.IconScale;
+        ClickBox.SelectedIndex = (int)s.GridClick;
+        HotkeyActionBox.SelectedIndex = (int)s.HotkeyAction;
+        DesktopModeBox.SelectedIndex = (int)s.DesktopMode;
+        var interval = Array.IndexOf(Intervals, s.RescanMinutes);
+        IntervalBox.SelectedIndex = interval < 0 ? 1 : interval;
+        AnimationsSwitch.IsOn = s.Animations;
+        HotkeySwitch.IsOn = s.HotkeyEnabled;
+        HideAfterSwitch.IsOn = s.HideAfterLaunch;
+        MinimizedSwitch.IsOn = s.StartMinimized;
+        CloseSwitch.IsOn = s.CloseToTray;
+        MinimizeSwitch.IsOn = s.MinimizeToTray;
+        WatchSwitch.IsOn = s.WatchForChanges;
+        NotifySwitch.IsOn = s.NotifyNewApps;
+        ToolsSwitch.IsOn = s.ShowSystemTools;
+        HelpersSwitch.IsOn = s.ShowHelpers;
+        IconsSwitch.IsOn = DesktopIcons.AreVisible();
+
+        var startup = StartupManager.GetState();
+        StartupSwitch.IsOn = startup == StartupState.On;
+        StartupRow.Description = startup == StartupState.BlockedInWindows ? "Turned off in Task Manager. Switching it on here allows it again." : "";
+
+        var helpers = _host.Catalog.Current.Entries.Count(e => e.IsHelper);
+        HelpersRow.Description = helpers == 0 ? "" : $"{helpers} were found and set aside.";
+        SyncAccents();
+        LoadHotkey();
+        LoadScan();
+        LoadTidy();
+        LoadSources();
+        LoadFolders();
+        LoadRemoved();
+        LoadBackup();
+        _loading = false;
+    }
+
+    private void Update(Func<NexusSettings, NexusSettings> change)
+    {
+        if (!_loading) _host.Settings.Update(change);
+    }
+
+    // ---- Simple rows -------------------------------------------------------------------------
+
+    private void OnTheme(object sender, SelectionChangedEventArgs e) => Update(s => s with { Theme = (ThemeMode)ThemeBox.SelectedIndex });
+    private void OnBackdrop(object sender, SelectionChangedEventArgs e) => Update(s => s with { Backdrop = (BackdropMode)BackdropBox.SelectedIndex });
+    private void OnScale(object sender, SelectionChangedEventArgs e) => Update(s => s with { IconScale = (IconScale)ScaleBox.SelectedIndex });
+    private void OnClickMode(object sender, SelectionChangedEventArgs e) => Update(s => s with { GridClick = (ClickMode)ClickBox.SelectedIndex });
+    private void OnHotkeyAction(object sender, SelectionChangedEventArgs e) => Update(s => s with { HotkeyAction = (HotkeyAction)HotkeyActionBox.SelectedIndex });
+    private void OnInterval(object sender, SelectionChangedEventArgs e) => Update(s => s with { RescanMinutes = Intervals[IntervalBox.SelectedIndex] });
+
+    private void OnToggled(object sender, RoutedEventArgs e) => Update(s => s with
+    {
+        Animations = AnimationsSwitch.IsOn,
+        HotkeyEnabled = HotkeySwitch.IsOn,
+        HideAfterLaunch = HideAfterSwitch.IsOn,
+        StartMinimized = MinimizedSwitch.IsOn,
+        CloseToTray = CloseSwitch.IsOn,
+        MinimizeToTray = MinimizeSwitch.IsOn,
+        WatchForChanges = WatchSwitch.IsOn,
+        NotifyNewApps = NotifySwitch.IsOn,
+        ShowSystemTools = ToolsSwitch.IsOn,
+        ShowHelpers = HelpersSwitch.IsOn,
+    });
+
+    private void OnStartup(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        StartupSetting.Apply(_host, StartupSwitch.IsOn);
+        Load();
+    }
+
+    // ---- Accent ------------------------------------------------------------------------------
+
+    private void BuildAccents()
+    {
+        foreach (var (name, hex) in Theme.Presets) AddSwatch(name, hex, Theme.ParseHex(hex, default));
+        AddSwatch("Windows accent", "system", Theme.ParseHex(SystemAppearance.AccentHex(), default));
+
+        var picker = new ColorPicker { IsAlphaEnabled = false, IsColorChannelTextInputVisible = false, ColorSpectrumShape = ColorSpectrumShape.Ring, IsMoreButtonVisible = false };
+        var apply = new Button { Content = "Use this color", Style = (Style)Application.Current.Resources["AccentButtonStyle"], HorizontalAlignment = HorizontalAlignment.Stretch, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 10, 0, 0) };
+        var flyout = new Flyout { Content = new StackPanel { Children = { picker, apply } } };
+        flyout.Opening += (_, _) => picker.Color = Theme.ResolveAccent(_host.Settings.Current);
+        apply.Click += (_, _) => { _host.Settings.Update(s => s with { Accent = Theme.ToHex(picker.Color) }); flyout.Hide(); };
+        var custom = new Button { Width = 30, Height = 30, Padding = new Thickness(0), CornerRadius = new CornerRadius(15), Flyout = flyout, Tag = "custom", Content = new FontIcon { Glyph = "\uE710", FontSize = 11 } };
+        AutomationProperties.SetName(custom, "Custom color");
+        ToolTipService.SetToolTip(custom, "Custom color");
+        AccentRow.Children.Add(custom);
+
+        void AddSwatch(string name, string value, global::Windows.UI.Color color)
+        {
+            var button = new Button
+            {
+                Width = 30, Height = 30, Padding = new Thickness(0), CornerRadius = new CornerRadius(15), Tag = value,
+                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new Thickness(2),
+                Content = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 18, Height = 18, Fill = new SolidColorBrush(color) },
+            };
+            AutomationProperties.SetName(button, name);
+            ToolTipService.SetToolTip(button, name);
+            button.Click += (_, _) => _host.Settings.Update(s => s with { Accent = value });
+            AccentRow.Children.Add(button);
+        }
+    }
+
+    private void SyncAccents()
+    {
+        var accent = _host.Settings.Current.Accent;
+        var matched = false;
+        foreach (var b in AccentRow.Children.OfType<Button>())
+        {
+            var on = (string)b.Tag == accent || ((string)b.Tag == "custom" && !matched);
+            matched |= on;
+            b.BorderBrush = on ? Theme.Brush("NxAccentBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        }
+    }
+
+    // ---- Shortcut recorder -------------------------------------------------------------------
+
+    private void LoadHotkey()
+    {
+        var s = _host.Settings.Current;
+        HotkeyButton.Content = s.Hotkey.Replace("+", " + ");
+        HotkeyButton.IsEnabled = s.HotkeyEnabled;
+        HotkeyRow.Description = _host.HotkeyError ?? "Works in any app. Click the button and press the keys you want.";
+        AutomationProperties.SetName(HotkeyButton, $"Global shortcut: {s.Hotkey}. Change");
+    }
+
+    private void OnRecordHotkey(object sender, RoutedEventArgs e)
+    {
+        if (_recording) return;
+        _recording = true;
+        _host.SuspendHotkey(true);
+        HotkeyButton.Content = "Press keys…";
+        HotkeyRow.Description = "Use Ctrl, Alt or Win with another key. Esc cancels.";
+        HotkeyButton.Focus(FocusState.Programmatic);
+    }
+
+    private void OnHotkeyKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (!_recording) return;
+        e.Handled = true;
+        var key = e.OriginalKey;
+        if (key == VirtualKey.Escape) { StopRecording(); return; }
+        if (key is VirtualKey.Control or VirtualKey.LeftControl or VirtualKey.RightControl or VirtualKey.Shift or VirtualKey.LeftShift or VirtualKey.RightShift
+            or VirtualKey.Menu or VirtualKey.LeftMenu or VirtualKey.RightMenu or VirtualKey.LeftWindows or VirtualKey.RightWindows)
+        {
+            HotkeyButton.Content = new HotkeyGesture(Modifiers(), 0) is var held && held.ToString() is { Length: > 0 } text ? text.Replace("+", " + ") + " + …" : "Press keys…";
+            return;
+        }
+        var gesture = new HotkeyGesture(Modifiers(), (int)key);
+        if (!HotkeyGesture.TryParse(gesture.ToString(), out var valid))
+        {
+            HotkeyRow.Description = "That needs Ctrl, Alt or Win held down as well.";
+            return;
+        }
+        _recording = false;
+        if (_host.Settings.Current.Hotkey == valid.ToString()) StopRecording();
+        else _host.Settings.Update(s => s with { Hotkey = valid.ToString() });
+    }
+
+    private void OnHotkeyKeyUp(object sender, KeyRoutedEventArgs e)
+    {
+        // Without this, releasing Space or Enter would click the button again.
+        if (_recording) e.Handled = true;
+    }
+
+    private void OnHotkeyLostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_recording) StopRecording();
+    }
+
+    private void StopRecording()
+    {
+        _recording = false;
+        _host.SuspendHotkey(false);
+        LoadHotkey();
+    }
+
+    private static HotkeyModifiers Modifiers()
+    {
+        static bool Down(VirtualKey k) => InputKeyboardSource.GetKeyStateForCurrentThread(k).HasFlag(CoreVirtualKeyStates.Down);
+        return (Down(VirtualKey.Control) ? HotkeyModifiers.Control : 0) | (Down(VirtualKey.Menu) ? HotkeyModifiers.Alt : 0) | (Down(VirtualKey.Shift) ? HotkeyModifiers.Shift : 0)
+               | (Down(VirtualKey.LeftWindows) || Down(VirtualKey.RightWindows) ? HotkeyModifiers.Win : 0);
+    }
+
+    // ---- Desktop -----------------------------------------------------------------------------
+
+    private void LoadTidy()
+    {
+        var archived = _host.Library.Data.ArchivedShortcuts.Count;
+        TidyRow.Description = archived switch
+        {
+            0 => "Move app shortcuts off the desktop. You choose which, and you can put them back.",
+            1 => "1 shortcut is stored in Documents\\NEXUS.",
+            _ => $"{archived} shortcuts are stored in Documents\\NEXUS.",
+        };
+        RestoreButton.Visibility = archived > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnTidy(object sender, RoutedEventArgs e) => _ = TidyDialog.ShowAsync(_host, XamlRoot);
+    private void OnRestore(object sender, RoutedEventArgs e) => _ = TidyDialog.RestoreAsync(_host, _host.Library.Data.ArchivedShortcuts);
+
+    private void OnDesktopIcons(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        if (!DesktopIcons.SetVisible(IconsSwitch.IsOn)) _host.Post(new Notice(NoticeKind.Error, "Windows didn't switch the desktop icons."));
+    }
+
+    private void OnDesktopMode(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading) return;
+        var mode = (DesktopMode)DesktopModeBox.SelectedIndex;
+        _host.Settings.Update(s => s with { DesktopMode = mode });
+        // "My desktop" only makes sense if it is there after every sign-in.
+        if (mode == DesktopMode.Replace && StartupManager.GetState() != StartupState.On) StartupSetting.Apply(_host, true);
+        Load();
+    }
+
+    // ---- Finding apps ------------------------------------------------------------------------
+
+    private void LoadScan()
+    {
+        ScanRow.Description = _host.Apps.Status;
+        ScanButton.IsEnabled = !_host.Catalog.IsScanning;
+    }
+
+    private void OnRescan(object sender, RoutedEventArgs e) => _ = _host.RescanAsync(force: true);
+
+    private void LoadSources()
+    {
+        var reports = _host.LastReports.ToDictionary(r => r.Source);
+        foreach (var (flag, name) in EditAppDialog.SourceNames)
+        {
+            if (flag == AppSources.Manual) continue;
+            var detail = reports.TryGetValue(flag, out var r) ? r.Error is not null ? " (couldn't be read last time)" : $" ({r.Found} found)" : "";
+            // Reused, because this runs after every tick: a new box would lose the keyboard focus.
+            if (SourcesPanel.Children.OfType<CheckBox>().FirstOrDefault(b => (AppSources)b.Tag == flag) is not { } box)
+            {
+                box = new CheckBox { Tag = flag, MinHeight = 30 };
+                box.Click += (_, _) => _host.Settings.Update(s => s with { Sources = box.IsChecked == true ? s.Sources | flag : s.Sources & ~flag });
+                SourcesPanel.Children.Add(box);
+            }
+            box.Content = name + detail;
+            box.IsChecked = _host.Settings.Current.Sources.HasFlag(flag);
+        }
+    }
+
+    private void LoadFolders()
+    {
+        FoldersPanel.Children.Clear();
+        foreach (var folder in _host.Settings.Current.ExtraFolders)
+            FoldersPanel.Children.Add(Line(folder, "Remove", () => _host.Settings.Update(s => s with { ExtraFolders = s.ExtraFolders.Where(f => f != folder).ToList() })));
+    }
+
+    private async void OnAddFolder(object sender, RoutedEventArgs e)
+    {
+        if (await Pickers.FolderAsync(XamlRoot) is not { } folder) return;
+        if (Path.GetPathRoot(folder) == folder) { _host.Post(new Notice(NoticeKind.Error, "Pick a folder rather than a whole drive.")); return; }
+        _host.Settings.Update(s => s.ExtraFolders.Contains(folder, StringComparer.OrdinalIgnoreCase) ? s : s with { ExtraFolders = [.. s.ExtraFolders, folder] });
+    }
+
+    // ---- Data --------------------------------------------------------------------------------
+
+    private void LoadBackup()
+    {
+        var latest = _host.Backup.ListBackups().FirstOrDefault();
+        BackupRow.Description = "Settings, favorites, collections and edits in one file."
+                                + (latest.Path is null ? "" : $" Last automatic backup: {latest.When.LocalDateTime.ToString("d MMMM", CultureInfo.InvariantCulture)}.");
+    }
+
+    private void LoadRemoved()
+    {
+        var names = _host.Catalog.Current.Entries.ToDictionary(x => x.Id, x => x.Name);
+        var removed = _host.Library.Data.Apps.Where(a => a.Value.Removed).Select(a => (a.Key, Name: a.Value.Name ?? names.GetValueOrDefault(a.Key) ?? a.Value.LastKnownName ?? "Unknown app"))
+            .OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        RemovedExpander.Visibility = removed.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        RemovedTitle.Text = $"Removed from NEXUS ({removed.Count})";
+        RemovedPanel.Children.Clear();
+        foreach (var (id, name) in removed) RemovedPanel.Children.Add(Line(name, "Restore", () => _host.Library.SetRemoved(id, false)));
+    }
+
+    private async void OnExport(object sender, RoutedEventArgs e)
+    {
+        if (await Pickers.SaveFileAsync(XamlRoot, "NEXUS " + DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), "NEXUS export", ".json") is not { } path) return;
+        try
+        {
+            _host.Backup.Export(path);
+            _host.Post(new Notice(NoticeKind.Success, $"Exported to {Path.GetFileName(path)}."));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn("Export", ex);
+            _host.Post(new Notice(NoticeKind.Error, "That file couldn't be written. Try another folder."));
+        }
+    }
+
+    private async void OnImport(object sender, RoutedEventArgs e)
+    {
+        if (await Pickers.OpenFileAsync(XamlRoot, ".json") is not { } path) return;
+        try
+        {
+            var content = new StackPanel { Spacing = 12, Children = { Dialogs.Text("Your current settings, favorites, collections and edits are replaced by the ones in the file. NEXUS backs up the current ones first.") } };
+            var commands = _host.Backup.Review(path);
+            if (commands.Count > 0) content.Children.Add(CommandList(commands));
+            var dialog = Dialogs.Create(XamlRoot, $"Import {Path.GetFileName(path)}?", content, "Import");
+            if (commands.Count > 0) dialog.DefaultButton = ContentDialogButton.Close;
+            if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary) return;
+            _host.Backup.Import(path);
+            _host.Library.Reconcile(_host.Catalog.Current.Entries);
+            _ = _host.RescanAsync(force: false);
+            _host.Post(new Notice(NoticeKind.Success, "Import finished."));
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            Log.Warn("Import", ex);
+            _host.Post(new Notice(NoticeKind.Error, ex is InvalidDataException ? ex.Message : "That file couldn't be read."));
+        }
+    }
+
+    /// <summary>All of them, however many: a file that hides one bad command behind many good ones is the case that matters.</summary>
+    private StackPanel CommandList(IReadOnlyList<ImportedCommand> commands)
+    {
+        // The name this PC knows an app by; the one in the file may be a lie.
+        var names = _host.Catalog.Current.Entries.ToDictionary(x => x.Id, x => x.Name);
+        var lines = commands.Select(c => $"{(c.AppId is null ? c.Name : names.GetValueOrDefault(c.AppId, c.Name))}{(c.AsAdmin ? " (as administrator)" : "")}: {c.Command}");
+        return new StackPanel
+        {
+            Spacing = 6,
+            Children =
+            {
+                Dialogs.Text("The file also decides what these start or where they come from. Import it only if you made it yourself or trust who did."),
+                new ScrollViewer { MaxHeight = 220, Content = Dialogs.Text(string.Join("\n", lines)) },
+            },
+        };
+    }
+
+    private async void OnClearHistory(object sender, RoutedEventArgs e)
+    {
+        var text = Dialogs.Text("Recent and Most used start from zero. Favorites and collections stay.");
+        if (await Dialogs.ShowAsync(Dialogs.Create(XamlRoot, "Clear launch history?", text, "Clear")) == ContentDialogResult.Primary) _host.Library.ClearHistory();
+    }
+
+    private void OnOpenData(object sender, RoutedEventArgs e) => _ = _host.Launcher.LaunchAsync(new LaunchSpec(LaunchKind.ShellItem, _host.Paths.Root));
+    private void OnQuit(object sender, RoutedEventArgs e) => _host.Quit();
+
+    private static Grid Line(string text, string action, Action onClick)
+    {
+        var grid = new Grid { ColumnSpacing = 12, ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } } };
+        var label = Dialogs.Text(text);
+        label.FontSize = 13;
+        label.VerticalAlignment = VerticalAlignment.Center;
+        var button = new Button { Content = action, CornerRadius = new CornerRadius(8), Style = (Style)Application.Current.Resources["NxGhostButton"] };
+        AutomationProperties.SetName(button, $"{action} {text}");
+        button.Click += (_, _) => onClick();
+        Grid.SetColumn(button, 1);
+        grid.Children.Add(label);
+        grid.Children.Add(button);
+        return grid;
+    }
+}

@@ -1,0 +1,104 @@
+# NEXUS
+
+One place for every app on your PC. NEXUS finds what is installed, keeps the list up to date by itself, and opens
+anything with a click or a few letters. It works offline and needs no account.
+
+**[Download NEXUS](https://github.com/NaMohaaa/NEXUS/releases/latest)** (free, Windows 10 and 11)
+
+![NEXUS showing the apps of a PC](docs/images/home.png)
+
+## Install
+
+1. Download `NEXUS-Setup-….exe` from the [latest release](https://github.com/NaMohaaa/NEXUS/releases/latest) and run it.
+2. Windows may say **"Windows protected your PC"**, because NEXUS is not code-signed. Choose **More info**, then **Run anyway**.
+3. Press **Alt+Space** and type the name of an app.
+
+![Quick search](docs/images/search.png)
+
+It needs 64-bit Windows 10 (version 2004 or newer) or Windows 11; PCs with an ARM processor need Windows 11. On Windows 10 the
+window has a plain colour, because the *Mica* material exists only on Windows 11. NEXUS needs no administrator rights, installs only for you in
+`%LOCALAPPDATA%\Programs\NEXUS`, and brings everything it needs along.
+
+**No "Run anyway"?** Some Windows 11 PCs have *Smart App Control* switched on, which blocks every app that is not signed and
+allows no exceptions. NEXUS cannot run there for now. Turning that protection off for one app is not worth it.
+
+**Is it the real file?** Each release lists the SHA-256 of its installer. Compare it with
+`Get-FileHash .\NEXUS-Setup-1.1.0.exe` in PowerShell.
+
+**Update:** run the newer installer; your settings stay. NEXUS never goes online, so it cannot tell you about new versions.
+**Uninstall:** in Windows Settings, like any other app.
+
+## Use
+
+| To | Do this |
+|---|---|
+| Open an app from anywhere | **Alt+Space**, type, **Enter** (change the shortcut in Settings) |
+| Search in the window | Just start typing, or **Ctrl+F** |
+| Search by what an app does | Type a word like *browser*, in English or Arabic (*متصفح*). Makers and categories work too |
+| Run as administrator | **Ctrl+Enter**, or right-click |
+| Favorites, collections, categories | Drag an app onto them in the sidebar, or right-click it |
+| Your own order | Drag apps around in the grid |
+| Add a portable program | **+** at the top right, or drop the file on the window |
+| Rename, change icon or arguments | Right-click, **Edit details** (F2) |
+| Hide an app | Right-click, **Hide**. It moves to *Hidden* in the sidebar and stays installed |
+| Rescan now | **F5** |
+| Clear app shortcuts off the desktop | Settings, **Tidy desktop shortcuts**. They move to `Documents\NEXUS`, and *Put back* returns them |
+
+NEXUS can also take the place of the desktop: Settings, **Use NEXUS as**. **Show desktop icons** in the same place hides
+the icons Windows shows, without deleting anything.
+
+Closing the window keeps NEXUS in the tray, so the shortcut keeps working. Quit from the tray menu or from Settings.
+
+## If something is wrong
+
+| Problem | What to do |
+|---|---|
+| Alt+Space opens something else | Another app uses it (PowerToys, Copilot and others). On its first start NEXUS then picks a free one, usually Win+Alt+N, and names it on the welcome card. You can choose another one in Settings |
+| An app is missing | **F5** scans again. Portable apps: add their folder in Settings, under *Finding apps* |
+| Anything else | [Open an issue](https://github.com/NaMohaaa/NEXUS/issues) and describe what you did. The log is in `%LOCALAPPDATA%\NEXUS\logs`; read it before you attach it, because it can name your apps and folders |
+
+The interface is in English. Search also understands Arabic names and words for common apps.
+
+## Build it yourself
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and, for the installer,
+[Inno Setup 6](https://jrsoftware.org/isdl.php). Visual Studio is not needed.
+
+```powershell
+.\build.ps1 -Run          # debug build, and start it
+.\build.ps1               # run the tests, then publish to %USERPROFILE%\.nexus-build\dist\app
+.\build.ps1 -Installer    # the same, plus the installer in %USERPROFILE%\.nexus-build\dist
+```
+
+If PowerShell refuses to run scripts, use `powershell -ExecutionPolicy Bypass -File build.ps1 -Installer`.
+
+The first build downloads its packages from nuget.org. Output goes outside this folder on purpose: OneDrive locks files
+while it syncs them. Set `NEXUS_ARTIFACTS` and `NEXUS_DIST` to use other places.
+
+Every push is also built on GitHub, and the installer is tried on clean Windows machines
+([build.yml](.github/workflows/build.yml)).
+
+To release a new version, change `<Version>` in `Directory.Build.props` and build the installer again. Installing it over
+an older version keeps all settings.
+
+See what discovery finds, without opening the app:
+
+```powershell
+dotnet run --project src\Nexus.Probe -- scan
+dotnet run --project src\Nexus.Probe -- why discord
+```
+
+## Command line
+
+`NEXUS.exe` accepts `--search`, `--settings`, `--rescan`, `--minimized` and `--quit`. If NEXUS is already running, the
+running copy does it.
+
+## Your data
+
+Everything is in `%LOCALAPPDATA%\NEXUS`: favorites, collections, settings, icon cache and daily backups. Settings has
+*Export* and *Import* for moving to another PC. Uninstalling asks whether to delete it.
+
+NEXUS itself opens no network connection. The Windows components from Microsoft inside it follow the diagnostics setting of
+your Windows. Their licences and those of all other parts are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+
+How it works inside, and why it is built with C# and WinUI 3: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
