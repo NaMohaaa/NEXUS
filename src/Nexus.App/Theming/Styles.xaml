@@ -94,6 +94,7 @@
                         </VisualStateManager.VisualStateGroups>
                         <Border x:Name="Selected" Opacity="0" Background="{ThemeResource NxAccentSoftBrush}" BorderBrush="{ThemeResource NxAccentBrush}" CornerRadius="{TemplateBinding CornerRadius}">
                             <Border.OpacityTransition><ScalarTransition Duration="0:0:0.12" /></Border.OpacityTransition>
+                            <Border Width="3" Height="18" HorizontalAlignment="Left" CornerRadius="1.5" Background="{ThemeResource NxSelectionMarkBrush}" />
                         </Border>
                         <Border x:Name="Hover" CornerRadius="{TemplateBinding CornerRadius}">
                             <Border.BackgroundTransition><BrushTransition Duration="0:0:0.083" /></Border.BackgroundTransition>

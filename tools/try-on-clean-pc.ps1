@@ -61,8 +61,13 @@ $os = Get-CimInstance Win32_OperatingSystem
 "$($os.Caption) $($os.Version), $env:PROCESSOR_ARCHITECTURE, screen $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Size)"
 if ($Culture) { Set-Culture $Culture; "Region: $Culture" }
 
-# A machine nobody has signed in to before may cover everything with "Choose privacy settings for your device".
-Get-Process WWAHost, CloudExperienceHost -ErrorAction SilentlyContinue | Stop-Process -Force
+# A machine nobody has signed in to before may cover everything with "Choose privacy settings for your device", and its open
+# Start menu takes what is typed and opens the app by itself, which would look like a success.
+function Clear-Way {
+    Get-Process WWAHost, CloudExperienceHost, StartMenuExperienceHost, SearchHost, SearchApp -ErrorAction SilentlyContinue | Stop-Process -Force
+    Start-Sleep 1
+}
+Clear-Way
 
 Invoke-Setup 'install'
 Check 'program is there' (Test-Path $exe)
@@ -80,15 +85,15 @@ if ($main) { Get-Names $main ([System.Windows.Automation.ControlType]::ListItem)
 Start-Process $exe '--settings'; Start-Sleep 3; Save-Screen '2-settings'
 
 # The way everybody will use it: call the search, type, Enter.
-Start-Process $exe '--search'
-Check 'quick search opens' (Wait-Until { Get-Window 'NEXUS quick search' } 15)
+Clear-Way
+[System.Windows.Forms.SendKeys]::SendWait('% ') # Alt+Space
+Check 'Alt+Space opens quick search' (Wait-Until { Get-Window 'NEXUS quick search' } 15)
 Start-Sleep 1
-Get-Process WWAHost, CloudExperienceHost -ErrorAction SilentlyContinue | Stop-Process -Force
-$quick = Get-Window 'NEXUS quick search'
-if ($quick) { try { $quick.SetFocus() } catch { "Focus: $_" } }
 [System.Windows.Forms.SendKeys]::SendWait('charmap'); Start-Sleep 2; Save-Screen '3-search'
 [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
 Check 'Enter opens the app' (Wait-Until { Get-Process charmap -ErrorAction SilentlyContinue } 15)
+$library = Join-Path $data 'library.json'
+Check 'and it was NEXUS that opened it' (Wait-Until { (Test-Path $library) -and (Get-Content $library -Raw) -match '"launchCount":\s*1' } 15)
 Get-Process charmap -ErrorAction SilentlyContinue | Stop-Process -Force
 
 $p = Get-Process NEXUS -ErrorAction SilentlyContinue
@@ -109,6 +114,9 @@ if (Test-Path $white) {
     Start-Process $white; Start-Sleep 6
     Get-Process SystemSettings, ApplicationFrameHost -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Process $exe '--settings'; Start-Sleep 3; Save-Screen '5-contrast'
+    [System.Windows.Forms.SendKeys]::SendWait('% '); Start-Sleep 2
+    [System.Windows.Forms.SendKeys]::SendWait('co'); Start-Sleep 2; Save-Screen '5-contrast-search'
+    [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
     Start-Process "$env:SystemRoot\Resources\Themes\aero.theme"; Start-Sleep 6
     Get-Process SystemSettings, ApplicationFrameHost -ErrorAction SilentlyContinue | Stop-Process -Force
 }
