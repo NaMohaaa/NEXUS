@@ -69,6 +69,12 @@ public sealed partial class UninstallView : UserControl, IPage
 
     private void OnUninstall(object sender, RoutedEventArgs e) => _ = UninstallManyDialog.ShowAsync(_host, Vm.Chosen, burn: false, XamlRoot);
     private void OnBurn(object sender, RoutedEventArgs e) => _ = UninstallManyDialog.ShowAsync(_host, Vm.Chosen, burn: true, XamlRoot);
+    /// <summary>The bar goes with the last tick. Whoever was in it with the keyboard stays on the page, not at the top of the window.</summary>
+    private void OnBarLosingFocus(UIElement sender, LosingFocusEventArgs e)
+    {
+        if (Bar.Visibility == Visibility.Collapsed && Visibility == Visibility.Visible && FocusManager.FindFirstFocusableElement(Body) is { } next) e.TrySetNewFocusedElement(next);
+    }
+
     private void OnClear(object sender, RoutedEventArgs e) => Vm.Clear();
 
     private static UninstallRow? Row(object sender) => (sender as FrameworkElement)?.Tag as UninstallRow;

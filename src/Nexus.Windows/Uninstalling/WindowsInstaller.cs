@@ -25,5 +25,6 @@ internal static class WindowsInstaller
     public static async Task WaitAsync(TimeSpan patience, CancellationToken ct)
     {
         for (var until = Environment.TickCount64 + (long)patience.TotalMilliseconds; IsBusy() && Environment.TickCount64 < until;) await Task.Delay(500, ct).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
     }
 }

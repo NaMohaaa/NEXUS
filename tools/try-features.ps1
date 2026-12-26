@@ -266,13 +266,14 @@ Start-Sleep 2
 
 }
 
-# Three at once: one whose uninstaller can work alone, one that cancels, and one with nothing but the ordinary command.
+# Four at once: one that is slow, one whose uninstaller can work alone, one that cancels, and one with nothing but the ordinary command.
 function Test-UninstallMany([string]$hive = 'HKLM', [string]$root = $env:ProgramFiles) {
     $body = {
         param($name, $first)
         $id = $name -replace ' '; $class = if ($hive -eq 'HKLM') { 'LocalMachine' } else { 'CurrentUser' }
         "$first File.Delete(Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), `"$id.exe`")); Registry.$class.DeleteSubKeyTree(@`"Software\Microsoft\Windows\CurrentVersion\Uninstall\$id`", false);"
     }
+    $bells = New-SampleApp 'Sample Bells' "$root\Sample Bells" $hive (& $body 'Sample Bells' 'System.Threading.Thread.Sleep(8000);')
     $chess = New-SampleApp 'Sample Chess' "$root\Sample Chess" $hive (& $body 'Sample Chess' 'if (System.Environment.GetCommandLineArgs().Length < 2) { MessageBox.Show("It was not told to be quiet"); return; }')
     Set-ItemProperty $chess.Key 'QuietUninstallString' "`"$($chess.Folder)\unins.exe`" /quiet"
     $clock = New-SampleApp 'Sample Clock' "$root\Sample Clock" $hive 'return;'
@@ -280,34 +281,37 @@ function Test-UninstallMany([string]$hive = 'HKLM', [string]$root = $env:Program
 
     Clear-Way; Start-Process $exe; Start-Sleep 2
     Invoke-Element 'Uninstall'
-    foreach ($app in $chess, $clock, $radio) { # searching for the next one must not lose the ticks
+    foreach ($app in $bells, $chess, $clock, $radio) { # searching for the next one must not lose the ticks
         Search-App $app.Name
         $box = Wait-Element "Choose $($app.Name)" $ct::CheckBox 60
         Check "$($app.Name) can be chosen" ($null -ne $box)
         $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
     }
     Save-Screen 'many-1-chosen'
-    Invoke-Element 'Burn 3 apps'
-    Check 'it asks once' (Test-Text 'Burn 3 apps[?]')
+    Invoke-Element 'Burn 4 apps'
+    Check 'it asks once' (Test-Text 'Burn 4 apps[?]')
     Check 'nothing has happened yet' ((Test-Path $chess.Key) -and (Test-Path $radio.Key))
     Save-Screen 'many-2-ask'
     Invoke-Element 'Burn'
-    Check 'the second one waits for the user' (Test-Text '2 of 3: Sample Clock' 40)
-    Check 'the first went by itself' (-not (Test-Path $chess.Program))
-    Start-Sleep 2; Save-Screen 'many-3-running'
+    Check 'the first one is slow' (Test-Text 'Follow the steps in its window.' 40)
+    Invoke-Element 'Next app'
+    Check 'the third one waits for the user' (Test-Text '3 of 4: Sample Clock' 40)
+    Check 'the second went by itself' (-not (Test-Path $chess.Program))
+    Save-Screen 'many-3-running'
+    Check 'the slow one is done meanwhile' (Wait-Until { -not (Test-Path $bells.Key) } 30)
     Invoke-Element 'Next app'
     Check 'one list of what is left' (Test-Text 'What is left of them' 60)
     Start-Sleep 1; Save-Screen 'many-4-list'
     Check 'nothing of the one that stayed is in it' ($null -eq (Find-Element 'Sample Clock' $ct::Text))
     Invoke-Element 'Remove * item*'
-    Check 'the report says what is gone' (Test-Text '2 of 3 apps are gone' 60)
+    Check 'the report says what is gone' (Test-Text '3 of 4 apps are gone' 60)
     Check 'and how much room that made' (Test-Text '* KB burned*')
     Save-Screen 'many-5-report'
-    Test-Gone $chess; Test-Gone $radio
+    Test-Gone $bells; Test-Gone $chess; Test-Gone $radio
     Check 'the other one is still complete' ((Test-Path $clock.Program) -and (Test-Path $clock.Shortcut) -and (Test-Path $clock.Key))
     [System.Windows.Forms.SendKeys]::SendWait('{ESC}') # closes the report
     Start-Sleep 2
-    Check 'nothing is chosen any more but what stayed' ($null -eq (Find-Element 'Burn 3 apps' $ct::Button))
+    Check 'nothing is chosen any more but what stayed' ($null -eq (Find-Element 'Burn 4 apps' $ct::Button))
 }
 
 # ---- Get apps ------------------------------------------------------------------------------------

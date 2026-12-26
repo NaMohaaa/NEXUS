@@ -117,8 +117,6 @@ public sealed partial class UninstallPlanner(ProtectedPlaces places, RegistryPla
             var elsewhere = location is not null && !holds && pc.Exists(location) && !(product is not null && PathRules.IsUnder(location, product));
             if (!elsewhere && Plain(r.Icon) is { } icon && PathRules.SamePath(icon, program)) return true;
             if (holds && entry.OriginPaths.Contains(r.Key, StringComparer.OrdinalIgnoreCase)) return true;
-            // Word and its siblings share a folder and an uninstaller, and neither is called like one of them.
-            if (holds && UninstallCommand.ProgramOf(r.UninstallString) is { } remover && PathRules.FileName(remover).Equals("OfficeClickToRun.exe", StringComparison.OrdinalIgnoreCase)) return true;
             if (product is null) return false;
             if (holds && (PathRules.SamePath(location!, product) || PathRules.IsUnder(location!, product) || IsNamedLike(location!, [entry.Name, r.Name]))) return true;
             // It says where the app is, and that is somewhere else.

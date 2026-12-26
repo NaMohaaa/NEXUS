@@ -101,6 +101,8 @@ public static class UninstallManyDialog
         public Task<SpaceMeter?>? Measuring { get; set; }
         public BurningIcon? Fire { get; set; }
         public LeftoverList Left { get; set; } = new([], []);
+        /// <summary>Its program was there when the leftovers were looked for.</summary>
+        public bool WasThere { get; set; }
         public RemovalReport? Removal { get; set; }
         /// <summary>The line below its name, in the window that is open.</summary>
         public TextBlock State { get; private set; } = new();
@@ -173,11 +175,12 @@ public static class UninstallManyDialog
         var dialog = Dialogs.Create(root, burn ? L.T("Burning your apps") : L.T("Uninstalling your apps"), panel, L.T("Next app"), L.T("Stop"));
         dialog.DefaultButton = ContentDialogButton.None;
         dialog.IsPrimaryButtonEnabled = false;
+        // At once, not when the window is gone: the next uninstaller could start in between.
+        dialog.Closing += (_, e) => { if (!done && !e.Cancel) stop.Cancel(); };
         dialog.PrimaryButtonClick += (_, e) => { e.Cancel = !done; next?.TrySetResult(); };
         var opened = new TaskCompletionSource();
         dialog.Opened += (_, _) => opened.TrySetResult();
         var shown = Dialogs.ShowAsync(dialog);
-        _ = shown.ContinueWith(_ => { if (!done) stop.Cancel(); }, TaskScheduler.FromCurrentSynchronizationContext());
         await Task.WhenAny(opened.Task, shown);
         try
         {
@@ -192,8 +195,11 @@ public static class UninstallManyDialog
                 ((FrameworkElement)rows.Children[i]).StartBringIntoView();
                 await UninstallAsync(line, visible[i]);
                 line.State.Text = Say(line, burn);
-                if (line.Outcome == Outcome.Gone) host.Diary.NoteOwnWork(line.App.App.Entry.Name, DiaryKind.Removed);
             }
+            // Some needed longer than the user or NaRa waited, and one may have taken another along.
+            for (var i = 0; i < lines.Count; i++)
+                if (visible[i] && lines[i].Outcome is not Outcome.Gone && !await uninstaller.IsStillInstalledAsync(lines[i].Plan)) lines[i].Outcome = Outcome.Gone;
+            foreach (var line in lines.Where(l => l.Outcome == Outcome.Gone)) host.Diary.NoteOwnWork(line.App.App.Entry.Name, DiaryKind.Removed);
         }
         finally
         {
@@ -208,6 +214,7 @@ public static class UninstallManyDialog
             line.State.Text = L.T("Uninstalling…");
             if (plan.PackageFamily is not null)
             {
+                if (stop.IsCancellationRequested) return;
                 line.Error = await Task.Run(() => ForceUninstaller.RemoveStoreAppAsync(plan));
                 line.Outcome = line.Error is null ? Outcome.Gone : Outcome.Failed;
                 return;
@@ -218,6 +225,7 @@ public static class UninstallManyDialog
             var alone = uninstaller.RunsByItself(plan);
             try { if (alone) await ForceUninstaller.WaitForWindowsInstallerAsync(stop.Token); }
             catch (OperationCanceledException) { return; }
+            if (stop.IsCancellationRequested) return;
             var started = await uninstaller.StartUninstallerAsync(plan, quiet: true);
             if (!started.Ok)
             {
@@ -226,6 +234,7 @@ public static class UninstallManyDialog
             }
             line.State.Text = alone ? L.T("Uninstalling… If nothing happens, choose “Next app”.") : visible ? L.T("Follow the steps in its window.") : L.T("Follow the steps in its window, then choose “Next app”.");
             next = new TaskCompletionSource();
+            // Stays on from now on: a button that is switched off hands the keyboard to the next one, and that is "Stop".
             dialog.IsPrimaryButtonEnabled = true;
             var skipped = Task.WhenAny(next.Task, shown);
             var gone = false;
@@ -237,7 +246,6 @@ public static class UninstallManyDialog
                 await Task.WhenAny(skipped, Task.Delay(LastFiles));
                 break;
             }
-            dialog.IsPrimaryButtonEnabled = false;
             next = null;
             line.Outcome = gone ? Outcome.Gone : !visible ? Outcome.Unknown : await uninstaller.IsStillInstalledAsync(plan) ? Outcome.StillThere : Outcome.Gone;
         }
@@ -274,6 +282,7 @@ public static class UninstallManyDialog
             {
                 var left = await uninstaller.LeftoversAsync(line.Plan);
                 // Two apps of one maker can share a folder of settings. It is offered once.
+                line.WasThere = line.Plan is { IsHosted: false, Program: { } program } && Path.Exists(program);
                 line.Left = left with { Items = [.. left.Items.Where(i => !seen.Exists(s => s.SameThing(i)))] };
                 seen.AddRange(line.Left.Items);
             }
@@ -287,7 +296,11 @@ public static class UninstallManyDialog
                 if (chosen[i].Count == 0) continue;
                 var line = some[i];
                 line.Removal = await uninstaller.RemoveAsync(line.Plan, chosen[i], host.MainWindow?.Handle ?? 0);
-                if (line.Outcome != Outcome.Unknown || !BurnRules.IsGone(line.Plan, line.Removal.Items.Count(r => r.Error is null), line.Left.Items.Count, MayExist)) continue;
+            }
+            foreach (var line in through.Where(l => l.Outcome == Outcome.Unknown))
+            {
+                // The second way is for one whose folder was listed under another app that shares it.
+                if (!BurnRules.IsGone(line.Plan, line.Removal?.Items.Count(r => r.Error is null) ?? 0, line.Left.Items.Count, MayExist) && !(line.WasThere && !MayExist(line.Plan.Program!))) continue;
                 line.Outcome = Outcome.Gone;
                 host.Diary.NoteOwnWork(line.App.App.Entry.Name, DiaryKind.Removed);
             }

@@ -14,6 +14,7 @@ public sealed partial class UninstallRow(AppItem app) : Observable
     /// <summary>Nullable, because that is what a check box binds to.</summary>
     public bool? IsTicked { get => _ticked; set => Set(ref _ticked, value); }
     public string TickName => L.T("Choose {0}", app.Name);
+    public void Renamed() => Raise(nameof(TickName));
 }
 
 /// <summary>The page "Uninstall": everything NaRa may offer to uninstall, and what of it is ticked.</summary>
@@ -32,7 +33,7 @@ public sealed partial class UninstallViewModel : Observable
 
     public ObservableCollection<UninstallRow> Rows { get; } = [];
     public bool IsEmpty => _isOpen && Rows.Count == 0;
-    public string EmptyTitle => _text.Length > 0 ? L.T("Nothing found for “{0}”", _text) : L.T("No apps to uninstall");
+    public string EmptyTitle => _host.Catalog.IsScanning && !_host.Apps.Everything.Any() ? L.T("Finding your apps") : _text.Length > 0 ? L.T("Nothing found for “{0}”", _text) : L.T("No apps to uninstall");
 
     public IReadOnlyList<AppItem> Chosen => [.. _rows.Values.Where(r => r.IsTicked == true).Select(r => r.App).OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)];
     public bool HasChosen => _rows.Values.Any(r => r.IsTicked == true);
@@ -51,6 +52,7 @@ public sealed partial class UninstallViewModel : Observable
         var alive = apps.Select(a => a.Id).ToHashSet();
         foreach (var gone in _rows.Keys.Where(id => !alive.Contains(id)).ToList()) _rows.Remove(gone);
         Rows.SyncTo([.. apps.Where(IsMeant).OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).Select(Row)]);
+        foreach (var row in Rows) row.Renamed();
         Raise("");
     }
 

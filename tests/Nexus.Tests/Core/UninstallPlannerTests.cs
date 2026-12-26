@@ -73,6 +73,12 @@ public sealed class UninstallPlannerTests
         // With Visio beside it, nothing says which of the two uninstallers is meant.
         var visio = office with { Key = Machine + @"\Uninstall\VisioProRetail - en-us", Name = "Visio", UninstallString = office.UninstallString!.Replace("O365ProPlus", "VisioPro") };
         Assert.Null(Run(App("Word", word, "Microsoft Corporation"), facts with { Records = [office, visio] }).Plan.Command);
+
+        // An older one beside it was not installed by it, and must not take it along.
+        const string old = root + @"\Office14\VISIO.EXE";
+        _pc.Paths.Add(old);
+        Assert.Null(Run(App("Visio 2010", old, "Microsoft Corporation"), facts).Plan.Command);
+        Assert.DoesNotContain("Visio 2010", Run(App("Word", word, "Microsoft Corporation"), facts with { Entries = [App("Visio 2010", old, "Microsoft Corporation")] }).Plan.Together);
     }
 
     [Fact]
