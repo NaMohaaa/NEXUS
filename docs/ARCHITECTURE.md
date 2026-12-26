@@ -17,6 +17,12 @@ update, or an app from the page "Get apps".
 
 The trade-off is size on disk, because the .NET and Windows App SDK runtimes ship with the app.
 
+**And memory?** Most of it is the interface of Windows, whatever language asks for it. Measured in December 2026 on Windows 11, as memory
+that belongs to the process alone: an empty WinUI window 25 MB, NaRa with its home page and 200 apps 62 MB, NaRa closed to the
+tray 3 MB. The data of NaRa itself is about 5 MB of that. So what counts is how many controls exist: tiles hold back only half a page
+in reserve, parts that few tiles show are created where they are shown (`x:Load`), and pages exist once somebody opens them. What .NET keeps
+for later is given back a few seconds after a page was opened (`AppHost.SettleSoon`).
+
 ## Projects
 
 ```
@@ -148,6 +154,12 @@ is for numbers of things, because Arabic has five forms where English has two. T
 
 The language is set once at the start, so a change restarts NaRa. In Arabic every window runs from right to left (`Theming/Direction.cs`),
 and names and paths inside a sentence are isolated so that they keep their own direction. Logs stay English.
+
+## Pages and what is shown
+
+A page that fills the window instead of the library implements `IPage` and is created by `MainWindow.NewPage` when it is first opened.
+What the user has hidden is a list of codes in `NexusSettings.HiddenParts` (`ShownParts` writes them). It lists what is hidden, not what is
+shown, so whatever a new version adds is visible.
 
 ## The picture
 
