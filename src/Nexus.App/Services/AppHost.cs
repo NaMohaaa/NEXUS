@@ -266,6 +266,9 @@ public sealed class AppHost
         Apps.Navigate(new ViewKey(ViewKind.Settings));
     }
 
+    /// <summary>Shows or hides a part of the window, see <see cref="ShownParts"/>.</summary>
+    public void Show(string part, bool visible) => Settings.Update(s => s with { HiddenParts = visible ? [.. s.HiddenParts.Where(p => !p.Equals(part, StringComparison.OrdinalIgnoreCase))] : [.. s.HiddenParts, part] });
+
     /// <summary>Opens the page "Get apps", with a search if there is something to look for.</summary>
     public void ShowStore(string query = "")
     {

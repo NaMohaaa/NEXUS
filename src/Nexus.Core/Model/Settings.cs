@@ -33,6 +33,12 @@ public sealed record NexusSettings
     public IconScale IconScale { get; init; } = IconScale.Medium;
     public LibraryLayout Layout { get; init; } = LibraryLayout.Grid;
     public SortMode Sort { get; init; } = SortMode.Name;
+    /// <summary>Parts of the window that the user doesn't want to see, see <see cref="ShownParts"/>. Everything else is shown, also what later versions add.</summary>
+    public IReadOnlyList<string> HiddenParts { get; init; } = [];
+    /// <summary>The flame in the window follows how hard the PC works.</summary>
+    public bool FlameFollowsPc { get; init; } = true;
+    /// <summary>A small flame on the desktop as well.</summary>
+    public bool FlameOnDesktop { get; init; }
 
     // Behaviour
     public ClickMode GridClick { get; init; } = ClickMode.Double;
@@ -60,6 +66,8 @@ public sealed record NexusSettings
     public bool UpdateCheck { get; init; } = true;
 
     // State
+    /// <summary>Where the flame on the desktop was put, in pixels of the whole desktop.</summary>
+    public FlameSpot? FlameSpot { get; init; }
     public WindowPlacement? Placement { get; init; }
     public bool FirstRunDone { get; init; }
     /// <summary>The last time GitHub answered.</summary>
@@ -67,6 +75,10 @@ public sealed record NexusSettings
     /// <summary>The version the tray told about, so that it does so once.</summary>
     public string? AnnouncedUpdate { get; init; }
 
+    public bool Shows(string part) => !HiddenParts.Contains(part, StringComparer.OrdinalIgnoreCase);
+
     /// <summary>For comparing: what NaRa notes down for itself changes nothing the user sees.</summary>
-    public NexusSettings WithoutNotes() => this with { Placement = null, LastUpdateCheck = null, AnnouncedUpdate = null };
+    public NexusSettings WithoutNotes() => this with { Placement = null, FlameSpot = null, LastUpdateCheck = null, AnnouncedUpdate = null };
 }
+
+public sealed record FlameSpot(int X, int Y);

@@ -3,7 +3,7 @@ using Microsoft.UI.Xaml.Media;
 
 namespace Nexus.App.ViewModels;
 
-public enum ViewKind { Home, All, Favorites, Recent, Frequent, New, Hidden, Category, Collection, Settings, Store }
+public enum ViewKind { Home, All, Favorites, Recent, Frequent, New, Hidden, Category, Collection, Settings, Store, Packs, Diary }
 
 public readonly record struct ViewKey(ViewKind Kind, string? Id = null);
 

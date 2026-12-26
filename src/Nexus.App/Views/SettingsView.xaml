@@ -39,6 +39,10 @@
                         <StackPanel Orientation="Horizontal" Spacing="2" x:Name="SidebarColorRow" />
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
+                    <controls:SettingRow Glyph="&#xE71D;" Header="{controls:T Text='Sidebar and home page'}" Description="{controls:T Text='Choose which categories, collections and pages to show.'}">
+                        <Button Content="{controls:T Text='Choose…'}" CornerRadius="8" Click="OnChooseParts" />
+                    </controls:SettingRow>
+                    <Border Style="{StaticResource NxDivider}" />
                     <controls:SettingRow x:Name="HeadingRow" Glyph="&#xE8D2;" Header="{controls:T Text='Heading color'}">
                         <StackPanel Orientation="Horizontal" Spacing="2" x:Name="HeadingColorRow" />
                     </controls:SettingRow>

@@ -31,7 +31,7 @@ public sealed partial class MainWindow : Window
     private readonly LibraryView _library;
     private readonly nint _hwnd;
     private SettingsView? _settingsView;
-    private StoreView? _storeView;
+    private readonly Dictionary<ViewKind, IPage> _pages = [];
     private BottomMostWindow? _bottomMost;
     private DispatcherQueueTimer? _noticeTimer;
     private Action? _noticeAction;
@@ -61,6 +61,7 @@ public sealed partial class MainWindow : Window
         SyncStatus();
 
         _vm.ViewChanged += OnViewChanged;
+        _vm.Refreshed += SyncHeaders;
         _vm.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(LibraryViewModel.Status) or nameof(LibraryViewModel.IsScanning)) SyncStatus(); };
         _host.Noticed += ShowNotice;
         AppWindow.Closing += OnClosing;
@@ -185,12 +186,21 @@ public sealed partial class MainWindow : Window
         _compactApplied = true;
         SideColumn.Width = new GridLength(compact ? 56 : 236);
         var text = compact ? Visibility.Collapsed : Visibility.Visible;
-        CollectionsHeader.Visibility = CategoriesHeader.Visibility = StatusRow.Visibility = WordMark.Visibility = text;
+        StatusRow.Visibility = WordMark.Visibility = text;
+        SyncHeaders();
         SideScroller.VerticalScrollBarVisibility = compact ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Auto;
         SearchHost.Margin = compact ? new Thickness(12, 0, 156, 0) : new Thickness(24, 0, 170, 0);
     }
 
     private bool _compactApplied;
+
+    private void SyncHeaders()
+    {
+        CollectionsHeader.Visibility = Show(ShownParts.Collections);
+        CategoriesHeader.Visibility = Show(ShownParts.Categories);
+
+        Visibility Show(string part) => !_compact && _host.Settings.Current.Shows(part) ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     /// <summary>The search box sits inside the caption strip, so its rectangle has to be cut out of the drag area.</summary>
     private void UpdateDragRegions()
@@ -215,24 +225,38 @@ public sealed partial class MainWindow : Window
 
     private void OnViewChanged()
     {
-        var (settings, store) = (_vm.View.Kind == ViewKind.Settings, IsStore);
+        var kind = _vm.View.Kind;
+        var settings = kind == ViewKind.Settings;
         if (settings && _settingsView is null) ContentHost.Children.Add(_settingsView = new SettingsView(_host));
         if (_settingsView is not null) _settingsView.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
         if (settings) _settingsView!.OnShown();
-        if (store && _storeView is null) ContentHost.Children.Add(_storeView = new StoreView(_host));
-        if (_storeView is not null) _storeView.Visibility = store ? Visibility.Visible : Visibility.Collapsed;
-        if (store) _storeView!.OnShown();
+        if (!_pages.ContainsKey(kind) && NewPage(kind) is { } page)
+        {
+            _pages[kind] = page;
+            ContentHost.Children.Add((UIElement)page);
+        }
+        foreach (var (at, one) in _pages) ((UIElement)one).Visibility = at == kind ? Visibility.Visible : Visibility.Collapsed;
+        Page?.OnShown();
         _library.Visibility = _vm.ShowsLibrary ? Visibility.Visible : Visibility.Collapsed;
         SettingsButton.IsActive = settings;
-        SearchBox.PlaceholderText = store ? L.T("Search for apps to install") : L.T("Search apps, makers or categories");
+        SearchBox.PlaceholderText = Page?.SearchHint ?? L.T("Search apps, makers or categories");
         if (SearchBox.Text.Length > 0) ClearSearch();
     }
 
-    private bool IsStore => _vm.View.Kind == ViewKind.Store;
+    /// <summary>The page that fills the window at the moment, if it is not the library or the settings.</summary>
+    private IPage? Page => _pages.GetValueOrDefault(_vm.View.Kind);
+
+    private IPage? NewPage(ViewKind kind) => kind switch
+    {
+        ViewKind.Store => new StoreView(_host),
+        ViewKind.Packs => new PacksView(_host),
+        ViewKind.Diary => new DiaryView(_host),
+        _ => null,
+    };
 
     public void ShowStore(string query)
     {
-        if (IsStore) _storeView!.OnShown();
+        if (_vm.View.Kind == ViewKind.Store) Page!.OnShown();
         else _vm.Navigate(new ViewKey(ViewKind.Store));
         // Navigating clears the box, so the text comes afterwards.
         SearchBox.Text = query;
@@ -257,8 +281,22 @@ public sealed partial class MainWindow : Window
             ViewKind.Collection => CollectionDialog.BuildMenu(_host, nav.Key.Id!, Root.XamlRoot),
             ViewKind.Category => CollectionDialog.BuildCategoryMenu(_host, nav.Key.Id!, Root.XamlRoot),
             _ => null,
-        };
-        if (menu is null) return;
+        } ?? new MenuFlyout();
+        if (nav.Key.Kind is not (ViewKind.Home or ViewKind.All or ViewKind.Hidden))
+        {
+            if (menu.Items.Count > 0) menu.Items.Add(new MenuFlyoutSeparator());
+            var hide = new MenuFlyoutItem { Text = L.T("Hide from the sidebar"), Icon = new FontIcon { Glyph = "\uED1A" } };
+            hide.Click += (_, _) =>
+            {
+                var part = LibraryViewModel.PartOf(nav.Key);
+                _host.Show(part, false);
+                ShowNotice(new Notice(NoticeKind.Info, L.T("{0} is no longer in the sidebar.", nav.Name), L.T("Undo"), () => _host.Show(part, true)));
+            };
+            menu.Items.Add(hide);
+        }
+        var choose = new MenuFlyoutItem { Text = L.T("Choose what to show…"), Icon = new FontIcon { Glyph = "\uE71D" } };
+        choose.Click += (_, _) => _ = SidebarDialog.ShowAsync(_host, Root.XamlRoot);
+        menu.Items.Add(choose);
         menu.ShowAt((FrameworkElement)sender);
         e.Handled = true;
     }
@@ -358,7 +396,7 @@ public sealed partial class MainWindow : Window
     {
         var query = SearchBox.Text;
         SearchHint.Visibility = query.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (query.Length > 0 && _vm.View.Kind == ViewKind.Settings)
+        if (query.Length > 0 && (_vm.View.Kind == ViewKind.Settings || Page is { SearchHint: null }))
         {
             // Navigating clears the box, so put the text back afterwards.
             _vm.Navigate(new ViewKey(ViewKind.Home));
@@ -366,7 +404,7 @@ public sealed partial class MainWindow : Window
             SearchBox.SelectionStart = query.Length;
         }
         _vm.Query = query;
-        if (IsStore) _storeView!.Search(query);
+        if (Page is { } page) page.Search(query);
         else _library.ShowResults(_vm.IsSearching ? _vm.Search(query) : []);
     }
 
@@ -374,9 +412,9 @@ public sealed partial class MainWindow : Window
     {
         switch (e.Key)
         {
-            // Nothing is selected or started from here in "Get apps".
-            case VirtualKey.Up or VirtualKey.PageDown or VirtualKey.PageUp or VirtualKey.Enter when IsStore: break;
-            case VirtualKey.Down when IsStore: FocusContent(); break;
+            // Nothing is selected or started from here on the other pages.
+            case VirtualKey.Up or VirtualKey.PageDown or VirtualKey.PageUp or VirtualKey.Enter when Page is not null: break;
+            case VirtualKey.Down when Page is not null: FocusContent(); break;
             case VirtualKey.Down: if (_vm.IsSearching) _library.MoveResult(1); else _library.FocusContent(); break;
             case VirtualKey.Up: _library.MoveResult(-1); break;
             case VirtualKey.PageDown: _library.MoveResult(6); break;
@@ -398,7 +436,7 @@ public sealed partial class MainWindow : Window
 
     private void FocusContent()
     {
-        if (IsStore) _storeView!.FocusContent();
+        if (Page is { } page) page.FocusContent();
         else _library.FocusContent();
     }
 
@@ -458,7 +496,7 @@ public sealed partial class MainWindow : Window
         NoticeAction.Content = notice.ActionText;
         NoticeAction.Visibility = notice.ActionText is null ? Visibility.Collapsed : Visibility.Visible;
         _noticeAction = notice.Action;
-        NoticeBar.Margin = new Thickness(24, 24, 24, 24 + (IsStore ? _storeView!.BarHeight : 0));
+        NoticeBar.Margin = new Thickness(24, 24, 24, 24 + (Page?.BarHeight ?? 0));
         NoticeBar.Opacity = 1;
         NoticeBar.Translation = new Vector3(0, 0, 32);
         NoticeBar.IsHitTestVisible = NoticeAction.IsTabStop = NoticeClose.IsTabStop = true;

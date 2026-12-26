@@ -9,7 +9,7 @@ using Windows.UI.ViewManagement;
 namespace Nexus.App.Views;
 
 /// <summary>The page "Get apps". What it shows and when is decided in <see cref="StoreViewModel"/>.</summary>
-public sealed partial class StoreView : UserControl
+public sealed partial class StoreView : UserControl, IPage
 {
     private static readonly UISettings WindowsUi = new();
 
@@ -25,6 +25,7 @@ public sealed partial class StoreView : UserControl
     }
 
     public StoreViewModel Vm { get; }
+    public string? SearchHint => L.T("Search for apps to install");
 
     /// <summary>How much of the page the bar at the bottom takes, which a notice must not cover.</summary>
     public double BarHeight => Vm.HasChosen ? Bar.ActualHeight : 0;

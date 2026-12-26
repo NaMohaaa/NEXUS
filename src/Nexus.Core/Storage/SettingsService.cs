@@ -73,13 +73,14 @@ internal static class SettingsRules
         RescanMinutes = s.RescanMinutes < 0 ? fallback.RescanMinutes : Math.Min(s.RescanMinutes, LongestRescanMinutes),
         Sources = s.Sources == AppSources.None || (s.Sources & AppSources.All) != 0 ? s.Sources & AppSources.All : fallback.Sources,
         ExtraFolders = Folders(s.ExtraFolders, fallback.ExtraFolders),
+        HiddenParts = Parts(s.HiddenParts, fallback.HiddenParts),
         Placement = Placement(s.Placement),
         AnnouncedUpdate = ReleaseFeed.ParseVersion(s.AnnouncedUpdate)?.ToString(3),
     };
 
     /// <summary>Record equality compares lists by reference; settings with the same folders are the same settings.</summary>
     public static bool AreEqual(NexusSettings a, NexusSettings b) =>
-        a.ExtraFolders.SequenceEqual(b.ExtraFolders) && a == b with { ExtraFolders = a.ExtraFolders };
+        a.ExtraFolders.SequenceEqual(b.ExtraFolders) && a.HiddenParts.SequenceEqual(b.HiddenParts) && a == b with { ExtraFolders = a.ExtraFolders, HiddenParts = a.HiddenParts };
 
     private static T Defined<T>(T value, T fallback) where T : struct, Enum => Enum.IsDefined(value) ? value : fallback;
 
@@ -88,6 +89,13 @@ internal static class SettingsRules
         text = text?.Trim();
         if (string.Equals(text, "system", StringComparison.OrdinalIgnoreCase)) return "system";
         return LibraryRules.HexColor(text);
+    }
+
+    private static IReadOnlyList<string> Parts(IReadOnlyList<string>? parts, IReadOnlyList<string> fallback)
+    {
+        if (parts is null) return [];
+        if (ReferenceEquals(parts, fallback)) return parts;
+        return parts.Where(p => !string.IsNullOrWhiteSpace(p) && p.Length <= 200).Select(p => p.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Take(1000).ToArray();
     }
 
     private static IReadOnlyList<string> Folders(IReadOnlyList<string>? folders, IReadOnlyList<string> fallback)

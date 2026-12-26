@@ -68,6 +68,7 @@ public sealed partial class LibraryView : UserControl
         OnViewChanged();
     }
 
+    private bool Wants(string part) => _host.Settings.Current.Shows(part);
     private bool IsHome => _vm.View.Kind == ViewKind.Home;
     private bool ListMode => _host.Settings.Current.Layout == LibraryLayout.List && !IsHome;
 
@@ -111,11 +112,11 @@ public sealed partial class LibraryView : UserControl
         AppGrid.CanReorderItems = AppList.CanReorderItems = _vm.CanReorder;
 
         HomeHeader.Visibility = IsHome ? Visibility.Visible : Visibility.Collapsed;
-        FavoritesSection.Visibility = Show(_vm.Favorites.Count > 0);
-        RecentSection.Visibility = Show(_vm.Recent.Count > 0);
+        FavoritesSection.Visibility = Show(_vm.Favorites.Count > 0 && Wants(ShownParts.HomeFavorites));
+        RecentSection.Visibility = Show(_vm.Recent.Count > 0 && Wants(ShownParts.HomeRecent));
         // Two rows with the same few apps say nothing; show "most used" once habits exist.
-        FrequentSection.Visibility = Show(_vm.Frequent.Count >= 4);
-        CollectionsSection.Visibility = Show(_vm.CollectionTiles.Count > 0);
+        FrequentSection.Visibility = Show(_vm.Frequent.Count >= 4 && Wants(ShownParts.HomeFrequent));
+        CollectionsSection.Visibility = Show(_vm.CollectionTiles.Count > 0 && Wants(ShownParts.HomeCollections));
         AppsHeading.Visibility = Show(_vm.ViewItems.Count > 0);
         SyncCards();
         if (_welcome) SyncWelcome();
@@ -145,7 +146,7 @@ public sealed partial class LibraryView : UserControl
     {
         var searching = _vm.IsSearching;
         var noResults = searching && Results.Items.Count == 0;
-        var empty = !searching && _vm.IsEmpty && !(IsHome && _vm.Favorites.Count > 0);
+        var empty = !searching && _vm.IsEmpty && !(IsHome && (_vm.Favorites.Count > 0 || !Wants(ShownParts.HomeApps)));
         EmptyState.Visibility = Show(noResults || empty);
         EmptyIcon.Glyph = noResults ? "\uE721" : _vm.EmptyGlyph;
         EmptyTitle.Text = noResults ? L.T("Nothing matches “{0}”", _vm.Query.Trim()) : _vm.EmptyTitle;

@@ -24,6 +24,7 @@ public sealed partial class LibraryViewModel : Observable
     private readonly AppHost _host;
     private readonly Dictionary<string, AppItem> _items = [];
     private readonly Stack<ViewKey> _history = new();
+    private readonly List<NavItem> _rows = [];
     private List<AppItem> _visible = [];
     private List<AppItem> _hidden = [];
     private List<AppItem> _searchable = [];
@@ -42,11 +43,26 @@ public sealed partial class LibraryViewModel : Observable
                  {
                      (ViewKind.Home, L.T("Home"), "\uE80F"), (ViewKind.All, L.T("All apps"), "\uE71D"), (ViewKind.Favorites, L.T("Favorites"), "\uE734"),
                      (ViewKind.Recent, L.T("Recent"), "\uE81C"), (ViewKind.Frequent, L.T("Most used"), "\uE9D9"), (ViewKind.New, L.T("Newly added"), "\uE710"),
-                     (ViewKind.Store, L.T("Get apps"), "\uE896"),
+                     (ViewKind.Store, L.T("Get apps"), "\uE896"), (ViewKind.Packs, L.T("Packs"), "\uE7B8"), (ViewKind.Diary, L.T("PC diary"), "\uE787"),
                  })
-            MainNav.Add(new NavItem(new ViewKey(kind)) { Name = name, Glyph = glyph });
-        MainNav[0].IsActive = true;
+            _rows.Add(new NavItem(new ViewKey(kind)) { Name = name, Glyph = glyph });
+        _rows[0].IsActive = true;
+        ShowRows();
     }
+
+    /// <summary>The rows at the top of the sidebar, including those the user has hidden.</summary>
+    public IReadOnlyList<NavItem> AllRows => _rows;
+
+    /// <summary>What a row is called in <see cref="NexusSettings.HiddenParts"/>.</summary>
+    public static string PartOf(ViewKey key) => key.Kind switch
+    {
+        ViewKind.Collection => ShownParts.Collection(key.Id!),
+        ViewKind.Category => ShownParts.Category(key.Id!),
+        _ => ShownParts.Row(key.Kind.ToString()),
+    };
+
+    private bool Shows(ViewKey key) => _host.Settings.Current.Shows(PartOf(key));
+    private void ShowRows() => MainNav.SyncTo([.. _rows.Where(r => Shows(r.Key))]);
 
     // ---- Bound state -------------------------------------------------------------------------
 
@@ -88,12 +104,15 @@ public sealed partial class LibraryViewModel : Observable
         if (key == _view) return;
         if (remember) _history.Push(_view);
         // The same words mean something else in "Get apps", so they do not come along.
-        if (key.Kind == ViewKind.Store || _view.Kind == ViewKind.Store) Query = "";
+        if (IsPage(key.Kind) || IsPage(_view.Kind)) Query = "";
         _view = key;
         if (ShowsLibrary) RebuildView(reset: true);
         UpdateActive();
         ViewChanged?.Invoke();
     }
+
+    /// <summary>These fill the window themselves, see IPage.</summary>
+    private static bool IsPage(ViewKind kind) => kind is ViewKind.Store or ViewKind.Packs or ViewKind.Diary;
 
     public bool GoBack()
     {
@@ -115,7 +134,7 @@ public sealed partial class LibraryViewModel : Observable
 
     private void UpdateActive()
     {
-        foreach (var n in MainNav.Concat(CollectionNav).Concat(CategoryNav)) n.IsActive = n.Key == _view;
+        foreach (var n in _rows.Concat(CollectionNav).Concat(CategoryNav)) n.IsActive = n.Key == _view;
     }
 
     // ---- Refresh -----------------------------------------------------------------------------
@@ -237,12 +256,13 @@ public sealed partial class LibraryViewModel : Observable
         SetCount(ViewKind.Favorites, _visible.Count(i => i.IsFavorite));
         SetCount(ViewKind.New, _visible.Count(i => i.IsNew));
 
-        var hiddenNav = MainNav.FirstOrDefault(n => n.Key.Kind == ViewKind.Hidden);
-        if (_hidden.Count > 0 && hiddenNav is null) MainNav.Add(hiddenNav = new NavItem(new ViewKey(ViewKind.Hidden)) { Name = L.T("Hidden"), Glyph = "\uED1A" });
-        else if (_hidden.Count == 0 && hiddenNav is not null && _view.Kind != ViewKind.Hidden) MainNav.Remove(hiddenNav);
+        var hiddenNav = _rows.FirstOrDefault(n => n.Key.Kind == ViewKind.Hidden);
+        if (_hidden.Count > 0 && hiddenNav is null) _rows.Add(hiddenNav = new NavItem(new ViewKey(ViewKind.Hidden)) { Name = L.T("Hidden"), Glyph = "\uED1A" });
+        else if (_hidden.Count == 0 && hiddenNav is not null && _view.Kind != ViewKind.Hidden) _rows.Remove(hiddenNav);
         if (hiddenNav is not null) hiddenNav.Count = _hidden.Count;
+        ShowRows();
 
-        SyncNav(CollectionNav, library.Data.Collections.Select(c => new ViewKey(ViewKind.Collection, c.Id)).ToList(), (nav, key) =>
+        SyncNav(CollectionNav, library.Data.Collections.Select(c => new ViewKey(ViewKind.Collection, c.Id)).Where(k => _host.Settings.Current.Shows(ShownParts.Collections) && Shows(k)).ToList(), (nav, key) =>
         {
             var c = library.Data.Collections.First(x => x.Id == key.Id);
             nav.Name = c.Name;
@@ -253,7 +273,7 @@ public sealed partial class LibraryViewModel : Observable
         });
 
         var perCategory = _visible.GroupBy(i => i.App.CategoryId).ToDictionary(g => g.Key, g => g.Count());
-        SyncNav(CategoryNav, library.Categories.Where(c => !c.BuiltIn || perCategory.ContainsKey(c.Id)).Select(c => new ViewKey(ViewKind.Category, c.Id)).ToList(), (nav, key) =>
+        SyncNav(CategoryNav, library.Categories.Where(c => !c.BuiltIn || perCategory.ContainsKey(c.Id)).Select(c => new ViewKey(ViewKind.Category, c.Id)).Where(k => _host.Settings.Current.Shows(ShownParts.Categories) && Shows(k)).ToList(), (nav, key) =>
         {
             var c = library.Categories.First(x => x.Id == key.Id);
             nav.Name = c.Name;
@@ -262,7 +282,7 @@ public sealed partial class LibraryViewModel : Observable
         });
         UpdateActive();
 
-        void SetCount(ViewKind kind, int count) => MainNav.First(n => n.Key.Kind == kind).Count = count;
+        void SetCount(ViewKind kind, int count) => _rows.First(n => n.Key.Kind == kind).Count = count;
     }
 
     private static void SyncNav(ObservableCollection<NavItem> list, List<ViewKey> keys, Action<NavItem, ViewKey> fill)
@@ -304,6 +324,7 @@ public sealed partial class LibraryViewModel : Observable
         var list = _view.Kind switch
         {
             // Home is the curated face: Windows' own tools live under All apps and the Windows category.
+            ViewKind.Home when !settings.Shows(ShownParts.HomeApps) => [],
             ViewKind.Home => Sorted(_visible.Where(i => i.App.Entry.Kind != EntryKind.SystemTool || i.IsFavorite)),
             ViewKind.All => Sorted(_visible),
             ViewKind.Favorites => Ordered(_visible.Where(i => i.IsFavorite), library.Data.FavoriteOrder),
@@ -324,7 +345,7 @@ public sealed partial class LibraryViewModel : Observable
             ViewKind.Category => library.Categories.FirstOrDefault(c => c.Id == _view.Id)?.Name ?? "",
             ViewKind.Collection => library.Data.Collections.FirstOrDefault(c => c.Id == _view.Id)?.Name ?? "",
             ViewKind.Hidden => L.T("Hidden"),
-            _ => MainNav.FirstOrDefault(n => n.Key == _view)?.Name ?? "",
+            _ => _rows.FirstOrDefault(n => n.Key == _view)?.Name ?? "",
         };
         Subtitle = L.N(list.Count, "{0} app", "{0} apps");
         UpdateEmptyText();

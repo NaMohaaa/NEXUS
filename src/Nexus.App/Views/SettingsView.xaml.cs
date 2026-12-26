@@ -111,6 +111,8 @@ public sealed partial class SettingsView : UserControl
 
     // ---- Simple rows -------------------------------------------------------------------------
 
+    private void OnChooseParts(object sender, RoutedEventArgs e) => _ = SidebarDialog.ShowAsync(_host, XamlRoot);
+
     private void OnLanguage(object sender, SelectionChangedEventArgs e) => Update(s => s with { Language = (UiLanguage)LanguageBox.SelectedIndex });
 
     private void LoadLanguage(NexusSettings s)
