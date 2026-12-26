@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Nexus.Core.Model;
+using Nexus.Core.Packs;
 
 namespace Nexus.Core.Storage;
 
@@ -22,6 +23,8 @@ public sealed record ExportFile
     public DateTimeOffset ExportedAt { get; init; }
     public required NexusSettings Settings { get; init; }
     public required LibraryData Library { get; init; }
+    /// <summary>Null in files from before there were packs.</summary>
+    public IReadOnlyList<Pack>? Packs { get; init; }
 }
 
 [JsonSourceGenerationOptions(
@@ -34,4 +37,6 @@ public sealed record ExportFile
 [JsonSerializable(typeof(Catalog))]
 [JsonSerializable(typeof(ScanCache))]
 [JsonSerializable(typeof(ExportFile))]
+[JsonSerializable(typeof(PackData))]
+[JsonSerializable(typeof(PackDocument))]
 public sealed partial class NexusJson : JsonSerializerContext;

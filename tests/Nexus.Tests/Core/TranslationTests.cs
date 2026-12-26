@@ -29,7 +29,7 @@ public sealed partial class TranslationTests
         "Blue", "Cyan", "Mint", "Lime", "Amber", "Coral", "Rose", "Violet", "Graphite", "Windows app list", "Start menu", "Desktop",
         "Installed programs", "App Paths", "Program folders", "Game libraries", "Added by you", "Name", "Most used", "Recently used",
         "Recently installed", "My order", "Folder", "Star", "Game", "Code", "Color", "Music", "Video", "Message", "Globe", "Document", "Work",
-        "Education", "Repair", "Lightning", "Home", "Heart", "Cloud", "Shop", "Current icon", "Games", "Creative", "Development", "Media",
+        "Education", "Repair", "Lightning", "Home", "Heart", "Cloud", "Shop", "Current icon", "Current color", "Games", "Creative", "Development", "Media",
         "Communication", "Internet", "Productivity", "Hardware", "Utilities", "Windows", "Other", "its location is not clear",
         "it belongs to Windows", "other programs use that folder too", "it is among your own files",
         "it is on a removable or network drive, or on one that is not connected", "it is a link to another place, or in the cloud",

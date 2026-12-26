@@ -37,7 +37,7 @@ public sealed partial class SettingsView : UserControl
         BuildSwatches(HeadingColorRow, L.T("heading color"), (L.T("Default"), ""), s => s.HeadingColor ?? "", (s, c) => s with { HeadingColor = c });
         LanguageBox.ItemsSource = new[] { L.T("As in Windows"), "English", "العربية" };
         var version = Assembly.GetExecutingAssembly().GetName().Version;
-        AboutText.Text = L.T("NaRa {0} · Goes online only for its updates and for Get apps", version?.ToString(3));
+        AboutText.Text = L.T("NaRa {0} · Goes online only for its updates, for Get apps and for Packs", version?.ToString(3));
         DataRow.Description = host.Paths.Root;
         // Here, because the markup compiler stumbles over an apostrophe inside a text.
         HeadingRow.Description = L.T("Page and section titles. To color a single app's name, right-click the app.");

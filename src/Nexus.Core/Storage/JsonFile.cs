@@ -36,6 +36,27 @@ public static class JsonFile
         else File.Move(temp, path);
     }
 
+    /// <summary>For a folder the user picked, where a ".bak" has no place.</summary>
+    public static void Export<T>(string path, T value, JsonTypeInfo<T> type) where T : class
+    {
+        if (Path.GetDirectoryName(Path.GetFullPath(path)) is { } folder) Directory.CreateDirectory(folder);
+        var temp = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(stream, value, type);
+                stream.Flush(flushToDisk: true);
+            }
+            File.Move(temp, path, overwrite: true);
+        }
+        catch
+        {
+            try { File.Delete(temp); } catch (Exception ex) { Log.Warn($"Could not delete {temp}", ex); }
+            throw;
+        }
+    }
+
     private static T? TryRead<T>(string path, JsonTypeInfo<T> type, out bool damaged) where T : class
     {
         damaged = false;

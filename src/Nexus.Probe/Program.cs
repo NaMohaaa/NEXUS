@@ -31,6 +31,7 @@ switch (command)
     case "why" when args.Length > 1: return await WhyAsync(args[1]);
     case "watch": return Watch();
     case "store" when args.Length > 1: return await StoreAsync(args[1], flags.Contains("--install"));
+    case "installed": return await InstalledAsync();
     case "uninstall-plan" when args.Length > 1: return await UninstallCommands.PlanAsync((await RunAsync()).Catalog.Entries, flags.Contains("--all") ? null : args[1], new NexusPaths());
     case "uninstall" when args.Length > 1: return await UninstallCommands.RemoveAsync((await RunAsync()).Catalog.Entries, args[1], flags.Contains("--yes"), new NexusPaths());
     default:
@@ -40,6 +41,8 @@ switch (command)
             nexus-probe dupes  pairs that look alike and deserve a second look
             nexus-probe why <text>
                                every raw finding and the merged entry behind a name
+            nexus-probe installed
+                               what is installed and in WinGet too: "Add apps from this PC" in a pack offers it
             nexus-probe watch  change notifications until Enter is pressed
             nexus-probe uninstall-plan <app name> | --all
                                what "Force uninstall" would offer and tick; changes nothing
@@ -160,6 +163,15 @@ static async Task<int> StoreAsync(string text, bool install)
     var result = await store.InstallAsync(text, [], new Printer());
     Console.WriteLine($"{result}\n{clock.ElapsedMilliseconds} ms");
     return result.Ok ? 0 : 1;
+}
+
+static async Task<int> InstalledAsync()
+{
+    var clock = Stopwatch.StartNew();
+    var apps = await new Nexus.Windows.Store.WingetStore().InstalledAsync();
+    foreach (var app in apps) Console.WriteLine($"  {app.Name,-50} {app.Id,-45} {app.Installed,-20} {(Nexus.Core.Packs.PackRules.IsRuntime(app.Id) ? "left out" : "")}");
+    Console.WriteLine($"{apps.Count} after {clock.ElapsedMilliseconds} ms");
+    return 0;
 }
 
 file sealed class Printer : IProgress<Nexus.Core.Store.StoreProgress>

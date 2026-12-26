@@ -52,13 +52,7 @@ public sealed class WingetStore : IAppStore
         _manager = Create<WingetManager>("C53A4F16-787E-42A4-B304-29EFFB4BF597");
         // Came with WinGet 1.5, like everything about details and terms. Older ones answer searches as well, but nothing could be installed.
         Options().AcceptPackageAgreements = false;
-        var source = _manager.GetPredefinedPackageCatalog(PredefinedPackageCatalog.OpenWindowsCatalog);
-        // Together with what is installed, so that every app also says whether it is already here.
-        var both = Create<CreateCompositePackageCatalogOptions>("526534B8-7E46-47C8-8416-B1685C327D37");
-        both.Catalogs.Add(source);
-        both.CompositeSearchBehavior = CompositeSearchBehavior.RemotePackagesFromAllCatalogs;
-        var connecting = _manager.CreateCompositePackageCatalog(both).ConnectAsync();
-        var connected = await WaitAsync(connecting, connecting.AsTask(), Patience).ConfigureAwait(false);
+        var connected = await ConnectAsync(_manager, CompositeSearchBehavior.RemotePackagesFromAllCatalogs).ConfigureAwait(false);
         _packages.Clear();
         _catalog = connected.Status == ConnectResultStatus.Ok ? connected.PackageCatalog : null;
         _connectedAt = Environment.TickCount64;
@@ -70,6 +64,16 @@ public sealed class WingetStore : IAppStore
             ConnectResultStatus.SourceAgreementsNotAccepted => StoreState.Blocked,
             _ => StoreState.Offline,
         };
+    }
+
+    /// <summary>The public list together with what is installed, so that every app also says whether it is already here.</summary>
+    private static async Task<ConnectResult> ConnectAsync(WingetManager manager, CompositeSearchBehavior behavior)
+    {
+        var both = Create<CreateCompositePackageCatalogOptions>("526534B8-7E46-47C8-8416-B1685C327D37");
+        both.Catalogs.Add(manager.GetPredefinedPackageCatalog(PredefinedPackageCatalog.OpenWindowsCatalog));
+        both.CompositeSearchBehavior = behavior;
+        var connecting = manager.CreateCompositePackageCatalog(both).ConnectAsync();
+        return await WaitAsync(connecting, connecting.AsTask(), Patience).ConfigureAwait(false);
     }
 
     public Task<IReadOnlyList<StoreApp>> FindAsync(IReadOnlyList<string> ids, CancellationToken ct = default) => AskAsync<IReadOnlyList<StoreApp>>(async catalog =>
@@ -94,6 +98,28 @@ public sealed class WingetStore : IAppStore
             found.AddRange(await MatchAsync(catalog, options, ct).ConfigureAwait(false));
         }
         return StoreRanking.Order(found.Select(Describe), text, MostResults);
+    }, ct);
+
+    public Task<IReadOnlyList<StoreApp>> InstalledAsync(CancellationToken ct = default) => AskAsync<IReadOnlyList<StoreApp>>(async catalog =>
+    {
+        if (_manager is not { } manager) throw new IOException("WinGet has no connection.");
+        var connected = await ConnectAsync(manager, CompositeSearchBehavior.LocalCatalogs).ConfigureAwait(false);
+        if (connected.Status != ConnectResultStatus.Ok) throw new IOException($"WinGet did not connect: {connected.Status}");
+        var here = await FindPackagesAsync(connected.PackageCatalog, Create<FindPackagesOptions>("572DED96-9C60-4526-8F92-EE7D91D38C1A")).ConfigureAwait(false);
+        var found = new List<StoreApp>();
+        // From this side it misses some that it does recognize from the other one, such as Discord. So the names of the rest are looked up there.
+        var rest = Create<FindPackagesOptions>("572DED96-9C60-4526-8F92-EE7D91D38C1A");
+        var count = here.Count;
+        for (var i = 0; i < count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var package = here[i].CatalogPackage;
+            // Without a counterpart in the public list the id is made from the place in the registry, "ARP\Machine\…", or from the package, "MSIX\…".
+            if (!package.Id.Contains('\\')) found.Add(Describe(package));
+            else if (package.Id.StartsWith("ARP", StringComparison.Ordinal) && Clean(package.Name) is { } name) rest.Selectors.Add(Filter(PackageMatchField.Name, PackageFieldMatchOption.EqualsCaseInsensitive, name));
+        }
+        if (rest.Selectors.Count > 0) found.AddRange((await ReadAsync(catalog, rest, ct).ConfigureAwait(false)).Where(a => a.Installed is not null));
+        return [.. found.DistinctBy(a => a.Id, StringComparer.OrdinalIgnoreCase).OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)];
     }, ct);
 
     public Task<StoreDetails?> GetDetailsAsync(string id, CancellationToken ct = default) => AskAsync<StoreDetails?>(async catalog =>
@@ -199,16 +225,18 @@ public sealed class WingetStore : IAppStore
         return [.. (await MatchAsync(catalog, options, ct).ConfigureAwait(false)).Select(Describe)];
     }
 
-    private async Task<List<CatalogPackage>> MatchAsync(PackageCatalog catalog, FindPackagesOptions options, CancellationToken ct)
+    private async Task<IReadOnlyList<MatchResult>> FindPackagesAsync(PackageCatalog catalog, FindPackagesOptions options)
     {
         var finding = catalog.FindPackagesAsync(options);
         var result = await WaitAsync(finding, finding.AsTask(), Patience).ConfigureAwait(false);
-        if (result.Status != FindPackagesResultStatus.Ok)
-        {
-            _catalog = null;
-            throw new IOException($"WinGet could not search: {result.Status}");
-        }
-        var matches = result.Matches;
+        if (result.Status == FindPackagesResultStatus.Ok) return result.Matches;
+        _catalog = null;
+        throw new IOException($"WinGet could not search: {result.Status}");
+    }
+
+    private async Task<List<CatalogPackage>> MatchAsync(PackageCatalog catalog, FindPackagesOptions options, CancellationToken ct)
+    {
+        var matches = await FindPackagesAsync(catalog, options).ConfigureAwait(false);
         var count = matches.Count;
         var packages = new List<CatalogPackage>(count);
         for (var i = 0; i < count; i++)

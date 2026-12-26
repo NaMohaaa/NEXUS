@@ -12,6 +12,7 @@ using Nexus.App.Theming;
 using Nexus.App.ViewModels;
 using Nexus.Core;
 using Nexus.Core.Model;
+using Nexus.Core.Packs;
 using Nexus.Windows.Integration;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics;
@@ -379,6 +380,7 @@ public sealed partial class MainWindow : Window
         if (e.Handled || _library.IsDraggingApps || !e.DataView.Contains(StandardDataFormats.StorageItems)) return;
         e.Handled = true;
         var files = (await e.DataView.GetStorageItemsAsync()).OfType<StorageFile>().Where(f => f.Path.Length > 0).ToList();
+        if (files.Find(f => PackFile.IsPack(f.Path)) is { } pack) { _host.OpenPack(pack.Path); return; }
         foreach (var file in files) _host.AddManual(Path.GetFileNameWithoutExtension(file.Path), file.Path, null, null);
         if (files.Count == 0) ShowNotice(new Notice(NoticeKind.Info, L.T("Drop programs, shortcuts or files here. A folder with portable apps can be added in Settings, under Finding apps.")));
     }

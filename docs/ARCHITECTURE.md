@@ -79,6 +79,7 @@ Everything is in `%LOCALAPPDATA%\NaRa`, as JSON you can open.
 |---|---|---|
 | `library.json` | Favorites, collections, edits, hidden apps, launch counts | Your choices are lost (a daily copy is in `backups`) |
 | `settings.json` | Settings | Back to defaults |
+| `packs.json` | Your packs | They are gone (the version before is in `packs.json.bak`) |
 | `catalog.json`, `scan-cache.json` | What was found | Rebuilt by the next scan |
 | `icons` | Icon cache | Rebuilt as needed |
 | `updates` | What the last update check found, and a downloaded setup until it was used | Fetched again |
@@ -124,6 +125,16 @@ refuses a file whose SHA-256 is not the one in the list.
 
 Before an app goes on the shelf: its setup in WinGet must run without questions, and it must not carry agreements. Look at
 `winget show <id>`. What exists only in the Microsoft Store gets a `StorePage` and is opened there.
+
+## Packs
+
+A pack is a named list of WinGet ids (`Nexus.Core/Packs`). The ready-made ones (`PackTemplates`) take their apps from `StoreShelf`; the user's own
+are in `packs.json` and part of an export. Packs install through the same dialog and queue as "Get apps".
+
+- A `.narapack` file comes from somebody else. `PackFile` takes over names and ids only, never a path or a command, and `PackRules` limits
+  what they may look like. An app of the shelf is shown with the name from there, and `PackOpenDialog` warns about all others.
+- What is installed is known from WinGet and from the library, because WinGet does not recognize everything. It is asked when the page is opened.
+- `PackCollector` turns an installed pack into a collection. It waits up to five minutes for the library to find the new apps.
 
 ## Updates
 

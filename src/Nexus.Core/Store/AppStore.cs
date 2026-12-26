@@ -61,6 +61,9 @@ public interface IAppStore
     /// <summary>Best matches first.</summary>
     Task<IReadOnlyList<StoreApp>> SearchAsync(string text, CancellationToken ct = default);
 
+    /// <summary>What is installed on this PC and can be had from WinGet as well, by name. Takes some seconds.</summary>
+    Task<IReadOnlyList<StoreApp>> InstalledAsync(CancellationToken ct = default);
+
     /// <summary>Null if the app is gone or has nothing for this PC.</summary>
     Task<StoreDetails?> GetDetailsAsync(string id, CancellationToken ct = default);
 

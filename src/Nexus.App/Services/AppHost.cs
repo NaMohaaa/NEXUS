@@ -10,6 +10,7 @@ using Nexus.Core.Categorization;
 using Nexus.Core.Discovery;
 using Nexus.Core.Library;
 using Nexus.Core.Model;
+using Nexus.Core.Packs;
 using Nexus.Core.Search;
 using Nexus.Core.Storage;
 using Nexus.Core.Store;
@@ -71,7 +72,8 @@ public sealed class AppHost
         _applied = _settings.Current;
         IsFirstRun = !_settings.Current.FirstRunDone;
         Catalog = new CatalogService(paths, WindowsDiscovery.CreateSources(), new RuleBasedCategorizer());
-        Backup = new BackupService(paths, _settings, _library);
+        Packs = new PackLibrary(paths);
+        Backup = new BackupService(paths, _settings, _library, packs: Packs);
         Icons = new IconService(paths);
         Downloads = new StoreQueue(Store);
         Apps = new LibraryViewModel(this);
@@ -92,6 +94,7 @@ public sealed class AppHost
     /// <summary>Connects only when the page "Get apps" asks for it.</summary>
     public IAppStore Store { get; } = new WingetStore();
     public StoreQueue Downloads { get; }
+    public PackLibrary Packs { get; }
     public LibraryViewModel Apps { get; }
     public UpdateController Updates { get; }
     public MainWindow? MainWindow => _main;
@@ -130,7 +133,7 @@ public sealed class AppHost
         Downloads.Finished += jobs => _ = OnDownloadsFinishedAsync(jobs);
         _instance.ArgumentsReceived += args => OnUi(() => Handle(StartupOptions.Parse(args)));
 
-        var hidden = options.Minimized || (options.Autostart && _settings.Current.StartMinimized && _settings.Current.DesktopMode == DesktopMode.Supplement);
+        var hidden = options.Pack is null && (options.Minimized || (options.Autostart && _settings.Current.StartMinimized && _settings.Current.DesktopMode == DesktopMode.Supplement));
         if (!hidden) ShowMain();
         Log.Info($"Started in {clock.ElapsedMilliseconds} ms, cache={(cached ? Catalog.Current.Entries.Count : 0)} entries, hidden={hidden}");
 
@@ -142,6 +145,7 @@ public sealed class AppHost
             if (options.Search) ShowQuickSearch();
             if (options.Settings) ShowSettings();
             if (options.Updated) Updates.ReportResult();
+            if (options.Pack is { } pack) OpenPack(pack);
         });
     }
 
@@ -188,6 +192,7 @@ public sealed class AppHost
         if (options.Search) { ShowQuickSearch(); return; }
         if (options.Settings) { ShowSettings(); return; }
         if (options.Updated) { ShowMain(); Updates.ReportResult(); return; }
+        if (options.Pack is { } pack) { OpenPack(pack); return; }
         if (!options.Autostart && !options.Minimized && !options.Rescan) ShowMain();
     }
 
@@ -251,6 +256,7 @@ public sealed class AppHost
     {
         _settings.Flush();
         _library.Flush();
+        Packs.Flush();
     }
 
     // ---- Windows -----------------------------------------------------------------------------
@@ -294,6 +300,19 @@ public sealed class AppHost
     {
         ShowMain();
         _main!.ShowStore(query);
+    }
+
+    /// <summary>A pack file from Explorer: shows what is in it.</summary>
+    public void OpenPack(string path)
+    {
+        ShowMain();
+        Apps.Navigate(new ViewKey(ViewKind.Packs));
+        var root = (FrameworkElement)_main!.Content;
+        if (root.IsLoaded) Show();
+        else root.Loaded += OnLoaded; // dialogs need a window that is on screen
+
+        void OnLoaded(object sender, RoutedEventArgs e) { root.Loaded -= OnLoaded; Show(); }
+        void Show() => _ = PackOpenDialog.ShowAsync(this, root.XamlRoot, path);
     }
 
     public void ToggleMain()

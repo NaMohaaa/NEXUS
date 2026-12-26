@@ -38,6 +38,7 @@ becomes NaRa: choose *Update now* in NEXUS.
 |---|---|
 | Open an app from anywhere | **Alt+Space**, type, **Enter** (change the shortcut in Settings) |
 | Set up a new PC | **Get apps** in the sidebar: tick what you want, **Install**. NaRa uses the *Windows Package Manager* from Microsoft, which gets each app from its maker. Windows asks for permission where an app needs it |
+| Set up a PC in one go | **Packs** in the sidebar: install a ready-made set of apps, or make your own. With **Share as a file** a friend gets the same set. A pack holds names of apps only, and never installs anything by itself |
 | Search in the window | Just start typing, or **Ctrl+F** |
 | Search by what an app does | Type a word like *browser*, in English or Arabic (*متصفح*). Makers and categories work too |
 | Run as administrator | **Ctrl+Enter**, or right-click |
@@ -101,7 +102,7 @@ dotnet run --project src\Nexus.Probe -- why discord
 
 ## Command line
 
-`NaRa.exe` accepts `--search`, `--settings`, `--rescan`, `--minimized` and `--quit`. If NaRa is already running, the
+`NaRa.exe` accepts `--search`, `--settings`, `--rescan`, `--minimized` and `--quit`. With a `.narapack` file it shows what is in it. If NaRa is already running, the
 running copy does it.
 
 ## Your data
@@ -113,8 +114,8 @@ If you had NEXUS before, these folders and the one of the program keep the name 
 
 Once a day NaRa asks GitHub if there is a newer version. The request contains only the name NaRa and its version; GitHub sees
 your IP address, as with any visit. You can switch this off in Settings, under *Updates*. When you choose *Update now*, the new
-version is downloaded from GitHub too. The page *Get apps* goes online
-only when you open it: the Windows Package Manager on your PC then reads Microsoft's public list of apps, and what you install is
+version is downloaded from GitHub too. The pages *Get apps* and *Packs* go online
+only when you open them: the Windows Package Manager on your PC then reads Microsoft's public list of apps, and what you install is
 downloaded from its maker. NaRa opens no other connection of its own. The Windows components from Microsoft inside it
 follow the diagnostics setting of your Windows. Their licenses and those of all other parts are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 

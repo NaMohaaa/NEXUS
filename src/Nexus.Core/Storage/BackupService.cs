@@ -4,11 +4,12 @@ using System.Text.Json.Nodes;
 using Nexus.Core.Discovery;
 using Nexus.Core.Library;
 using Nexus.Core.Model;
+using Nexus.Core.Packs;
 
 namespace Nexus.Core.Storage;
 
 /// <summary>Export, import and daily backups. All three use the same file format, so any backup can be imported.</summary>
-public sealed class BackupService(NexusPaths paths, ISettingsService settings, ILibraryService library, TimeProvider? clock = null) : IBackupService
+public sealed class BackupService(NexusPaths paths, ISettingsService settings, ILibraryService library, TimeProvider? clock = null, PackLibrary? packs = null) : IBackupService
 {
     private const int DailyBackupsKept = 14;
     private const int SafetyBackupsKept = 5;
@@ -55,8 +56,11 @@ public sealed class BackupService(NexusPaths paths, ISettingsService settings, I
                 LastUpdateCheck = current.LastUpdateCheck,
                 AnnouncedUpdate = current.AnnouncedUpdate,
             });
+            // An export from before there were packs says nothing about them.
+            if (import.Packs is not null) packs?.Replace(import.Packs);
             library.Flush();
             settings.Flush();
+            packs?.Flush();
         }
         Log.Info($"Imported {path}");
     }
@@ -136,29 +140,8 @@ public sealed class BackupService(NexusPaths paths, ISettingsService settings, I
         }
     }
 
-    private void Write(string path)
-    {
-        var file = new ExportFile { ExportedAt = _clock.GetLocalNow(), Settings = settings.Current, Library = library.Data };
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(file, NexusJson.Default.ExportFile);
-
-        // Not JsonFile.Save: that leaves a .bak next to the file, which has no place in a folder the user picked.
-        if (Path.GetDirectoryName(Path.GetFullPath(path)) is { } folder) Directory.CreateDirectory(folder);
-        var temp = $"{path}.{Guid.NewGuid():N}.tmp";
-        try
-        {
-            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                stream.Write(bytes);
-                stream.Flush(flushToDisk: true);
-            }
-            File.Move(temp, path, overwrite: true);
-        }
-        catch
-        {
-            try { File.Delete(temp); } catch (Exception ex) { Log.Warn($"Could not delete {temp}", ex); }
-            throw;
-        }
-    }
+    private void Write(string path) =>
+        JsonFile.Export(path, new ExportFile { ExportedAt = _clock.GetLocalNow(), Settings = settings.Current, Library = library.Data, Packs = packs?.Packs }, NexusJson.Default.ExportFile);
 
     /// <summary>Reads and checks everything; throws InvalidDataException with a text for the user when any part is unusable.</summary>
     private static ExportFile ReadExport(string path)

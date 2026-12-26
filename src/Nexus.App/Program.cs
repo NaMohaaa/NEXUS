@@ -11,6 +11,7 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        args = StartupOptions.WithFullPaths(args);
         var options = StartupOptions.Parse(args);
         var paths = new NexusPaths();
         // A copy running on test data must not be mistaken for the real one. The real one keeps the name of old versions: they use the

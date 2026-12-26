@@ -99,4 +99,8 @@ public static class StoreShelf
             new("ArduinoSA.IDE.stable", "Arduino IDE", "Program Arduino and ESP32 boards", "#00878F"),
         ]),
     ];
+
+    private static readonly Dictionary<string, StoreOffer> ById = Sections.SelectMany(s => s.Offers).ToDictionary(o => o.Id, StringComparer.OrdinalIgnoreCase);
+
+    public static StoreOffer? Find(string id) => ById.GetValueOrDefault(id);
 }
