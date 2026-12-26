@@ -36,7 +36,7 @@ public sealed class PcDiary(NexusPaths paths)
         {
             before = Data;
             _data = after = DiaryRules.Compare(before, scan with { IsOwnWork = (name, kind) => _own.TryGetValue((KeyOf(name), kind), out var when) && scan.Now - when < DiaryRules.Return });
-            if (before with { LastScan = after.LastScan } != after || after.LastScan - _saved > SaveAfter)
+            if (before with { LastScan = after.LastScan } != after || after.LastScan - _saved > SaveAfter || after.LastScan < _saved)
             {
                 _store.Save(after);
                 _saved = after.LastScan;
@@ -67,7 +67,7 @@ public sealed class PcDiary(NexusPaths paths)
     public void Flush()
     {
         lock (_gate)
-            if (_data is { Since: not null } data && data.LastScan > _saved)
+            if (_data is { Since: not null } data && data.LastScan != _saved)
             {
                 _store.Save(data);
                 _saved = data.LastScan;

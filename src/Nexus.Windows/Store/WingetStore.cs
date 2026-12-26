@@ -18,8 +18,10 @@ public sealed class WingetStore : IAppStore
     private const int MostResults = 40;
     private const int ClassNotRegistered = unchecked((int)0x80040154), ServerUnavailable = unchecked((int)0x800706BA), CallFailed = unchecked((int)0x800706BE), Disconnected = unchecked((int)0x80010108), NoInterface = unchecked((int)0x80004002), ByPolicy = unchecked((int)0x8A15003A);
 
-    /// <summary>How long a question may take. On a new PC, WinGet downloads its list during the first one.</summary>
+    /// <summary>How long a question may take.</summary>
     private static readonly TimeSpan Patience = TimeSpan.FromMinutes(2);
+    /// <summary>On a new PC, WinGet downloads its list while connecting, and not every line is fast.</summary>
+    private static readonly TimeSpan FirstPatience = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan Pulse = TimeSpan.FromSeconds(3);
 
     private readonly SemaphoreSlim _opening = new(1, 1);
@@ -52,10 +54,12 @@ public sealed class WingetStore : IAppStore
         _manager = Create<WingetManager>("C53A4F16-787E-42A4-B304-29EFFB4BF597");
         // Came with WinGet 1.5, like everything about details and terms. Older ones answer searches as well, but nothing could be installed.
         Options().AcceptPackageAgreements = false;
+        var started = Environment.TickCount64;
         var connected = await ConnectAsync(_manager, CompositeSearchBehavior.RemotePackagesFromAllCatalogs).ConfigureAwait(false);
         _packages.Clear();
         _catalog = connected.Status == ConnectResultStatus.Ok ? connected.PackageCatalog : null;
         _connectedAt = Environment.TickCount64;
+        if (_connectedAt - started > 5000) Log.Info($"WinGet took {(_connectedAt - started) / 1000} s to connect");
         if (_catalog is null) Log.Warn($"WinGet did not connect: {connected.Status}, 0x{connected.ExtendedErrorCode?.HResult:X8}");
         return connected.Status switch
         {
@@ -73,7 +77,7 @@ public sealed class WingetStore : IAppStore
         both.Catalogs.Add(manager.GetPredefinedPackageCatalog(PredefinedPackageCatalog.OpenWindowsCatalog));
         both.CompositeSearchBehavior = behavior;
         var connecting = manager.CreateCompositePackageCatalog(both).ConnectAsync();
-        return await WaitAsync(connecting, connecting.AsTask(), Patience).ConfigureAwait(false);
+        return await WaitAsync(connecting, connecting.AsTask(), FirstPatience).ConfigureAwait(false);
     }
 
     public Task<IReadOnlyList<StoreApp>> FindAsync(IReadOnlyList<string> ids, CancellationToken ct = default) => AskAsync<IReadOnlyList<StoreApp>>(async catalog =>

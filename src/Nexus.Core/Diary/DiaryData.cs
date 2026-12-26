@@ -119,6 +119,8 @@ public sealed record DiaryScan
     public Func<string, string?> Describe { get; init; } = static _ => null;
     /// <summary>What tells one disk from another. Null for the one with Windows, and if it is not known.</summary>
     public Func<string, string?> DiskOf { get; init; } = static _ => null;
+    /// <summary>NaRa has been told about every change since then. Null if it is not.</summary>
+    public DateTimeOffset? WatchingSince { get; init; }
     /// <summary>Whether NaRa has just added or removed an app of this name.</summary>
     public Func<string, DiaryKind, bool> IsOwnWork { get; init; } = static (_, _) => false;
 }

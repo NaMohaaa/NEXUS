@@ -65,6 +65,8 @@
                 <ProgressRing Width="16" Height="16" MinWidth="16" MinHeight="16" VerticalAlignment="Center" IsActive="{x:Bind Vm.IsWorking, Mode=OneWay}" Visibility="{x:Bind Vm.IsWorking, Mode=OneWay}" AutomationProperties.Name="{controls:T Text='One moment'}" />
             </StackPanel>
             <TextBlock x:Name="IntroText" Style="{StaticResource NxCaption}" FontSize="13" TextWrapping="Wrap" />
+            <TextBlock Text="{controls:T Text='Windows is getting the list of apps. The first time this can take a minute or two.'}" Style="{StaticResource NxCaption}" FontSize="13" TextWrapping="Wrap"
+                       Visibility="{x:Bind Vm.IsSlow, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
 
         <ScrollViewer x:Name="Scroller" Grid.Row="1" HorizontalScrollMode="Disabled">

@@ -22,6 +22,7 @@ public sealed class DiaryTests
         public string Reader = "1";
         public HashSet<(string, DiaryKind)> Own = [];
         public string? Disk;
+        public DateTimeOffset? Watching;
         public DiaryData Data = new();
 
         public PathState Check(string path) => Away.Contains(path) ? PathState.Away : Missing.Contains(path) ? PathState.Missing : PathState.Exists;
@@ -31,7 +32,7 @@ public sealed class DiaryTests
             Now = Now.AddMinutes(minutesLater);
             Data = DiaryRules.Compare(Data, new DiaryScan
             {
-                Now = Now, Apps = [.. Apps], Enabled = Enabled, Sources = Enabled & ~Failing, Folders = Folders, Reader = Reader, Startup = Startup?.ToArray(),
+                Now = Now, Apps = [.. Apps], Enabled = Enabled, Sources = Enabled & ~Failing, Folders = Folders, Reader = Reader, WatchingSince = Watching, Startup = Startup?.ToArray(),
                 Paths = this, CreatedAt = p => Created.TryGetValue(p, out var time) ? time : null, Describe = p => "About " + PathRules.FileName(p), IsOwnWork = (name, kind) => Own.Contains((name, kind)), DiskOf = p => p.StartsWith('E') ? Disk : null,
             });
         }
@@ -287,7 +288,78 @@ public sealed class DiaryTests
         Assert.Equal(["Added Player"], pc.Lines);
     }
 
+    [Fact]
+    public void The_plain_entry_speaks_for_a_program_with_several()
+    {
+        var pc = With("Old");
+        const string file = @"C:\Program Files\Resolve\Resolve.exe";
+        void Version(string version)
+        {
+            pc.Apps.RemoveAll(a => a.TargetPath == file);
+            pc.Change(pc.Install("Blackmagic Proxy", version, file: file), a => a with { Arguments = "-pg" });
+            pc.Install("DaVinci Resolve", version, file: file);
+        }
+        Version("1.0");
+        pc.ScanTwice();
+        Assert.Equal(["Added DaVinci Resolve"], pc.Lines);
+        Version("2.0");
+        pc.ScanTwice();
+        Assert.Equal("Updated DaVinci Resolve 1.0>2.0", pc.Lines[0]);
+        foreach (var app in pc.Apps.Where(a => a.TargetPath == file).ToList()) pc.Uninstall(app);
+        pc.ScanTwice();
+        Assert.Equal(["Removed DaVinci Resolve", "Updated DaVinci Resolve 1.0>2.0", "Added DaVinci Resolve"], pc.Lines);
+    }
+
+    [Fact]
+    public void A_game_that_took_days_to_download_is_new()
+    {
+        var pc = With("Old");
+        pc.Scan(60 * 24 * 3);
+        const string manifest = @"D:\steamapps\appmanifest_7.acf";
+        pc.Change(pc.Install("Big game", sources: AppSources.Games), a => a with { TargetPath = null, OriginPaths = [manifest], Kind = EntryKind.Game });
+        pc.Created[manifest] = pc.Now.AddDays(-2);
+        pc.ScanTwice(1);
+        Assert.Equal(["Added Big game"], pc.Lines);
+    }
+
+    [Fact]
+    public void An_app_that_begins_as_a_mere_link_is_new()
+    {
+        var pc = With("Old");
+        var app = pc.Install("From a launcher");
+        pc.Change(app, a => a with { TargetPath = null });
+        pc.Scan(5);
+        Assert.Single(pc.Data.Apps);
+        pc.Change(app, _ => app);
+        pc.ScanTwice(0.25);
+        Assert.Equal(["Added From a launcher"], pc.Lines);
+    }
+
+    [Fact]
+    public void While_NaRa_watches_the_time_is_the_right_one()
+    {
+        var pc = With("Old");
+        pc.Watching = Start.AddMinutes(-1);
+        pc.Now = Start.AddHours(20);
+        pc.Install("New");
+        pc.ScanTwice(0);
+        Assert.Equal(["Added New"], pc.Lines);
+        Assert.Equal(Start.AddHours(20), pc.Data.Entries[0].When);
+    }
+
     // ---- Removed ----
+
+    [Fact]
+    public void What_NaRa_removed_and_somebody_installs_again_are_two_lines()
+    {
+        var pc = With("Old", "Broken");
+        pc.Own.Add(("Broken", DiaryKind.Removed));
+        pc.Uninstall(pc.Apps[1]);
+        pc.ScanTwice();
+        pc.Install("Broken");
+        pc.ScanTwice(20);
+        Assert.Equal(["Added Broken", "Removed Broken"], pc.Lines);
+    }
 
     [Fact]
     public void Installed_again_after_days_without_NaRa_is_a_removal_and_an_addition()
@@ -631,6 +703,21 @@ public sealed class DiaryTests
         diary.Flush();
         Assert.Empty(new PcDiary(data.Paths).Data.Entries);
         Assert.Equal(2, new PcDiary(data.Paths).Data.Apps.Count);
+    }
+
+    [Fact]
+    public void The_last_look_is_kept_when_NaRa_ends()
+    {
+        using var data = new TestData();
+        var pc = With("Old");
+        DiaryScan Scan(double hours) => new() { Now = Start.AddHours(hours), Apps = [.. pc.Apps], Enabled = AppSources.All, Sources = AppSources.All, Startup = [], Paths = pc };
+        var diary = new PcDiary(data.Paths);
+        foreach (var hours in new[] { 0, 12, 1, 2.5 }) // the clock was ahead for a while
+        {
+            diary.Record(Scan(hours));
+            diary.Flush();
+            Assert.Equal(Start.AddHours(hours), new PcDiary(data.Paths).Data.LastScan);
+        }
     }
 
     [Fact]

@@ -64,10 +64,13 @@ public static class DiaryRules
         private readonly bool _newReader = data.Reader != scan.Reader;
         private readonly List<DiaryEntry> _entries = [.. data.Entries];
         private readonly List<KnownApp> _apps = new(data.Apps.Count + 8);
+        private readonly HashSet<(DiaryKind, string)> _told = [];
         private bool _changed;
 
         /// <summary>The last look, if it was so long ago that a change could have happened at any time since.</summary>
-        private DateTimeOffset? Before => _now - _lastScan > Pause ? _lastScan : null;
+        private DateTimeOffset? Before => WasAway(Pause) ? _lastScan : null;
+
+        private bool WasAway(TimeSpan time) => _now - _lastScan > time && !(scan.WatchingSince <= _lastScan);
 
         /// <summary>The clock was ahead and has been put right: what was noticed "later" than now would wait until then.</summary>
         private static DiaryData Past(DiaryData data, DateTimeOffset now)
@@ -108,13 +111,14 @@ public static class DiaryRules
             var gone = new List<KnownApp>();
             foreach (var known in before.Apps)
             {
-                // What comes back after so long was installed again, even if NaRa was not running in between.
-                if (known.IsRemoved && _now - known.Missing > Return) continue;
+                // What comes back after so long was installed again, even if NaRa was not running in between. So was what NaRa itself had removed.
+                if (known.IsRemoved && (_now - known.Missing > Return || RemovalOf(known) is { ByNaRa: true })) continue;
                 if (found.Remove(known.Id, out var entry)) AddSeen(known, entry);
                 else gone.Add(known);
             }
 
-            foreach (var entry in scan.Apps)
+            // Of several entries for one program, the plain one speaks for it: "DaVinci Resolve", not the tool that is the same file with "-pg".
+            foreach (var entry in scan.Apps.OrderBy(e => e.Arguments is not null).ThenBy(e => (e.Sources & AppSources.Registry) == 0))
             {
                 if (!found.ContainsKey(entry.Id) || !IsListed(entry)) continue;
                 // Moved, renamed or replaced by a version with another name: "Blender 5.1" and "Blender 5.2".
@@ -230,8 +234,10 @@ public static class DiaryRules
             if (_newReader || (entry.Sources & other) != 0) return true;
             // It was removed since, so whatever its files say, it is back.
             if (_entries.Find(e => e.AppId == entry.Id && e.Kind is DiaryKind.Added or DiaryKind.Removed) is { Kind: DiaryKind.Removed }) return false;
-            // Known to the catalog already, as something that is not listed.
-            if (entry.FirstSeen < _lastScan) return true;
+            // Known to the catalog already, as something that is not listed. In the middle of a setup that means nothing yet.
+            if (entry.FirstSeen < _lastScan - Return) return true;
+            // A store lists a game once it is complete, and the file about it is as old as the beginning of the download.
+            if (entry.Sources.HasFlag(AppSources.Games)) return false;
             // An old program for which somebody has just made a shortcut.
             return Arrived(entry) is { } came && DayOf(came) < DayOf(_lastScan).AddDays(-1);
         }
@@ -250,7 +256,7 @@ public static class DiaryRules
 
         /// <summary>The day, if NaRa was not looking at the time and Windows knows better. That can be today, but not at what time.</summary>
         private DateTimeOffset? CameEarlier(DateTimeOffset? came) =>
-            _now - _lastScan > LongPause && came is { } time && DayOf(time) >= DayOf(_lastScan) && DayOf(time) <= DayOf(_now) ? DayOf(time) : null;
+            WasAway(LongPause) && came is { } time && DayOf(time) >= DayOf(_lastScan) && DayOf(time) <= DayOf(_now) ? DayOf(time) : null;
 
         /// <summary>
         /// From the time before the diary, by the date Windows has. Many programs move it forward with every update, so all it says is
@@ -265,19 +271,24 @@ public static class DiaryRules
             Note(DiaryKind.Added, Describe(entry), day, dayOnly: true);
         }
 
-        private void Note(DiaryKind kind, KnownApp app, DateTimeOffset when, bool dayOnly = false, string? from = null, DateTimeOffset? after = null) => Note(new DiaryEntry
+        private void Note(DiaryKind kind, KnownApp app, DateTimeOffset when, bool dayOnly = false, string? from = null, DateTimeOffset? after = null)
         {
-            When = when,
-            DayOnly = dayOnly,
-            After = after,
-            Kind = kind,
-            AppId = app.Id,
-            Name = app.Name,
-            Publisher = app.Publisher,
-            FromVersion = from,
-            ToVersion = kind == DiaryKind.Removed ? null : AppVersions.Show(app.Version),
-            ByNaRa = kind != DiaryKind.Updated && when >= _since && scan.IsOwnWork(app.Name, kind),
-        });
+            // Two entries for one program come, change and go together.
+            if (app.Proof is { } proof && !_told.Add((kind, proof.ToLowerInvariant()))) return;
+            Note(new DiaryEntry
+            {
+                When = when,
+                DayOnly = dayOnly,
+                After = after,
+                Kind = kind,
+                AppId = app.Id,
+                Name = app.Name,
+                Publisher = app.Publisher,
+                FromVersion = from,
+                ToVersion = kind == DiaryKind.Removed ? null : AppVersions.Show(app.Version),
+                ByNaRa = kind != DiaryKind.Updated && when >= _since && scan.IsOwnWork(app.Name, kind),
+            });
+        }
 
         private void Note(DiaryEntry entry)
         {
@@ -285,8 +296,13 @@ public static class DiaryRules
             _changed = true;
         }
 
-        private void Withdraw(KnownApp known) =>
-            _changed |= _entries.RemoveAll(e => e.Kind == DiaryKind.Removed && e.AppId == known.Id && e.When == known.Missing) > 0;
+        private void Withdraw(KnownApp known)
+        {
+            if (RemovalOf(known) is { } entry) _changed |= _entries.Remove(entry);
+        }
+
+        /// <summary>The newest one is the one that is meant: they are in order, and this is about the last hour.</summary>
+        private DiaryEntry? RemovalOf(KnownApp known) => _entries.Find(e => e.Kind == DiaryKind.Removed && e.AppId == known.Id);
 
         // ---- Startup -----------------------------------------------------------------------------
 

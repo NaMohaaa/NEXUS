@@ -183,7 +183,7 @@ public sealed class AppHost
 
         _followUpTimer = new Timer(_ => OnFollowUp());
         _watcher.Changed += (_, _) => OnAppsChanged();
-        if (_settings.Current.WatchForChanges) _watcher.Start(ScanOptions(false));
+        if (_settings.Current.WatchForChanges) Watch();
         ApplyRescanTimer(_settings.Current);
         _backupTimer = new Timer(_ => Backup.BackupIfDue(), null, TimeSpan.FromSeconds(30), TimeSpan.FromHours(6));
         Updates.Start();
@@ -311,6 +311,15 @@ public sealed class AppHost
         _main!.ShowStore(query);
     }
 
+    /// <summary>Since then no change goes unnoticed.</summary>
+    public DateTimeOffset? WatchingSince { get; private set; }
+
+    private void Watch()
+    {
+        _watcher.Start(ScanOptions(false));
+        WatchingSince = DateTimeOffset.Now;
+    }
+
     /// <summary>A pack file from Explorer: shows what is in it.</summary>
     public void OpenPack(string path)
     {
@@ -426,7 +435,8 @@ public sealed class AppHost
         if (old.WatchForChanges != s.WatchForChanges || !old.ExtraFolders.SequenceEqual(s.ExtraFolders))
         {
             _watcher.Stop();
-            if (s.WatchForChanges) _watcher.Start(ScanOptions(false));
+            WatchingSince = null;
+            if (s.WatchForChanges) Watch();
         }
         if (old.Sources != s.Sources || !old.ExtraFolders.SequenceEqual(s.ExtraFolders)) _ = RescanAsync(force: false);
         if (old.IconScale != s.IconScale) Apps.ReloadIcons();

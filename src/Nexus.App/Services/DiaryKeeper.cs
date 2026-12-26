@@ -32,6 +32,7 @@ public static class DiaryKeeper
                 Paths = new PathProbe(),
                 CreatedAt = CreatedAt,
                 DiskOf = new DiskNames().Of,
+                WatchingSince = host.WatchingSince,
                 Describe = StartupPrograms.Describe,
             });
         }

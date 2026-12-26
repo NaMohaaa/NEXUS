@@ -643,6 +643,7 @@
     "Windows didn't let the update start. A virus scanner or a rule on this PC may block it.": "لم يسمح Windows ببدء التحديث. ربما يحظره برنامج مكافحة الفيروسات أو إحدى سياسات هذا الكمبيوتر.",
     "Windows didn't switch the desktop icons.": "لم يغيّر Windows حالة أيقونات سطح المكتب.",
     "Windows gave no reason (code {0}).": "لم يذكر Windows السبب (الرمز {0}).",
+    "Windows is getting the list of apps. The first time this can take a minute or two.": "يحضر Windows قائمة التطبيقات. قد يستغرق ذلك دقيقة أو دقيقتين في المرة الأولى.",
     "Windows or your virus scanner blocked the downloaded file, so it was not opened.": "حظر Windows أو برنامج مكافحة الفيروسات الملف الذي نُزّل، لذلك لم يُفتح.",
     "Windows removed it together with its settings and data.": "أزاله Windows مع إعداداته وبياناته.",
     "Windows removes {0} from your account, together with its settings and data. This can't be undone, but you can install the app again.": "سيزيل Windows تطبيق {0} من حسابك مع إعداداته وبياناته. لا يمكن التراجع عن ذلك، لكن يمكنك تثبيت التطبيق من جديد.",

@@ -193,6 +193,7 @@ function New-SampleApp([string]$name, [string]$folder, [string]$hive, [string]$u
 function Open-ForceUninstall($sample) {
     # Straight from the list, with the menu key: that works at any size of the window.
     Clear-Way; Start-Process $exe; Start-Sleep 2
+    Invoke-Element 'All apps' # elsewhere the search looks for something else
     [System.Windows.Forms.SendKeys]::SendWait('^f'); Start-Sleep 1
     [System.Windows.Forms.SendKeys]::SendWait('^a{DEL}'); [System.Windows.Forms.SendKeys]::SendWait($sample.Name); Start-Sleep 2
     $row = Wait-Element $sample.Name $ct::ListItem 60
@@ -285,8 +286,10 @@ function Test-GetApps {
     Clear-Way; Start-Process $exe; Start-Sleep 2
     Check 'nothing goes online before the page is opened' (-not ((Read-Log) -match 'WinGet'))
     Invoke-Element 'Get apps'
-    [void](Wait-Until { (Find-Element 'Install *' $ct::Button) -and -not (Find-Element 'One moment' $ct::ProgressBar) } 90)
-    Start-Sleep 5; Save-Screen 'store-1-page'
+    # The first time, WinGet downloads its list. Then the buttons can be pressed, or the page says why not.
+    $ready = { ($b = Find-Element 'Install *' $ct::Button) -and $b.Current.IsEnabled }
+    [void](Wait-Until { (& $ready) -or (Find-Element 'This PC needs one more part from Microsoft' $ct::Text) -or (Find-Element 'No connection' $ct::Text) } 330)
+    Start-Sleep 1; Save-Screen 'store-1-page'
     if (Find-Element 'This PC needs one more part from Microsoft' $ct::Text) {
         # Windows Server 2022 comes without WinGet, like a Windows 10 on its first day.
         "note  this Windows has no WinGet: the page explains it"
@@ -295,7 +298,7 @@ function Test-GetApps {
         return
     }
     $script:hasWinget = $true
-    Check 'the page is ready' (-not (Find-Element 'No connection' $ct::Text)) (@(Read-Log) -match 'WinGet' -join ' / ')
+    Check 'the page is ready' (& $ready) (@(Read-Log) -match 'WinGet' -join ' / ')
 
     Search-App 'whatsapp'
     Check 'what is only in the Store leads there' ($null -ne (Wait-Element 'Open the Store, WhatsApp' $ct::Button))
@@ -314,7 +317,7 @@ function Test-GetApps {
     Check 'the second app is found' ($null -ne $box)
     $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
     Invoke-Element 'Install 1 app'
-    [void](Wait-Until { (Find-Element 'Install' $ct::Button).Current.IsEnabled } 60)
+    [void](Wait-Until { (Find-Element 'Install' $ct::Button).Current.IsEnabled } 120)
     Invoke-Element 'Install'; Start-Sleep 2; Save-Screen 'store-4-working'
     Check 'WinDirStat is installed' (Wait-Installed 'WinDirStat') (@(Read-Log) -match 'Installing' -join ' / ')
     Save-Screen 'store-5-done'
@@ -331,7 +334,7 @@ function Test-Packs {
     $file = Join-Path $env:TEMP 'Friday night.narapack'
     [IO.File]::WriteAllText($file, '{"format":"nara-pack","version":1,"name":"Friday night","description":"For this trial","apps":[{"id":"voidtools.Everything","name":"Something else"},{"id":"WinDirStat.WinDirStat","name":"WinDirStat"}]}')
     Clear-Way; Start-Process $file
-    Check 'a pack file opens in NaRa' (Test-Text 'Nothing is installed until*' 30)
+    Check 'a pack file opens in NaRa' (Test-Text '*Nothing is installed until*' 30)
     Check 'an app in it has its real name' ($null -ne (Find-Element 'Everything' $ct::Text) -and $null -eq (Find-Element 'Something else' $ct::Text))
     Save-Screen 'pack-1-open'
     $started = @((Read-Log) -match 'Installing ').Count

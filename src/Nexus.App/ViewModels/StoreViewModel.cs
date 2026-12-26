@@ -95,6 +95,8 @@ public sealed partial class StoreViewModel : Observable
     public const int ShortestSearch = 2;
     private static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(350);
     private static readonly TimeSpan RefreshAfter = TimeSpan.FromMinutes(1);
+    /// <summary>A PC that has used WinGet before answers within two or three seconds.</summary>
+    private static readonly TimeSpan UsualWait = TimeSpan.FromSeconds(6);
 
     private readonly AppHost _host;
     private readonly Dictionary<string, StoreItem> _items = new(StringComparer.OrdinalIgnoreCase);
@@ -110,6 +112,7 @@ public sealed partial class StoreViewModel : Observable
     private DateTimeOffset _refreshed;
     private StoreState? _state;
     private bool _connecting;
+    private bool _isSlow;
     private bool _finding;
     private string _query = "";
 
@@ -146,6 +149,8 @@ public sealed partial class StoreViewModel : Observable
     public bool IsReady => _state == StoreState.Ready;
     public bool IsWorking => _connecting || _finding;
     public bool IsIdle => !_connecting;
+    /// <summary>On a new PC, WinGet has to download its list first.</summary>
+    public bool IsSlow { get => _isSlow; private set => Set(ref _isSlow, value); }
     public bool IsSearching => _query.Length > 0;
     public bool IsBrowsing => _query.Length == 0;
     public bool FoundNothing => IsSearching && !IsWorking && IsReady && Results.Count == 0;
@@ -191,6 +196,8 @@ public sealed partial class StoreViewModel : Observable
         if (_connecting) return;
         SetConnecting(true);
         var state = StoreState.Offline;
+        using var answered = new CancellationTokenSource();
+        _ = SayIfSlowAsync(answered.Token);
         try
         {
             state = await Task.Run(() => _host.Store.OpenAsync());
@@ -198,9 +205,18 @@ public sealed partial class StoreViewModel : Observable
             if (state == StoreState.Ready && !await RefreshAsync()) state = StoreState.Offline;
         }
         catch (Exception ex) { Log.Error("Get apps", ex); }
+        answered.Cancel();
+        IsSlow = false;
         State = state;
         SetConnecting(false);
         if (IsReady && IsSearching) await FindAsync(TimeSpan.Zero);
+    }
+
+    private async Task SayIfSlowAsync(CancellationToken answered)
+    {
+        try { await Task.Delay(UsualWait, answered); }
+        catch (OperationCanceledException) { return; }
+        IsSlow = true;
     }
 
     public async Task SetUpAsync()
@@ -337,15 +353,12 @@ public sealed partial class StoreViewModel : Observable
     {
         _search?.Cancel();
         var stop = _search = new CancellationTokenSource();
-        // Without a connection the search waits: it runs as soon as there is one.
-        if (!IsSearching || !IsReady)
-        {
-            if (!IsSearching) SyncRecent();
-            ShowResults([]);
-            SetFinding(false);
-            return;
-        }
-        SetFinding(true);
+        if (!IsSearching) SyncRecent();
+        // What NaRa knows itself is there at once. WinGet may take a while, above all during an installation.
+        ShowResults([], keep: true);
+        // Without a connection its part waits: it follows as soon as there is one.
+        SetFinding(IsSearching && IsReady);
+        if (!_finding) return;
         IReadOnlyList<StoreApp> found = [];
         try
         {
@@ -364,13 +377,15 @@ public sealed partial class StoreViewModel : Observable
         SetFinding(false);
     }
 
-    private void ShowResults(IReadOnlyList<StoreApp> found)
+    /// <param name="keep">Leave the results that still fit, until there are new ones.</param>
+    private void ShowResults(IReadOnlyList<StoreApp> found, bool keep = false)
     {
         foreach (var item in Results) item.ShowId = false;
         foreach (var app in found) SetInstalled(Item(app.Id, app.Name), app);
         // Those from the shelf first: many apps carry the name of a famous one, and only one of them is it.
-        var shelf = IsSearching && IsReady ? StoreSearch.OnShelf(_query).Select(id => _items[id]) : [];
-        Results.SyncTo([.. shelf.Concat(found.Select(a => _items[a.Id]).OrderBy(i => !i.IsKnown)).Distinct()]);
+        var shelf = IsSearching ? StoreSearch.OnShelf(_query).Select(id => _items[id]) : [];
+        var others = keep ? Results.Where(r => IsSearching && !r.IsKnown && r.Name.Contains(_query, StringComparison.CurrentCultureIgnoreCase)) : found.Select(a => _items[a.Id]).OrderBy(i => !i.IsKnown);
+        Results.SyncTo([.. shelf.Concat(others).Distinct()]);
         foreach (var item in Results) item.ShowId = true;
     }
 
