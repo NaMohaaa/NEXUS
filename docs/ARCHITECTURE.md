@@ -196,8 +196,18 @@ shown, so whatever a new version adds is visible.
 
 ## The picture
 
-`tools/make-fire.cs` draws the fire and writes the icon and both GIFs: `dotnet run tools/make-fire.cs`. `Controls/Flame.cs` shows it and
-stops it when nobody can see it. Windows itself has no moving icons, so on the taskbar and the desktop it stands still.
+`tools/make-fire.cs` draws the fire and writes the icon, the GIF for GitHub and `nara.fire`, the film the app plays: `dotnet run tools/make-fire.cs`.
+The film holds heat instead of colors, 48 frames of a normal and of a wild fire. `Core/Fire/FirePainter` mixes the two, or squeezes the normal
+one into a calm one, and only then gives it colors, so it is sharp in every size and changes its strength smoothly.
+
+- **In the window** `Controls/Flame.cs` paints it 20 times a second, in exactly the pixels it has on the screen. All flames share one clock.
+  Nothing runs, and the film is let go, while the window is hidden or animations are off.
+- **On the desktop** `Windows/Integration/DesktopFlame` is a transparent window without WinUI on its own thread, kept behind everything by
+  `BottomMostWindow`. It rests while another window hides it, the PC is locked or the display is off.
+- **How hard the PC works** comes from `PcLoad`: processor and graphics ("3D" in Task Manager), every two seconds, and only while a flame wants
+  to know. `FlameMood` turns that into a strength that rises within 2 seconds and calms down within 8.
+
+Windows itself has no moving icons, so on the taskbar the fire stands still.
 
 ## What NaRa never does
 

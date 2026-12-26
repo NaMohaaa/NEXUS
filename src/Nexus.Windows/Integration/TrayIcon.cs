@@ -5,10 +5,6 @@ using static Nexus.Windows.Integration.WindowInterop;
 
 namespace Nexus.Windows.Integration;
 
-/// <summary>One line of the tray menu.</summary>
-/// <param name="Text">Shown as Windows menus do: a tab starts the shortcut column, "&" underlines the next letter, "&&" is a plain "&".</param>
-public sealed record TrayMenuItem(string Id, string Text, bool IsDefault = false, bool IsSeparator = false, bool Checked = false, bool Enabled = true);
-
 /// <summary>The icon next to the clock. Use it on the thread that owns the message window.</summary>
 public sealed unsafe partial class TrayIcon : IDisposable
 {
@@ -214,30 +210,11 @@ public sealed unsafe partial class TrayIcon : IDisposable
     private void OpenMenu(int x, int y)
     {
         if (_menuOpen || MenuProvider?.Invoke() is not { Count: > 0 } items) return;
-        var menu = CreatePopupMenu();
         _menuOpen = true;
-        uint chosen;
-        try
-        {
-            for (var i = 0; i < items.Count; i++)
-            {
-                var item = items[i];
-                var flags = item.IsSeparator ? MF_SEPARATOR : (item.Checked ? MF_CHECKED : 0) | (item.Enabled ? 0 : MF_GRAYED);
-                AppendMenuW(menu, flags, (nuint)(i + 1), item.IsSeparator ? null : item.Text);
-                if (item is { IsDefault: true, IsSeparator: false }) SetMenuDefaultItem(menu, (uint)(i + 1), 0);
-            }
-            // Without being the foreground window, the menu would not close when the user clicks somewhere else.
-            SetForegroundWindow(_window.Handle);
-            chosen = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN | (L.IsArabic ? TPM_LAYOUTRTL : 0), x, y, _window.Handle, 0);
-            // Documented companion of the line above: lets the menu mode end cleanly before the next click arrives.
-            PostMessageW(_window.Handle, WM_NULL, 0, 0);
-        }
-        finally
-        {
-            DestroyMenu(menu);
-            _menuOpen = false;
-        }
-        if (chosen >= 1 && chosen <= items.Count) MenuInvoked?.Invoke(items[(int)chosen - 1].Id);
+        string? chosen;
+        try { chosen = NativeMenu.Show(_window.Handle, items, x, y); }
+        finally { _menuOpen = false; }
+        if (chosen is not null) MenuInvoked?.Invoke(chosen);
         else if (_added)
         {
             // Dismissed: keyboard users get the focus back on the icon.
@@ -259,8 +236,6 @@ public sealed unsafe partial class TrayIcon : IDisposable
     private const uint NIIF_USER = 0x04, NIIF_LARGE_ICON = 0x20, NIIF_RESPECT_QUIET_TIME = 0x80;
     private const uint NOTIFYICON_VERSION_4 = 4;
     private const uint NIN_SELECT = WM_USER, NIN_KEYSELECT = WM_USER + 1, NIN_BALLOONUSERCLICK = WM_USER + 5;
-    private const uint MF_GRAYED = 0x1, MF_CHECKED = 0x8, MF_SEPARATOR = 0x800;
-    private const uint TPM_RIGHTBUTTON = 0x2, TPM_BOTTOMALIGN = 0x20, TPM_NONOTIFY = 0x80, TPM_RETURNCMD = 0x100, TPM_LAYOUTRTL = 0x8000;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct NOTIFYICONDATA
@@ -282,24 +257,6 @@ public sealed unsafe partial class TrayIcon : IDisposable
     [LibraryImport("shell32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool Shell_NotifyIconW(uint message, ref NOTIFYICONDATA data);
-
-    [LibraryImport("user32.dll")]
-    private static partial nint CreatePopupMenu();
-
-    [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool DestroyMenu(nint menu);
-
-    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool AppendMenuW(nint menu, uint flags, nuint id, string? text);
-
-    [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool SetMenuDefaultItem(nint menu, uint item, uint byPosition);
-
-    [LibraryImport("user32.dll")]
-    private static partial uint TrackPopupMenuEx(nint menu, uint flags, int x, int y, nint window, nint parameters);
 
     // Undocumented but unchanged since Windows 10 1903, and what every desktop app with dark menus calls.
     [LibraryImport("uxtheme.dll", EntryPoint = "#135")]

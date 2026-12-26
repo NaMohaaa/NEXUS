@@ -42,6 +42,7 @@ public sealed class AppHost
     private readonly SingleInstance _instance;
     private MessageWindow? _messages;
     private TrayIcon? _tray;
+    private DesktopFire? _desktopFire;
     private Action? _notificationAction;
     private GlobalHotkey? _hotkey;
     private MainWindow? _main;
@@ -174,6 +175,7 @@ public sealed class AppHost
         _tray.NotificationClicked += () => (_notificationAction ?? ShowMain)();
         _tray.SetDarkMenu(Theme.ToElementTheme(_settings.Current.Theme) == ElementTheme.Dark);
         _tray.Show();
+        _desktopFire = new DesktopFire(this);
 
         _hotkey = new GlobalHotkey(_messages);
         _hotkey.Pressed += OnHotkey;
@@ -237,6 +239,7 @@ public sealed class AppHost
             Updates.Dispose();
             _hotkey?.Dispose();
             _tray?.Dispose();
+            _desktopFire?.Dispose();
             _messages?.Dispose();
             _instance.Dispose();
         }

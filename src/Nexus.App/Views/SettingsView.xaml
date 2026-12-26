@@ -62,6 +62,14 @@
                     <controls:SettingRow Glyph="&#xE945;" Header="{controls:T Text='Animations'}" Description="{controls:T Text='Stays off while animation effects are off in Windows.'}">
                         <ToggleSwitch x:Name="AnimationsSwitch" Toggled="OnToggled" OnContent="" OffContent="" MinWidth="0" />
                     </controls:SettingRow>
+                    <Border Style="{StaticResource NxDivider}" />
+                    <controls:SettingRow Glyph="&#xECAD;" Header="{controls:T Text='Living fire'}" Description="{controls:T Text='Calm while the PC rests, wild while it works hard.'}">
+                        <ToggleSwitch x:Name="FlameSwitch" Toggled="OnToggled" OnContent="" OffContent="" MinWidth="0" />
+                    </controls:SettingRow>
+                    <Border Style="{StaticResource NxDivider}" />
+                    <controls:SettingRow Glyph="&#xE7F4;" Header="{controls:T Text='Fire on the desktop'}" Description="{controls:T Text='A small flame behind your windows. Drag it where you like, or click it to open NaRa.'}">
+                        <ToggleSwitch x:Name="DesktopFlameSwitch" Toggled="OnToggled" OnContent="" OffContent="" MinWidth="0" />
+                    </controls:SettingRow>
                 </StackPanel>
             </Border>
 

@@ -14,6 +14,7 @@ NaRa shows the part about a new version before it updates. Write for people who 
 - **Lighter.** NaRa needs a good third less memory while its window is open
 - **Packs.** Set up a PC in one go: gaming, school, everyday apps and more. Change a pack as you like, make one of what is on your PC, and share it as a file
 - **A new picture.** Purple fire on black. It burns while the window is open and *Animations* is on
+- **Living fire.** The fire is calm while your PC rests and wild while it works hard. If you like it, let it burn on the desktop too: Settings, *Fire on the desktop*
 - Fixed: the app could crash while closing if it was still loading icons. Nothing was lost, but Windows noted an error
 
 ## 1.1.0

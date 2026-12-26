@@ -73,6 +73,8 @@ public sealed partial class SettingsView : UserControl
         var interval = Array.IndexOf(Intervals, s.RescanMinutes);
         IntervalBox.SelectedIndex = interval < 0 ? 1 : interval;
         AnimationsSwitch.IsOn = s.Animations;
+        FlameSwitch.IsOn = s.FlameFollowsPc;
+        DesktopFlameSwitch.IsOn = s.FlameOnDesktop;
         HotkeySwitch.IsOn = s.HotkeyEnabled;
         HideAfterSwitch.IsOn = s.HideAfterLaunch;
         MinimizedSwitch.IsOn = s.StartMinimized;
@@ -134,6 +136,8 @@ public sealed partial class SettingsView : UserControl
     private void OnToggled(object sender, RoutedEventArgs e) => Update(s => s with
     {
         Animations = AnimationsSwitch.IsOn,
+        FlameFollowsPc = FlameSwitch.IsOn,
+        FlameOnDesktop = DesktopFlameSwitch.IsOn,
         HotkeyEnabled = HotkeySwitch.IsOn,
         HideAfterLaunch = HideAfterSwitch.IsOn,
         StartMinimized = MinimizedSwitch.IsOn,
