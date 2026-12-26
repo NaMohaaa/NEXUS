@@ -116,7 +116,7 @@ public static class AppMenu
         if (one is not null && UninstallPlanner.Offers(one.App.Entry))
         {
             menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(Item(L.T("Force uninstall…"), "\uE74D", () => _ = ForceUninstallDialog.ShowAsync(host, one, root)));
+            menu.Items.Add(Item(L.T("Burn it (force uninstall)…"), "\uECAD", () => _ = ForceUninstallDialog.ShowAsync(host, one, root)));
         }
         return menu;
     }

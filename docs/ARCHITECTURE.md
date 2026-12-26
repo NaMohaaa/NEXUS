@@ -87,7 +87,7 @@ finds it again by its identity keys, so it stays a favorite.
 
 ## Force uninstall
 
-`Nexus.Core/Uninstalling` decides, `Nexus.Windows/Uninstalling` acts, `Views/ForceUninstallDialog.cs` asks.
+In the menu it is called "Burn it (force uninstall)". `Nexus.Core/Uninstalling` decides, `Nexus.Windows/Uninstalling` acts, `Views/ForceUninstallDialog.cs` asks.
 
 1. `UninstallPlanner.Plan` notes what belongs to the app before its uninstaller destroys the evidence. Uninstall records are
    matched by path or product code, never by name alone.
@@ -98,6 +98,11 @@ finds it again by its identity keys, so it stays a favorite.
    `projects`, `games` …) keep the whole program folder unticked. A game or script that another program starts never takes
    that program along.
 3. Before removing, the list is made again. Every item is checked once more when Windows is about to move it.
+
+The icon burns only if the app itself goes (`BurnRules`): on the spot while things are removed, down to ash in the report.
+`Nexus.Windows/Icons/IconFire` draws the frames, `Controls/BurningIcon` shows them. What the app took up is measured in the background while
+the first question is open, and again at the end (`SpaceMeter`). `Reclaimed` turns that into a sentence, or into none if a part could
+not be measured, and never calls space free that is still in the Recycle Bin.
 
 All places are injected (`UninstallPlaces`), so tests never see real ones. `nexus-probe uninstall-plan --all` prints what would be
 offered for every app on a PC and changes nothing. Run it after any change to the rules.
@@ -158,7 +163,7 @@ stops it when nobody can see it. Windows itself has no moving icons, so on the t
 
 - It never downloads or installs an update without a click on "Update now".
 - It never uninstalls, updates or changes another program by itself. *Hide* and *Remove* only affect NaRa. The one exception is
-  *Force uninstall*, and only for the app the user chose: it starts that app's own uninstaller, then removes the leftovers the
+  *Burn it (force uninstall)*, and only for the app the user chose: it starts that app's own uninstaller, then removes the leftovers the
   user ticked. Files go to the Recycle Bin, past it only if Windows asks first because something is too big for it. Registry
   entries are saved in `Documents\NaRa\Removed apps` first. (Windows itself removes Store apps, for good.)
 - It opens no connection of its own apart from the update check, which can be switched off. All networking code is in

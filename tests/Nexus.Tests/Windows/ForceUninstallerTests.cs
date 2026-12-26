@@ -260,6 +260,38 @@ public sealed class ForceUninstallerTests : IDisposable
         Assert.False(FolderSize.Measure(_app, TimeSpan.FromSeconds(-1)).Complete);
     }
 
+    [Fact]
+    public async Task What_it_took_up_is_measured_before_and_after()
+    {
+        _folder.File(@"Program Files\Super App\data.bin", new string('x', 5000));
+        _folder.File(@"Program Files\Super App\more.bin", new string('x', 3000));
+        var plan = await _uninstaller.PlanAsync(_entry, "Super App", [_entry]);
+        var meter = await SpaceMeter.StartAsync(_uninstaller, plan, default);
+        File.Delete(Path.Combine(_app, "data.bin")); // its own uninstaller
+        var left = await _uninstaller.LeftoversAsync(plan);
+        var shortcut = new FileInfo(left.Items.First(i => i.Kind == LeftoverKind.Shortcut).Path).Length;
+        var report = await RemoveAsync(plan, [.. left.Items.Where(i => i.Ticked)]);
+
+        Assert.Equal(new Reclaimed(8001 + shortcut, 3001 + shortcut), await meter!.FinishAsync(report.Items));
+    }
+
+    [Fact]
+    public async Task What_is_not_measured_in_time_stays_unknown()
+    {
+        var plan = await _uninstaller.PlanAsync(_entry, "Super App", [_entry]);
+        Assert.Null(await SpaceMeter.StartAsync(_uninstaller, plan, new CancellationToken(canceled: true)));
+        // The program lies where NaRa does not look.
+        Assert.Null(await SpaceMeter.StartAsync(_uninstaller, plan with { Folder = null, FolderNote = "it belongs to Windows" }, default));
+    }
+
+    [Fact]
+    public void Files_that_are_only_in_the_cloud_take_no_room()
+    {
+        _folder.File(@"Program Files\Super App\cloud.bin", new string('x', 1000));
+        File.SetAttributes(Path.Combine(_app, "cloud.bin"), FileAttributes.Offline);
+        Assert.Equal((1, true), FolderSize.Measure(_app, TimeSpan.FromSeconds(10)));
+    }
+
     private static void Import(string file) => Command("reg.exe", $"import \"{file}\" /reg:64").GetAwaiter().GetResult();
 
     private static async Task Command(string program, string arguments)

@@ -42,7 +42,7 @@ switch (command)
                                every raw finding and the merged entry behind a name
             nexus-probe watch  change notifications until Enter is pressed
             nexus-probe uninstall-plan <app name> | --all
-                               what "Force uninstall" would offer and tick; changes nothing
+                               what "Burn it (force uninstall)" would offer and tick; changes nothing
             nexus-probe uninstall <exact app name> --yes
                                does it, on build machines only (CI must be set)
             """);
