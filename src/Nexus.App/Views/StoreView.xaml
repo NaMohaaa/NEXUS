@@ -6,7 +6,7 @@
     xmlns:vm="using:Nexus.App.ViewModels">
     <UserControl.Resources>
         <DataTemplate x:Key="CardTemplate" x:DataType="vm:StoreItem">
-            <Border x:Name="Card" Style="{StaticResource NxCard}" Padding="12,0" UseSystemFocusVisuals="True" AutomationProperties.Name="{x:Bind Name}">
+            <Border x:Name="Card" Style="{StaticResource NxCard}" Padding="12,0" UseSystemFocusVisuals="True" AutomationProperties.Name="{x:Bind Name}" AutomationProperties.HelpText="{x:Bind Caption, Mode=OneWay}">
                 <Grid ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="22" />
