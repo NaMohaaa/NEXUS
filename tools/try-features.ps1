@@ -49,6 +49,8 @@ Start-Process $exe
 Check 'finds apps' (Wait-Until { (Read-Log) -match 'Scan .*total [1-9]' } 90)
 Remove-Item $desktop # an update must respect that
 
+function Test-Update {
+
 # GitHub, as far as this machine is concerned.
 $hosts = "$env:SystemRoot\System32\drivers\etc\hosts"
 $before = [IO.File]::ReadAllText($hosts)
@@ -78,7 +80,7 @@ try {
     Start-Sleep 3
 
     Start-Process $exe '--settings'; Start-Sleep 3
-    Invoke-Element 'Check now'
+    Invoke-Element 'Check for updates now'
     Check 'the sidebar offers the new version' ($null -ne (Wait-Element "Update to $next" $ct::Button))
     Save-Screen 'update-1-found'
 
@@ -121,6 +123,8 @@ finally {
     [IO.File]::WriteAllText($hosts, $before); ipconfig /flushdns | Out-Null
     Receive-Job $server | Select-Object -Unique; Stop-Job $server
     netsh http delete sslcert ipport=0.0.0.0:443 | Out-Null
+}
+
 }
 
 # ---- Force uninstall -----------------------------------------------------------------------------
@@ -167,6 +171,7 @@ function Test-Gone($sample) {
     Check 'its folder is in the Recycle Bin' ($bin -contains (Split-Path $sample.Folder -Leaf)) ($bin -join ', ')
 }
 
+function Test-ForceUninstall {
 # For everybody, with an uninstaller that only takes the program itself along.
 $tidy = New-SampleApp 'Sample Notes' "$env:ProgramFiles\Sample Notes" 'HKLM' @"
     foreach (var f in Directory.GetFiles(Path.GetDirectoryName(Application.ExecutablePath), "SampleNotes.exe")) File.Delete(f);
@@ -216,7 +221,19 @@ $saved = @(Get-ChildItem $backup -Recurse -Filter *.reg)
 foreach ($file in $saved) { reg import $file.FullName 2>&1 | Out-Null }
 Check 'the saved entries can be put back' ((Test-Path $broken.Key) -and (Get-ItemProperty $broken.Key).DisplayName -eq 'Sample Drums')
 
+}
+
+foreach ($part in 'Test-Update', 'Test-ForceUninstall') {
+    "---- $part"
+    try { & $part }
+    catch {
+        $script:failed++
+        Write-Host "FAIL  $part stopped: $_ $($_.InvocationInfo.PositionMessage)"
+        Save-Screen "stopped-$part"
+        Start-Sleep 5; Get-Process NEXUS -ErrorAction SilentlyContinue | Stop-Process -Force
+    }
+}
 Check 'nothing went wrong in the log' (-not ((Read-Log) -match ' ERR ')) ((Read-Log) -match ' ERR ' -join ' / ')
 Copy-Item $log "$Out\nexus.log"
-if ($failed) { throw "$failed checks failed" }
+if ($script:failed) { throw "$failed checks failed" }
 'Everything works.'
