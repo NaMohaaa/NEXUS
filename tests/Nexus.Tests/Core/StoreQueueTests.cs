@@ -200,6 +200,17 @@ public sealed class StoreQueueTests
         Assert.False(_store.HasNext);
     }
 
+    [Fact]
+    public async Task A_finished_job_is_believed_for_a_few_minutes_only()
+    {
+        var job = Add("a");
+        Assert.False(job.HasJustInstalled(Environment.TickCount64));
+        (await _store.Next()).End();
+        await Finished();
+        Assert.True(job.HasJustInstalled(Environment.TickCount64));
+        Assert.False(job.HasJustInstalled(Environment.TickCount64 + 11 * 60_000));
+    }
+
     /// <summary>Every install waits until the test ends it.</summary>
     private sealed class FakeStore : IAppStore
     {

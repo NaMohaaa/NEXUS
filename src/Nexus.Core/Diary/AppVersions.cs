@@ -10,12 +10,12 @@ public static partial class AppVersions
     /// <summary>False when both mean the same version in another notation, and when one of them says nothing.</summary>
     public static bool Differ(string? a, string? b) => Numbers(a) is { Count: > 0 } x && Numbers(b) is { Count: > 0 } y && !x.SequenceEqual(y);
 
-    /// <summary>For people: without quotes, a leading "v" and the id of the build. Null if nothing is left.</summary>
+    /// <summary>For people: without quotes, a leading "v" and the id of the build. Null if that says nothing, like "0.0.0.0".</summary>
     public static string? Show(string? version)
     {
         var text = Main(version).Trim(' ', '"', '\'');
         if (text.Length > 1 && text[0] is 'v' or 'V' && char.IsAsciiDigit(text[1])) text = text[1..];
-        return text.Length == 0 ? null : text.Length > LongestShown ? text[..LongestShown] + "…" : text;
+        return text.All(c => c is '0' or '.') ? null : text.Length > LongestShown ? text[..LongestShown] + "…" : text;
     }
 
     private static List<string> Numbers(string? version)

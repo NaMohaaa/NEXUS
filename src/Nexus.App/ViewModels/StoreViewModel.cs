@@ -283,7 +283,7 @@ public sealed partial class StoreViewModel : Observable
     {
         if (app.Installed is not null) _confirmed.Add(app.Id);
         // WinGet doesn't recognize every app it has installed, and then a finished job knows better.
-        (item.IsInstalled, item.OfficialName) = (app.Installed is not null || (!_confirmed.Contains(app.Id) && _host.Downloads.Find(app.Id) is { State: StoreJobState.Done }), app.Name);
+        (item.IsInstalled, item.OfficialName) = (app.Installed is not null || (!_confirmed.Contains(app.Id) && _host.Downloads.Find(app.Id)?.HasJustInstalled(Environment.TickCount64) == true), app.Name);
         Sync(item);
     }
 

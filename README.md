@@ -15,6 +15,8 @@ In English and Arabic. *NaRa was called NEXUS up to version 1.1.0.*
 - **Burn it.** Uninstalls an app together with what it leaves behind, while its icon burns to ash.
 - **Living fire.** The flame is calm while your PC rests and wild while it works hard. It can burn on your desktop too.
 
+![Packs of apps to install in one go](docs/images/packs.png)
+
 ## Install
 
 1. Download `NaRa-Setup-….exe` from the [latest release](https://github.com/NaMohaaa/NEXUS/releases/latest) and run it.

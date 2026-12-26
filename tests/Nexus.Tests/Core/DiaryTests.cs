@@ -566,7 +566,7 @@ public sealed class DiaryTests
     }
 
     [Theory]
-    [InlineData("\"2.4.1\"", "2.4.1"), InlineData("v7.3", "7.3"), InlineData("1.1.0+c7116200965d24ae0f36d77e6b55fe45f02224a1", "1.1.0"), InlineData("vNext", "vNext"), InlineData(" ", null), InlineData(null, null)]
+    [InlineData("\"2.4.1\"", "2.4.1"), InlineData("v7.3", "7.3"), InlineData("1.1.0+c7116200965d24ae0f36d77e6b55fe45f02224a1", "1.1.0"), InlineData("vNext", "vNext"), InlineData("0.0.0.0", null), InlineData("0.1", "0.1"), InlineData(" ", null), InlineData(null, null)]
     public void Versions_are_shown_without_ornaments(string? version, string? shown) => Assert.Equal(shown, AppVersions.Show(version));
 
     // ---- Startup ----

@@ -194,8 +194,7 @@ function Open-ForceUninstall($sample) {
     # Straight from the list, with the menu key: that works at any size of the window.
     Clear-Way; Start-Process $exe; Start-Sleep 2
     Invoke-Element 'All apps' # elsewhere the search looks for something else
-    [System.Windows.Forms.SendKeys]::SendWait('^f'); Start-Sleep 1
-    [System.Windows.Forms.SendKeys]::SendWait('^a{DEL}'); [System.Windows.Forms.SendKeys]::SendWait($sample.Name); Start-Sleep 2
+    Search-App $sample.Name; Start-Sleep 1
     $row = Wait-Element $sample.Name $ct::ListItem 60
     Check "$($sample.Name) is in the list" ($null -ne $row)
     $row.SetFocus(); Start-Sleep 1
@@ -262,14 +261,21 @@ Check 'so was its neighbour' ((Test-Path $neighbour.Program) -and (Test-Path $ne
 $saved = @(Get-ChildItem $backup -Recurse -Filter *.reg)
 foreach ($file in $saved) { Start-Process reg.exe "import `"$($file.FullName)`"" -WindowStyle Hidden -Wait }
 Check 'the saved entries can be put back' ((Test-Path $broken.Key) -and (Get-ItemProperty $broken.Key).DisplayName -eq 'Sample Drums')
+[System.Windows.Forms.SendKeys]::SendWait('{ESC}') # closes the report
+Start-Sleep 2
 
 }
 
 # ---- Get apps ------------------------------------------------------------------------------------
 
+# Keys that are pressed while a dialog closes get lost, so what arrived is compared.
 function Search-App([string]$text) {
-    [System.Windows.Forms.SendKeys]::SendWait('^f'); Start-Sleep 1
-    [System.Windows.Forms.SendKeys]::SendWait('^a{DEL}'); [System.Windows.Forms.SendKeys]::SendWait($text); Start-Sleep 1
+    foreach ($attempt in 1..4) {
+        [System.Windows.Forms.SendKeys]::SendWait('^f'); Start-Sleep 1
+        [System.Windows.Forms.SendKeys]::SendWait('^a{DEL}'); [System.Windows.Forms.SendKeys]::SendWait($text); Start-Sleep 1
+        $box = Find-Element '*' $ct::Edit
+        if ($box -and $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -eq $text) { return }
+    }
 }
 # Downloads can fail for reasons that have nothing to do with NaRa, so each gets a second chance, on its own button.
 function Wait-Installed([string]$name) {
@@ -324,6 +330,8 @@ function Test-GetApps {
     Search-App 'notepad'
     Check 'Notepad++ is installed' (Wait-Installed 'Notepad++')
     Save-Screen 'store-6-done'
+    # NaRa is ended for the next part. The diary looks a second time after a minute, and only then writes down who it was.
+    Check 'the diary knows who it was' (Wait-Until { (Test-Path "$data\diary.json") -and (Get-Content "$data\diary.json" -Raw) -match '"byNaRa":\s*true' } 150)
     Check 'they are really there' (@("$env:ProgramFiles\Notepad++\notepad++.exe", "${env:ProgramFiles(x86)}\Notepad++\notepad++.exe", "$env:ProgramFiles\WinDirStat\WinDirStat.exe" | Where-Object { Test-Path $_ }).Count -eq 2)
 }
 

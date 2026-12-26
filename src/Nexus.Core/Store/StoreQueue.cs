@@ -14,6 +14,11 @@ public sealed class StoreJob(string id, string name, IReadOnlyList<StoreTerms> a
     public StoreProgress Progress { get; internal set; } = new(StorePhase.Waiting);
     public StoreResult? Result { get; internal set; }
     public bool IsActive => State is StoreJobState.Waiting or StoreJobState.Running;
+
+    /// <summary>For a while a finished job knows better than WinGet whether the app is here. After that, somebody may have removed it.</summary>
+    private static readonly TimeSpan Trust = TimeSpan.FromMinutes(10);
+    internal long Ended;
+    public bool HasJustInstalled(long now) => State == StoreJobState.Done && now - Ended < Trust.TotalMilliseconds;
 }
 
 /// <summary>
@@ -96,7 +101,7 @@ public sealed class StoreQueue(IAppStore store)
             }
             lock (_gate)
             {
-                job.Result = result;
+                (job.Result, job.Ended) = (result, Environment.TickCount64);
                 job.State = result.Ok ? StoreJobState.Done : result.Cancelled ? StoreJobState.Cancelled : StoreJobState.Failed;
             }
             Changed?.Invoke(job);

@@ -219,7 +219,7 @@ public sealed partial class PacksViewModel : Observable
 
     /// <summary>WinGet doesn't recognize everything that is installed, for example a Firefox in Arabic, so the library and finished jobs are asked as well.</summary>
     private bool IsInstalled(PackApp app) => _found.GetValueOrDefault(app.StoreId)?.Installed is not null || InLibrary(app) is not null
-        || (!_confirmed.Contains(app.StoreId) && _host.Downloads.Find(app.StoreId) is { State: StoreJobState.Done });
+        || (!_confirmed.Contains(app.StoreId) && _host.Downloads.Find(app.StoreId)?.HasJustInstalled(Environment.TickCount64) == true);
 
     private AppItem? InLibrary(PackApp app)
     {
