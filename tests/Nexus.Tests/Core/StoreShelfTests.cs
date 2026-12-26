@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using Nexus.Core.Localization;
 using Nexus.Core.Store;
@@ -32,6 +33,14 @@ public sealed partial class StoreShelfTests
         Assert.Equal([], Twice(Offers.Select(o => o.Id)));
         Assert.Equal([], Twice(Offers.Select(o => o.Name)));
         Assert.Equal([], Twice(Offers.Select(o => o.Text)));
+    }
+
+    [Fact]
+    public void Every_offer_has_an_icon_and_every_icon_an_offer()
+    {
+        var sources = typeof(StoreShelfTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "Sources").Value!;
+        var icons = Directory.GetFiles(Path.Combine(sources, "Nexus.App", "Assets", "apps")).Select(Path.GetFileName).Order(StringComparer.Ordinal);
+        Assert.Equal(Offers.Select(o => o.Id + ".png").Order(StringComparer.Ordinal), icons);
     }
 
     [Fact]

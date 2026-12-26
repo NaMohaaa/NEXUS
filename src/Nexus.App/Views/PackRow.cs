@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Nexus.App.Services;
 using Nexus.App.Theming;
 using Nexus.App.ViewModels;
 using Nexus.Core.Packs;
@@ -28,7 +29,13 @@ public sealed partial class PackRow : Grid
         letter.VerticalAlignment = VerticalAlignment.Center;
         letter.Foreground = known is null ? Theme.Brush("NxTextMutedBrush") : new SolidColorBrush(Microsoft.UI.Colors.White);
         AutomationProperties.SetAccessibilityView(letter, AccessibilityView.Raw);
-        Children.Add(new Border
+        if (known is not null && StoreLogos.Find(known.Id) is { } logo)
+        {
+            var image = new Image { Source = logo, Width = 28, Height = 28, VerticalAlignment = VerticalAlignment.Center };
+            AutomationProperties.SetAccessibilityView(image, AccessibilityView.Raw);
+            Children.Add(image);
+        }
+        else Children.Add(new Border
         {
             Width = 28, Height = 28, CornerRadius = new CornerRadius(7), Child = letter, VerticalAlignment = VerticalAlignment.Center,
             Background = known is null ? Theme.Brush("NxHoverBrush") : new SolidColorBrush(Theme.ParseHex(known.Color, default)),

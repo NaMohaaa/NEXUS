@@ -1,5 +1,5 @@
 <#
-  Updates NaRa, downloads apps with it one by one and as a pack, force uninstalls two sample apps and reads the diary, by clicking through its windows like a user would. Meant for throwaway
+  Updates NaRa, downloads apps with it one by one and as a pack, force uninstalls sample apps, one by one and several at once, and reads the diary, by clicking through its windows like a user would. Meant for throwaway
   machines (see .github/workflows/build.yml): it stands in for GitHub on this machine, installs a certificate and removes programs.
 #>
 param([Parameter(Mandatory)][string]$Setup, [Parameter(Mandatory)][string]$NextSetup, [string]$Previous, [string]$Out = 'features')
@@ -266,6 +266,50 @@ Start-Sleep 2
 
 }
 
+# Three at once: one whose uninstaller can work alone, one that cancels, and one with nothing but the ordinary command.
+function Test-UninstallMany([string]$hive = 'HKLM', [string]$root = $env:ProgramFiles) {
+    $body = {
+        param($name, $first)
+        $id = $name -replace ' '; $class = if ($hive -eq 'HKLM') { 'LocalMachine' } else { 'CurrentUser' }
+        "$first File.Delete(Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), `"$id.exe`")); Registry.$class.DeleteSubKeyTree(@`"Software\Microsoft\Windows\CurrentVersion\Uninstall\$id`", false);"
+    }
+    $chess = New-SampleApp 'Sample Chess' "$root\Sample Chess" $hive (& $body 'Sample Chess' 'if (System.Environment.GetCommandLineArgs().Length < 2) { MessageBox.Show("It was not told to be quiet"); return; }')
+    Set-ItemProperty $chess.Key 'QuietUninstallString' "`"$($chess.Folder)\unins.exe`" /quiet"
+    $clock = New-SampleApp 'Sample Clock' "$root\Sample Clock" $hive 'return;'
+    $radio = New-SampleApp 'Sample Radio' "$root\Sample Radio" $hive (& $body 'Sample Radio' '')
+
+    Clear-Way; Start-Process $exe; Start-Sleep 2
+    Invoke-Element 'Uninstall'
+    foreach ($app in $chess, $clock, $radio) { # searching for the next one must not lose the ticks
+        Search-App $app.Name
+        $box = Wait-Element "Choose $($app.Name)" $ct::CheckBox 60
+        Check "$($app.Name) can be chosen" ($null -ne $box)
+        $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+    }
+    Save-Screen 'many-1-chosen'
+    Invoke-Element 'Burn 3 apps'
+    Check 'it asks once' (Test-Text 'Burn 3 apps[?]')
+    Check 'nothing has happened yet' ((Test-Path $chess.Key) -and (Test-Path $radio.Key))
+    Save-Screen 'many-2-ask'
+    Invoke-Element 'Burn'
+    Check 'the second one waits for the user' (Test-Text '2 of 3: Sample Clock' 40)
+    Check 'the first went by itself' (-not (Test-Path $chess.Program))
+    Start-Sleep 2; Save-Screen 'many-3-running'
+    Invoke-Element 'Next app'
+    Check 'one list of what is left' (Test-Text 'What is left of them' 60)
+    Start-Sleep 1; Save-Screen 'many-4-list'
+    Check 'nothing of the one that stayed is in it' ($null -eq (Find-Element 'Sample Clock' $ct::Text))
+    Invoke-Element 'Remove * item*'
+    Check 'the report says what is gone' (Test-Text '2 of 3 apps are gone' 60)
+    Check 'and how much room that made' (Test-Text '* KB burned*')
+    Save-Screen 'many-5-report'
+    Test-Gone $chess; Test-Gone $radio
+    Check 'the other one is still complete' ((Test-Path $clock.Program) -and (Test-Path $clock.Shortcut) -and (Test-Path $clock.Key))
+    [System.Windows.Forms.SendKeys]::SendWait('{ESC}') # closes the report
+    Start-Sleep 2
+    Check 'nothing is chosen any more but what stayed' ($null -eq (Find-Element 'Burn 3 apps' $ct::Button))
+}
+
 # ---- Get apps ------------------------------------------------------------------------------------
 
 # Keys that are pressed while a dialog closes get lost, so what arrived is compared.
@@ -380,7 +424,7 @@ function Test-Diary {
     Save-Screen 'diary-2-removed'
 }
 
-foreach ($part in 'Test-Update', 'Test-GetApps', 'Test-Packs', 'Test-ForceUninstall', 'Test-Diary') {
+foreach ($part in 'Test-Update', 'Test-GetApps', 'Test-Packs', 'Test-ForceUninstall', 'Test-UninstallMany', 'Test-Diary') {
     "---- $part"
     try { & $part }
     catch {

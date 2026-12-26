@@ -34,6 +34,10 @@ public sealed record Reclaimed(long Total, long? InBin)
         return new Reclaimed(total, known ? Math.Min(inBin, total) : null);
     }
 
+    /// <summary>Of several apps. Null when one of them is not known, for the same reason.</summary>
+    public static Reclaimed? Sum(IReadOnlyList<Reclaimed?> all) =>
+        all.Count == 0 || all.Contains(null) ? null : new(all.Sum(r => r!.Total), all.Any(r => r!.InBin is null) ? null : all.Sum(r => r!.InBin));
+
     /// <summary>What to tell the user; null when it was nothing. Parts too small to change the number are not worth a word.</summary>
     public string? Sentence
     {

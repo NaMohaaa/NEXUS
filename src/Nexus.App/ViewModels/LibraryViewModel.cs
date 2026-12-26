@@ -44,6 +44,7 @@ public sealed partial class LibraryViewModel : Observable
                      (ViewKind.Home, L.T("Home"), "\uE80F"), (ViewKind.All, L.T("All apps"), "\uE71D"), (ViewKind.Favorites, L.T("Favorites"), "\uE734"),
                      (ViewKind.Recent, L.T("Recent"), "\uE81C"), (ViewKind.Frequent, L.T("Most used"), "\uE9D9"), (ViewKind.New, L.T("Newly added"), "\uE710"),
                      (ViewKind.Store, L.T("Get apps"), "\uE896"), (ViewKind.Packs, L.T("Packs"), "\uE7B8"), (ViewKind.Diary, L.T("PC diary"), "\uE787"),
+                     (ViewKind.Uninstall, L.T("Uninstall"), "\uE74D"),
                  })
             _rows.Add(new NavItem(new ViewKey(kind)) { Name = name, Glyph = glyph });
         _rows[0].IsActive = true;
@@ -112,7 +113,7 @@ public sealed partial class LibraryViewModel : Observable
     }
 
     /// <summary>These fill the window themselves, see IPage.</summary>
-    private static bool IsPage(ViewKind kind) => kind is ViewKind.Store or ViewKind.Packs or ViewKind.Diary;
+    private static bool IsPage(ViewKind kind) => kind is ViewKind.Store or ViewKind.Packs or ViewKind.Diary or ViewKind.Uninstall;
 
     public bool GoBack()
     {
@@ -155,6 +156,9 @@ public sealed partial class LibraryViewModel : Observable
             return t;
         }
     }
+
+    /// <summary>Every app, also hidden ones and Windows tools.</summary>
+    public IEnumerable<AppItem> Everything => _searchable.Concat(_hidden);
 
     public AppItem? Find(string id) => _items.GetValueOrDefault(id);
 

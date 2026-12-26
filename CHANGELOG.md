@@ -2,6 +2,12 @@
 
 NaRa shows the part about a new version before it updates. Write for people who use it, not for people who build it.
 
+## 1.3.0
+
+- **Uninstall several apps at once.** New in the sidebar, below *PC diary*: tick the apps you no longer need, then *Uninstall* or *Burn* them in one go. NaRa asks once and runs their uninstallers one after the other. *Burn* then shows what all of them left behind, in one list
+- **Real icons.** The apps in *Get apps* and *Packs* have their own icons instead of letters. They come with NaRa, so nothing more goes online
+- Word, Excel and the other Office apps now find their uninstaller. They share one, so they go together
+
 ## 1.2.0
 
 **NEXUS is now called NaRa.** It is the same app: your favorites, collections, settings and shortcuts stay.

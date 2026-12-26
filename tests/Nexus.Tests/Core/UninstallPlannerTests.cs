@@ -60,6 +60,22 @@ public sealed class UninstallPlannerTests
     }
 
     [Fact]
+    public void Office_apps_find_the_uninstaller_they_share()
+    {
+        const string root = Files + @"\Microsoft Office", word = root + @"\root\Office16\WINWORD.EXE", excel = root + @"\root\Office16\EXCEL.EXE", remover = Files + @"\Common Files\Microsoft Shared\ClickToRun\OfficeClickToRun.exe";
+        _pc.Paths.UnionWith([word, excel, remover]);
+        var office = Record(Machine + @"\Uninstall\O365ProPlusRetail - en-us", "Microsoft 365", root, $"\"{remover}\" scenario=install productstoremove=O365ProPlusRetail.16_en-us_x-none", remover, "Microsoft Corporation");
+        var facts = new PcFacts { Entries = [App("Excel", excel, "Microsoft Corporation")], Records = [office] };
+        var (plan, _) = Run(App("Word", word, "Microsoft Corporation"), facts);
+        Assert.Equal(remover, plan.Command!.Target);
+        Assert.Equal(["Excel"], plan.Together);
+
+        // With Visio beside it, nothing says which of the two uninstallers is meant.
+        var visio = office with { Key = Machine + @"\Uninstall\VisioProRetail - en-us", Name = "Visio", UninstallString = office.UninstallString!.Replace("O365ProPlus", "VisioPro") };
+        Assert.Null(Run(App("Word", word, "Microsoft Corporation"), facts with { Records = [office, visio] }).Plan.Command);
+    }
+
+    [Fact]
     public void After_its_uninstaller_ran_only_what_is_left_is_listed()
     {
         var facts = new PcFacts { Entries = [Super], Records = [Record()], Shortcuts = [new(Lnk, Exe)] };

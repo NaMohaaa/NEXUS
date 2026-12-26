@@ -5,15 +5,16 @@
     xmlns:controls="using:Nexus.App.Controls"
     xmlns:vm="using:Nexus.App.ViewModels">
     <UserControl.Resources>
-        <!-- Letters instead of logos, as in "Get apps". The names are read with the line below them. -->
+        <!-- As in "Get apps". The names are read with the line below them. -->
         <DataTemplate x:Key="LetterTemplate" x:DataType="vm:StoreItem">
             <Grid Width="26" Height="26" ToolTipService.ToolTip="{x:Bind Name}">
-                <Border CornerRadius="7" Background="{ThemeResource NxHoverBrush}" BorderBrush="{ThemeResource NxPanelStrokeBrush}" BorderThickness="1" Visibility="{x:Bind HasNoPlate}">
+                <Border CornerRadius="7" Background="{ThemeResource NxHoverBrush}" BorderBrush="{ThemeResource NxPanelStrokeBrush}" BorderThickness="1" Visibility="{x:Bind HasNoPlate, Mode=OneWay}">
                     <TextBlock Text="{x:Bind Letter}" Foreground="{ThemeResource NxTextMutedBrush}" FontFamily="{StaticResource NxDisplayFont}" FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                 </Border>
                 <Border CornerRadius="7" Background="{x:Bind Plate}" Visibility="{x:Bind HasPlate}">
                     <TextBlock Text="{x:Bind Letter}" Foreground="White" FontFamily="{StaticResource NxDisplayFont}" FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                 </Border>
+                <Image Source="{x:Bind Logo, Mode=OneWay}" Stretch="Uniform" AutomationProperties.AccessibilityView="Raw" />
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="CardTemplate" x:DataType="vm:PackItem">

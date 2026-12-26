@@ -23,10 +23,13 @@ public static class ForceUninstallDialog
 {
     private static bool _busy;
 
+    /// <summary>One uninstallation at a time, whether it is of one app or of several.</summary>
+    internal static bool TryBegin() => !_busy && (_busy = true);
+    internal static void End() => _busy = false;
+
     public static async Task ShowAsync(AppHost host, AppItem item, XamlRoot root)
     {
-        if (_busy) return;
-        _busy = true;
+        if (!TryBegin()) return;
         var changed = false;
         using var tooLate = new CancellationTokenSource();
         try
@@ -65,8 +68,8 @@ public static class ForceUninstallDialog
         finally
         {
             tooLate.Cancel();
-            _busy = false;
-            if (changed) Refresh(host, item);
+            End();
+            if (changed) Refresh(host, [item]);
         }
     }
 
@@ -94,7 +97,7 @@ public static class ForceUninstallDialog
         {
             confirm = L.T("Look for its files");
             panel.Children.Add(Dialogs.Text(L.T("{0} has no working uninstaller. NaRa can look for its files and remove what you tick.", plan.Name)));
-            if (plan.Namesake is { } same) panel.Children.Add(Dialogs.Text(L.T("Windows also lists “{0}”, which may be this app. Try to uninstall it in Windows Settings under Apps first.", same)));
+            if (UninstallBatch.SeenElsewhere(plan) is { } hint) panel.Children.Add(Dialogs.Text(hint));
         }
         // "Configure Java" is uninstalled by removing all of Java.
         if (plan.Records.Count > 0 && plan.Records[0].Name is { } listed && AppNames.Key(listed).Base != AppNames.Key(plan.Name).Base)
@@ -173,75 +176,109 @@ public static class ForceUninstallDialog
             return;
         }
 
-        if (await PickAsync(host, root, plan, left) is not { Count: > 0 } chosen) return;
-
-        var running = await uninstaller.RunningAsync(chosen);
-        if (running.Count > 0)
-        {
-            var names = Listed([.. running.Select(r => r.Name).Distinct(StringComparer.OrdinalIgnoreCase)]);
-            if (!await Ask(root, L.T("Close these programs first?"), L.T("They run from what you are about to remove: {0}. Save your work in them. NaRa asks them to close, and ends the ones that don't.", names), L.T("Close and remove"))) return;
-            var stubborn = await Busy(root, L.T("Closing programs…"), uninstaller.CloseAsync(chosen));
-            if (stubborn.Count > 0)
-            {
-                await Tell(root, L.T("Nothing was removed"), L.T("{0} could not be closed. Restart Windows, then choose “Burn it (force uninstall)” again.", Listed([.. stubborn.Select(r => r.Name).Distinct(StringComparer.OrdinalIgnoreCase)])));
-                return;
-            }
-        }
-
+        if (await PickAsync(host, root, [(plan, left)]) is not [{ Count: > 0 } chosen]) return;
+        if (!await CloseProgramsAsync(root, uninstaller, chosen)) return;
         var report = await Busy(root, L.N(chosen.Count, "Removing {0} item…", "Removing {0} items…"), uninstaller.RemoveAsync(plan, chosen, host.MainWindow?.Handle ?? 0), BurnRules.WillGo(plan, chosen, left.Items.Count, MayExist) ? show.Icon : null);
         var gone = BurnRules.IsGone(plan, report.Items.Count(i => i.Error is null), left.Items.Count, MayExist);
         if (gone) show.Gone();
         await ReportAsync(host, root, plan, report, gone ? show : null);
     }
 
-    private static async Task<List<Leftover>?> PickAsync(AppHost host, XamlRoot root, UninstallPlan plan, LeftoverList left)
+    /// <returns>Whether nothing runs any more from what is about to be removed.</returns>
+    internal static async Task<bool> CloseProgramsAsync(XamlRoot root, ForceUninstaller uninstaller, IReadOnlyList<Leftover> chosen)
+    {
+        var running = await uninstaller.RunningAsync(chosen);
+        if (running.Count == 0) return true;
+        {
+            var names = Listed([.. running.Select(r => r.Name).Distinct(StringComparer.OrdinalIgnoreCase)]);
+            if (!await Ask(root, L.T("Close these programs first?"), L.T("They run from what you are about to remove: {0}. Save your work in them. NaRa asks them to close, and ends the ones that don't.", names), L.T("Close and remove"))) return false;
+            var stubborn = await Busy(root, L.T("Closing programs…"), uninstaller.CloseAsync(chosen));
+            if (stubborn.Count > 0)
+            {
+                await Tell(root, L.T("Nothing was removed"), L.T("{0} could not be closed. Restart Windows, then choose “Burn it (force uninstall)” again.", Listed([.. stubborn.Select(r => r.Name).Distinct(StringComparer.OrdinalIgnoreCase)])));
+                return false;
+            }
+            return true;
+        }
+    }
+
+    /// <summary>Shows what is left of one app, or of several one below the other.</summary>
+    /// <returns>What was ticked of each, in the same order. Null when the user wants nothing removed.</returns>
+    internal static async Task<List<List<Leftover>>?> PickAsync(AppHost host, XamlRoot root, IReadOnlyList<(UninstallPlan Plan, LeftoverList Left)> apps)
     {
         using var closed = new CancellationTokenSource();
+        ContentDialog? dialog = null;
+        var lists = new List<List<CheckBox>>();
         var rows = new StackPanel { Padding = new Thickness(12, 6, 12, 6), Spacing = 6 };
         var boxes = new List<CheckBox>();
-        foreach (var item in left.Items)
+        foreach (var (app, found) in apps)
         {
-            var title = Dialogs.Text(Label(item));
-            var text = new StackPanel { Spacing = 2 };
-            text.Children.Add(title);
-            text.Children.Add(Dialogs.PathText(Place(item)));
-            var box = new CheckBox { Content = text, IsChecked = item.Ticked, Tag = item, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, L.T("{0}, {1}", Label(item), item.Path));
-            boxes.Add(box);
-            rows.Children.Add(box);
-            if (item.IsFolder || item.Kind == LeftoverKind.ProgramFile) _ = SizeAsync(title, item, closed.Token);
+            if (apps.Count > 1)
+            {
+                var heading = Dialogs.Text(app.Name, "NxSection");
+                heading.Margin = new Thickness(0, rows.Children.Count == 0 ? 0 : 10, 0, 0);
+                AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
+                rows.Children.Add(heading);
+            }
+            AddRows(found);
+            if (apps.Count > 1)
+                foreach (var note in found.Notes) rows.Children.Add(Dialogs.Text(note, "NxCaption"));
+        }
+
+        void AddRows(LeftoverList found)
+        {
+            var own = new List<CheckBox>();
+            foreach (var item in found.Items)
+            {
+                var title = Dialogs.Text(Label(item));
+                var text = new StackPanel { Spacing = 2 };
+                text.Children.Add(title);
+                text.Children.Add(Dialogs.PathText(Place(item)));
+                var box = new CheckBox { Content = text, IsChecked = item.Ticked, Tag = item, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top };
+                AutomationProperties.SetName(box, L.T("{0}, {1}", Label(item), item.Path));
+                own.Add(box);
+                rows.Children.Add(box);
+                if (item.IsFolder || item.Kind == LeftoverKind.ProgramFile) _ = SizeAsync(title, item, closed.Token);
+            }
+            foreach (var box in own)
+            {
+                box.Checked += (_, _) => Count();
+                box.Unchecked += (_, _) => Count();
+                // Shortcuts and entries are only of use as long as the program is there, so they go or stay with it.
+                if (((Leftover)box.Tag).Kind is LeftoverKind.InstallFolder or LeftoverKind.ProgramFile)
+                    box.Click += (_, _) =>
+                    {
+                        foreach (var other in own)
+                            if ((Leftover)other.Tag is { IsFolder: false, MayHoldUserData: false } && other != box) other.IsChecked = box.IsChecked;
+                    };
+            }
+            boxes.AddRange(own);
+            lists.Add(own);
         }
 
         var panel = Panel();
-        panel.Children.Add(Dialogs.Text(L.T("This is what NaRa found of {0}. Files go to the Recycle Bin. Registry entries are saved in {1} before they are removed.", plan.Name, host.Paths.DocumentsName + @"\Removed apps")));
-        panel.Children.Add(new Border { Style = (Style)Application.Current.Resources["NxCard"], Child = new ScrollViewer { Content = rows, MaxHeight = 300 } });
-        if (left.Items.Any(i => i.MayHoldUserData)) panel.Children.Add(Dialogs.Text(L.T("Tick what may hold your settings, saves or documents only if you no longer need them."), "NxCaption"));
-        foreach (var note in left.Notes) panel.Children.Add(Dialogs.Text(note, "NxCaption"));
+        var saved = host.Paths.DocumentsName + @"\Removed apps";
+        panel.Children.Add(Dialogs.Text(apps is [var only]
+            ? L.T("This is what NaRa found of {0}. Files go to the Recycle Bin. Registry entries are saved in {1} before they are removed.", only.Plan.Name, saved)
+            : L.T("This is what NaRa found of these apps. Files go to the Recycle Bin. Registry entries are saved in {0} before they are removed.", saved)));
+        panel.Children.Add(new Border { Style = (Style)Application.Current.Resources["NxCard"], Child = new ScrollViewer { Content = rows, MaxHeight = Room(root, 440) } });
+        if (apps.Any(a => a.Left.Items.Any(i => i.MayHoldUserData))) panel.Children.Add(Dialogs.Text(L.T("Tick what may hold your settings, saves or documents only if you no longer need them."), "NxCaption"));
+        if (apps.Count == 1)
+            foreach (var note in apps[0].Left.Notes) panel.Children.Add(Dialogs.Text(note, "NxCaption"));
 
-        var dialog = Dialogs.Create(root, L.T("What is left of {0}", plan.Name), panel, L.T("Remove"));
+        dialog = Dialogs.Create(root, apps.Count == 1 ? L.T("What is left of {0}", apps[0].Plan.Name) : L.T("What is left of them"), panel, L.T("Remove"));
         dialog.DefaultButton = ContentDialogButton.Close;
         void Count()
         {
+            if (dialog is null) return;
             var n = boxes.Count(b => b.IsChecked == true);
             dialog.PrimaryButtonText = n == 0 ? L.T("Remove") : L.N(n, "Remove {0} item", "Remove {0} items");
             dialog.IsPrimaryButtonEnabled = n > 0;
         }
-        foreach (var box in boxes)
-        {
-            box.Checked += (_, _) => Count();
-            box.Unchecked += (_, _) => Count();
-            // Shortcuts and entries are only of use as long as the program is there, so they go or stay with it.
-            if (((Leftover)box.Tag).Kind is LeftoverKind.InstallFolder or LeftoverKind.ProgramFile)
-                box.Click += (_, _) =>
-                {
-                    foreach (var other in boxes)
-                        if ((Leftover)other.Tag is { IsFolder: false, MayHoldUserData: false } && other != box) other.IsChecked = box.IsChecked;
-                };
-        }
         Count();
         var answer = await Dialogs.ShowAsync(dialog);
         closed.Cancel();
-        return answer == ContentDialogResult.Primary ? [.. boxes.Where(b => b.IsChecked == true).Select(b => (Leftover)b.Tag)] : null;
+        return answer == ContentDialogResult.Primary ? lists.ConvertAll(l => l.Where(b => b.IsChecked == true).Select(b => (Leftover)b.Tag).ToList()) : null;
     }
 
     private static async Task SizeAsync(TextBlock title, Leftover item, CancellationToken ct)
@@ -305,26 +342,30 @@ public static class ForceUninstallDialog
         }
     }
 
-    private static void Refresh(AppHost host, AppItem item)
+    internal static void Refresh(AppHost host, IReadOnlyList<AppItem> items)
     {
         // Added by hand and gone now: nothing else would take it out of the list.
-        if (item.App.Entry.TargetPath is { } target && !Path.Exists(target) && Directory.Exists(Path.GetPathRoot(target)))
-            foreach (var manual in host.Library.Data.ManualApps.Where(m => item.App.Entry.Keys.Contains("manual:" + m.Id)).ToList()) host.Library.RemoveManual(manual.Id);
+        foreach (var item in items)
+            if (item.App.Entry.TargetPath is { } target && !Path.Exists(target) && Directory.Exists(Path.GetPathRoot(target)))
+                foreach (var manual in host.Library.Data.ManualApps.Where(m => item.App.Entry.Keys.Contains("manual:" + m.Id)).ToList()) host.Library.RemoveManual(manual.Id);
         _ = host.RescanAsync(force: false);
     }
 
     // ---- Helpers ---------------------------------------------------------------------------------
 
-    private static StackPanel Panel() => new() { Spacing = 12, Width = 460 };
+    /// <summary>How high a list may get, so that nobody misses its end on a large screen and the buttons stay on a small one.</summary>
+    internal static double Room(XamlRoot root, double most) => Math.Clamp(root.Size.Height - 440, 160, most);
 
-    private static async Task<bool> Ask(XamlRoot root, string title, object content, string confirm)
+    internal static StackPanel Panel() => new() { Spacing = 12, Width = 460 };
+
+    internal static async Task<bool> Ask(XamlRoot root, string title, object content, string confirm)
     {
         var dialog = Dialogs.Create(root, title, content is string text ? Dialogs.Text(text) : content, confirm);
         dialog.DefaultButton = ContentDialogButton.Close;
         return await Dialogs.ShowAsync(dialog) == ContentDialogResult.Primary;
     }
 
-    private static Task Tell(XamlRoot root, string title, string text) => Dialogs.ShowAsync(Dialogs.Create(root, title, Dialogs.Text(text), null, L.T("Close")));
+    internal static Task Tell(XamlRoot root, string title, string text) => Dialogs.ShowAsync(Dialogs.Create(root, title, Dialogs.Text(text), null, L.T("Close")));
 
     private static Grid Waiting(string text) => Waiting(text, new ProgressRing { Width = 24, Height = 24, IsActive = true });
 
@@ -337,7 +378,7 @@ public static class ForceUninstallDialog
         return grid;
     }
 
-    private static Grid Beside(FrameworkElement picture, FrameworkElement words)
+    internal static Grid Beside(FrameworkElement picture, FrameworkElement words)
     {
         var grid = new Grid { ColumnSpacing = 14, ColumnDefinitions = { new() { Width = GridLength.Auto }, new() } };
         grid.Children.Add(picture);
@@ -348,7 +389,7 @@ public static class ForceUninstallDialog
 
     /// <summary>Shows that something is going on while the work runs. Quick work shows nothing.</summary>
     /// <param name="burning">The icon to burn meanwhile. Only flames that move say that something is going on, so without animations there is a ring.</param>
-    private static async Task<T> Busy<T>(XamlRoot root, string text, Task<T> work, BurningIcon? burning = null)
+    internal static async Task<T> Busy<T>(XamlRoot root, string text, Task<T> work, BurningIcon? burning = null)
     {
         await Task.WhenAny(work, Task.Delay(300));
         if (work.IsCompleted) return await work;
@@ -389,11 +430,11 @@ public static class ForceUninstallDialog
     }
 
     /// <summary>What lies on a drive that is not connected is not gone.</summary>
-    private static bool MayExist(string path) => Path.Exists(path) || !Directory.Exists(Path.GetPathRoot(path));
+    internal static bool MayExist(string path) => Path.Exists(path) || !Directory.Exists(Path.GetPathRoot(path));
 
-    private static string Place(Leftover item) => item.ValueName is null ? item.Path : $"{item.Path}\\{item.ValueName}";
+    internal static string Place(Leftover item) => item.ValueName is null ? item.Path : $"{item.Path}\\{item.ValueName}";
 
-    private static string Listed(IReadOnlyList<string> names)
+    internal static string Listed(IReadOnlyList<string> names)
     {
         // Not joined: each name keeps its own direction in Arabic.
         var list = names.Take(8).Aggregate((all, name) => L.T("{0}, {1}", all, name));

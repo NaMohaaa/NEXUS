@@ -191,8 +191,28 @@ public sealed class UninstallCommandTests
     public void Unattended_runs_use_the_quiet_command()
     {
         var record = new UninstallRecord { Key = "k", QuietUninstallString = @"C:\App\u.exe /quiet" };
-        Assert.Equal("/quiet", UninstallCommand.Quiet(record, new UninstallCommand(@"C:\App\u.exe"), System32, Files.Contains)!.Arguments);
-        Assert.Equal("/X{1} /qn /norestart", UninstallCommand.Quiet(record with { QuietUninstallString = null }, new UninstallCommand(System32 + @"\msiexec.exe", "/X{1}"), System32, Files.Contains)!.Arguments);
+        var visible = new UninstallCommand(@"C:\App\u.exe");
+        Assert.Equal("/quiet", UninstallCommand.Quiet(record, visible, System32, Files.Contains).Arguments);
+        // Windows Installer has to be able to ask for permission, so its window stays.
+        Assert.Equal("/X{1} /passive /norestart", UninstallCommand.Quiet(record, new UninstallCommand(System32 + @"\msiexec.exe", "/X{1}"), System32, Files.Contains).Arguments);
+        const string product = "{01234567-89AB-CDEF-0123-456789ABCDEF}";
+        Assert.Equal($"/X{product} /passive /norestart", UninstallCommand.Quiet(record with { QuietUninstallString = $"msiexec /x {product} /qn" }, visible, System32, Files.Contains).Arguments);
+    }
+
+    [Theory]
+    [InlineData(null), InlineData(@"C:\Gone\u.exe /S"), InlineData("steam://uninstall/1")]
+    public void Without_a_quiet_command_the_visible_one_runs(string? quiet)
+    {
+        var visible = new UninstallCommand(@"C:\App\u.exe", "/ask");
+        Assert.Equal(visible, UninstallCommand.Quiet(new UninstallRecord { Key = "k", QuietUninstallString = quiet }, visible, System32, Files.Contains));
+    }
+
+    [Fact]
+    public void Inno_Setup_is_told_not_to_restart_the_PC()
+    {
+        var record = new UninstallRecord { Key = @"HKEY_LOCAL_MACHINE\Uninstall\App_is1", QuietUninstallString = @"C:\App\u.exe /VERYSILENT" };
+        Assert.Equal("/VERYSILENT /NORESTART", UninstallCommand.Quiet(record, new UninstallCommand(@"C:\App\u.exe"), System32, Files.Contains).Arguments);
+        Assert.Equal("/SILENT /norestart", UninstallCommand.Quiet(record with { QuietUninstallString = @"C:\App\u.exe /SILENT /norestart" }, new UninstallCommand(@"C:\App\u.exe"), System32, Files.Contains).Arguments);
     }
 
     [Theory]

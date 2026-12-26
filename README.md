@@ -12,7 +12,7 @@ In English and Arabic. *NaRa was called NEXUS up to version 1.1.0.*
 
 - **Get apps and packs.** Set up a new PC in one go: choose Discord, Steam, Chrome and others from one page, or a whole pack, and share your own pack as a file.
 - **PC diary.** Something stopped working since yesterday? See day by day what was added, updated or removed, and what now starts with Windows.
-- **Burn it.** Uninstalls an app together with what it leaves behind, while its icon burns to ash.
+- **Burn it.** Uninstalls an app together with what it leaves behind, while its icon burns to ash. Or tick several and be rid of them in one go.
 - **Living fire.** The flame is calm while your PC rests and wild while it works hard. It can burn on your desktop too.
 
 ![Packs of apps to install in one go](docs/images/packs.png)
@@ -57,6 +57,7 @@ becomes NaRa: choose *Update now* in NEXUS.
 | See what changed on your PC | **PC diary** in the sidebar: apps added, updated and removed, and what now starts with Windows, day by day |
 | Hide a category or page | Right-click it in the sidebar, **Hide from the sidebar**. **Choose what to show** lists everything, the parts of the home page too |
 | Get rid of an app and what it leaves behind | Right-click, **Burn it (force uninstall)**. It runs the app's own uninstaller, then lists what is left and removes what you tick. Those files go to the Recycle Bin, registry entries are saved in `Documents\NaRa\Removed apps` first. Windows may ask for administrator rights. Store apps are removed by Windows itself, with their data and for good. Once the app is gone, its icon burns to ash and NaRa says how much space that made |
+| Get rid of several apps at once | **Uninstall** in the sidebar: tick them, then **Uninstall** runs their uninstallers one after the other, and **Burn** also lists what all of them left behind |
 | Hide an app | Right-click, **Hide**. It moves to *Hidden* in the sidebar and stays installed |
 | Rescan now | **F5** |
 | See how hard the PC works | Look at the fire: calm means idle, wild means busy. Settings, **Fire on the desktop** puts one behind your windows. Drag it where you like, click it to open NaRa, right-click it to hide it |
@@ -128,5 +129,8 @@ version is downloaded from GitHub too. The pages *Get apps* and *Packs* go onlin
 only when you open them: the Windows Package Manager on your PC then reads Microsoft's public list of apps, and what you install is
 downloaded from its maker. NaRa opens no other connection of its own. The Windows components from Microsoft inside it
 follow the diagnostics setting of your Windows. Their licenses and those of all other parts are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+
+The names and icons of the apps in *Get apps* and *Packs* belong to their makers. They are only there so that you recognize the apps; NaRa is not
+connected with any of them.
 
 How it works inside, and why it is built with C# and WinUI 3: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

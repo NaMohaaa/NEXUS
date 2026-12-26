@@ -16,14 +16,15 @@
                     </Grid.ColumnDefinitions>
                     <CheckBox MinWidth="0" Padding="0" VerticalAlignment="Center" IsChecked="{x:Bind IsTicked, Mode=TwoWay}" IsEnabled="{x:Bind IsReady, Mode=OneWay}"
                               Visibility="{x:Bind CanTick, Mode=OneWay}" AutomationProperties.Name="{x:Bind TickName}" />
-                    <!-- Letters instead of logos, which belong to the makers of the apps. -->
+                    <!-- A letter where there is no icon: WinGet has none. -->
                     <Grid Grid.Column="1" Width="40" Height="40">
-                        <Border CornerRadius="10" Background="{ThemeResource NxHoverBrush}" BorderBrush="{ThemeResource NxPanelStrokeBrush}" BorderThickness="1" Visibility="{x:Bind HasNoPlate}">
+                        <Border CornerRadius="10" Background="{ThemeResource NxHoverBrush}" BorderBrush="{ThemeResource NxPanelStrokeBrush}" BorderThickness="1" Visibility="{x:Bind HasNoPlate, Mode=OneWay}">
                             <TextBlock Text="{x:Bind Letter}" Foreground="{ThemeResource NxTextMutedBrush}" FontFamily="{StaticResource NxDisplayFont}" FontWeight="SemiBold" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                         </Border>
                         <Border CornerRadius="10" Background="{x:Bind Plate}" Visibility="{x:Bind HasPlate}">
                             <TextBlock Text="{x:Bind Letter}" Foreground="White" FontFamily="{StaticResource NxDisplayFont}" FontWeight="SemiBold" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                         </Border>
+                        <Image Source="{x:Bind Logo, Mode=OneWay}" Stretch="Uniform" AutomationProperties.AccessibilityView="Raw" />
                     </Grid>
                     <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1" Background="Transparent" ToolTipService.ToolTip="{x:Bind Caption, Mode=OneWay}">
                         <TextBlock Text="{x:Bind Name}" Style="{StaticResource NxBody}" TextTrimming="CharacterEllipsis" />

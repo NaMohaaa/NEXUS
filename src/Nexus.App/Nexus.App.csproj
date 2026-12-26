@@ -45,6 +45,9 @@
   <ItemGroup>
     <Content Include="Assets\nara.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\nara.fire" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Not "Content": the resource index takes ".64-bit" in a name for a qualifier. -->
+    <Content Remove="Assets\apps\*.png" />
+    <None Include="Assets\apps\*.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Nexus.Core\Nexus.Core.csproj" />

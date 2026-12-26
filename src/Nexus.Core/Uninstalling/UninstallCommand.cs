@@ -36,13 +36,24 @@ public sealed partial record UninstallCommand(string Target, string? Arguments =
         return PathGuard.Canonical(program);
     }
 
-    /// <summary>For unattended use: the same command, told not to ask.</summary>
-    public static UninstallCommand? Quiet(UninstallRecord record, UninstallCommand visible, string systemFolder, Func<string, bool> fileExists)
+    /// <summary>
+    /// The same command, told not to ask, if the app has a way for that; otherwise the visible one. Windows can still ask for permission,
+    /// and nothing restarts the PC.
+    /// </summary>
+    public static UninstallCommand Quiet(UninstallRecord record, UninstallCommand visible, string systemFolder, Func<string, bool> fileExists)
     {
-        if (Parse(record.QuietUninstallString, systemFolder, fileExists) is { } quiet && !quiet.IsAddress) return quiet;
-        if (Path.GetFileName(visible.Target).Equals("msiexec.exe", StringComparison.OrdinalIgnoreCase)) return visible with { Arguments = visible.Arguments + " /qn /norestart" };
-        return visible;
+        if (IsWindowsInstaller(visible)) return visible with { Arguments = visible.Arguments + Unasked };
+        if (Parse(record.QuietUninstallString, systemFolder, fileExists) is not { IsAddress: false } quiet) return visible;
+        if (IsWindowsInstaller(quiet)) return quiet with { Arguments = "/X" + ProductCode(quiet.Arguments) + Unasked };
+        // Inno Setup restarts Windows in the end when it wants to and was told to be very silent.
+        var isInno = record.KeyName.EndsWith("_is1", StringComparison.OrdinalIgnoreCase);
+        return isInno && quiet.Arguments?.Contains("/NORESTART", StringComparison.OrdinalIgnoreCase) != true ? quiet with { Arguments = $"{quiet.Arguments} /NORESTART".Trim() } : quiet;
     }
+
+    /// <summary>With "/qn" it could not ask for permission, and would fail without a word.</summary>
+    private const string Unasked = " /passive /norestart";
+
+    public static bool IsWindowsInstaller(UninstallCommand command) => !command.IsAddress && Path.GetFileName(command.Target).Equals("msiexec.exe", StringComparison.OrdinalIgnoreCase);
 
     private static (string Program, string? Arguments)? Split(string text, string systemFolder, Func<string, bool> fileExists)
     {

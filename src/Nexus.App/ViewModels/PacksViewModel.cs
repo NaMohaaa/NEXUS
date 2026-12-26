@@ -210,6 +210,9 @@ public sealed partial class PacksViewModel : Observable
         foreach (var item in _mine.Concat(_ready))
         {
             var apps = item.Pack.Apps;
+            // Nobody can say what an app that only somebody else's pack knows looks like, until it is on this PC.
+            foreach (var letter in item.Letters.Where(l => !l.IsKnown))
+                if (_found.GetValueOrDefault(letter.Id) is { Installed: not null } app && _host.Apps.FindByNameAndVersion(app.Name) is { } here) letter.Update(StoreItemState.Installed, app: here);
             item.Update(apps.All(IsKnown) ? apps.Count(IsInstalled) : null, apps.Any(IsOnItsWay));
         }
     }

@@ -43,8 +43,10 @@ public sealed partial class StoreItem(string id, string name, string text, strin
     public string Letter => AppItem.FirstLetter(name);
     /// <summary>Null for apps that are not on the shelf. Those get the neutral plate.</summary>
     public Brush? Plate => color is null ? null : _plate ??= new SolidColorBrush(Theme.ParseHex(color, default));
-    public bool HasPlate => color is not null;
-    public bool HasNoPlate => color is null;
+    /// <summary>Its icon: for apps on the shelf the one that comes with NaRa, for others the one on this PC once it is installed.</summary>
+    public ImageSource? Logo => IsKnown ? StoreLogos.Find(id) : App?.SmallIcon;
+    public bool HasPlate => IsKnown && Logo is null;
+    public bool HasNoPlate => !IsKnown && Logo is null;
 
     public bool IsDone => State == StoreItemState.Installed;
     public bool IsFailed => State == StoreItemState.Failed;
@@ -74,9 +76,20 @@ public sealed partial class StoreItem(string id, string name, string text, strin
     public void Update(StoreItemState state, int? percent = null, string? error = null, AppItem? app = null)
     {
         if (state == State && percent == _percent && error == _error && ReferenceEquals(app, App)) return;
+        if (!IsKnown && !ReferenceEquals(app, App))
+        {
+            App?.PropertyChanged -= OnAppChanged;
+            app?.PropertyChanged += OnAppChanged;
+        }
         (State, _percent, _error, App) = (state, percent, error, app);
         if (!CanTick) IsTicked = false;
         Raise(""); // everything follows from the state
+    }
+
+    private void OnAppChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(AppItem.SmallIcon)) return;
+        Raise(nameof(Logo)); Raise(nameof(HasNoPlate));
     }
 }
 

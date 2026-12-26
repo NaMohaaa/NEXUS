@@ -97,4 +97,13 @@ public sealed class ReclaimedTests
         Assert.False(BurnRules.IsGone(game, 1, 1, _ => true));
         Assert.False(BurnRules.IsGone(Plan(null), 1, 1, _ => false));
     }
+
+    [Fact]
+    public void Several_apps_are_added_up_only_when_all_are_known()
+    {
+        Assert.Equal(new Reclaimed(300 * MB, 50 * MB), Reclaimed.Sum([new(200 * MB, 50 * MB), new(100 * MB, 0)]));
+        Assert.Equal(new Reclaimed(300 * MB, null), Reclaimed.Sum([new(200 * MB, null), new(100 * MB, 0)]));
+        Assert.Null(Reclaimed.Sum([new(200 * MB, 0), null]));
+        Assert.Null(Reclaimed.Sum([]));
+    }
 }

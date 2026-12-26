@@ -23,7 +23,7 @@ namespace Nexus.App.Controls;
 /// </summary>
 public sealed partial class BurningIcon : Grid
 {
-    private const double Side = 96;
+    public const double FullSide = 96;
     /// <summary>Icons are stored with 128 pixels. More would only make the frames slower.</summary>
     private const double MostPixels = 128;
 
@@ -37,10 +37,14 @@ public sealed partial class BurningIcon : Grid
     private DispatcherQueueTimer? _timer;
     private bool _lit, _finishing;
 
+    private readonly double _side;
+
     /// <param name="scale">Pixels per unit of the window it is going to be in.</param>
-    public BurningIcon(AppItem item, double scale)
+    /// <param name="side">Of the icon. The flames need more room.</param>
+    public BurningIcon(AppItem item, double scale, double side = FullSide)
     {
-        (Width, Height) = (Side * IconFire.WidthInIcons, Side * IconFire.HeightInIcons);
+        _side = side;
+        (Width, Height) = (side * IconFire.WidthInIcons, side * IconFire.HeightInIcons);
         // Pictures do not turn around in Arabic, and the words next to it say everything.
         FlowDirection = FlowDirection.LeftToRight;
         AutomationProperties.SetAccessibilityView(this, AccessibilityView.Raw);
@@ -51,7 +55,7 @@ public sealed partial class BurningIcon : Grid
             _timer?.Stop();
             if (_finishing) _over.TrySetResult();
         };
-        _ = PrepareAsync(item, (int)Math.Clamp(Side * scale, Side, MostPixels));
+        _ = PrepareAsync(item, (int)Math.Clamp(side * scale, side, MostPixels));
     }
 
     /// <summary>Lights it from below.</summary>
@@ -113,11 +117,11 @@ public sealed partial class BurningIcon : Grid
     {
         var letter = new TextBlock
         {
-            Text = item.Monogram, FontSize = 40, FontFamily = (FontFamily)Application.Current.Resources["NxDisplayFont"], FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            Text = item.Monogram, FontSize = _side * 0.42, FontFamily = (FontFamily)Application.Current.Resources["NxDisplayFont"], FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             Foreground = new SolidColorBrush(Microsoft.UI.Colors.White), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         };
         AutomationProperties.SetAccessibilityView(letter, AccessibilityView.Raw);
-        var plate = new Border { Width = Side, Height = Side, CornerRadius = new CornerRadius(20), Background = item.MonogramBrush, Child = letter, Margin = new Thickness(0, Side / 2, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top };
+        var plate = new Border { Width = _side, Height = _side, CornerRadius = new CornerRadius(_side * 0.21), Background = item.MonogramBrush, Child = letter, Margin = new Thickness(0, _side / 2, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top };
         Children.Add(plate);
         await _loaded.Task;
         UpdateLayout();

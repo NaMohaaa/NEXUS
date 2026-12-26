@@ -258,6 +258,7 @@ public sealed partial class MainWindow : Window
         ViewKind.Store => new StoreView(_host),
         ViewKind.Packs => new PacksView(_host),
         ViewKind.Diary => new DiaryView(_host),
+        ViewKind.Uninstall => new UninstallView(_host),
         _ => null,
     };
 

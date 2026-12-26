@@ -42,6 +42,13 @@ public sealed class ForceUninstaller
     /// <summary>Reads only.</summary>
     public Task<UninstallPlan> PlanAsync(AppEntry entry, string name, IReadOnlyList<AppEntry> all) => StaThread.Run("NaRa uninstall", () => _planner.Plan(entry, name, _reader.Read(all)));
 
+    /// <summary>Reads only: several apps from one reading of the PC, in the same order.</summary>
+    public Task<List<UninstallPlan>> PlanAsync(IReadOnlyList<(AppEntry Entry, string Name)> which, IReadOnlyList<AppEntry> all) => StaThread.Run("NaRa uninstall", () =>
+    {
+        var facts = _reader.Read(all);
+        return which.Select(w => _planner.Plan(w.Entry, w.Name, facts)).ToList();
+    });
+
     /// <summary>Reads only: what would be offered if the app were removed now.</summary>
     public Task<LeftoverList> LeftoversAsync(UninstallPlan plan) => StaThread.Run("NaRa uninstall", () => _planner.Leftovers(plan, _reader.Read([])));
 
@@ -58,12 +65,21 @@ public sealed class ForceUninstaller
     public Task<LaunchResult> StartUninstallerAsync(UninstallPlan plan, bool quiet = false) => StaThread.Run("NaRa uninstall", () =>
     {
         if (plan.Command is not { } command) return LaunchResult.Fail(L.T("{0} has no working uninstaller.", plan.Name));
-        if (quiet && plan.Records.Count > 0) command = UninstallCommand.Quiet(plan.Records[0], command, Environment.SystemDirectory, _pc.Exists) ?? command;
+        if (quiet) command = Quiet(plan) ?? command;
         if (command.IsAddress && !AppLauncher.HasHandler(command.Target[..command.Target.IndexOf(':')])) return LaunchResult.Fail(L.T("The program that installed {0} is no longer there.", plan.Name));
         Log.Info($"Uninstalling {plan.Name}: {command.Target} {command.Arguments}");
         var error = ShellExecutor.Execute(command.Target, 0, command.Arguments, command.IsAddress ? null : Path.GetDirectoryName(command.Target), asAdmin: false);
         return error == 0 ? LaunchResult.Success : LaunchErrors.From(error, command.Target);
     });
+
+    /// <summary>Whether its uninstaller can do its work without asking anything. Null when it can't.</summary>
+    private UninstallCommand? Quiet(UninstallPlan plan) =>
+        plan is { Command: { } visible, Records: [var record, ..] } && UninstallCommand.Quiet(record, visible, Environment.SystemDirectory, _pc.Exists) is var quiet && quiet != visible ? quiet : null;
+
+    public bool RunsByItself(UninstallPlan plan) => Quiet(plan) is not null;
+
+    /// <summary>Two uninstallers of Windows Installer at once do not work, and one that runs by itself would not say so.</summary>
+    public static Task WaitForWindowsInstallerAsync(CancellationToken ct) => WindowsInstaller.WaitAsync(TimeSpan.FromMinutes(2), ct);
 
     public Task<bool> IsStillInstalledAsync(UninstallPlan plan) => Task.Run(() => _planner.IsStillInstalled(plan, _reader.Records()));
 
