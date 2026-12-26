@@ -10,6 +10,11 @@ In English and Arabic. *NaRa was called NEXUS up to version 1.1.0.*
 
 ![NaRa showing the apps of a PC](docs/images/home.png)
 
+- **Get apps and packs.** Set up a new PC in one go: choose Discord, Steam, Chrome and others from one page, or a whole pack, and share your own pack as a file.
+- **PC diary.** Something stopped working since yesterday? See day by day what was added, updated or removed, and what now starts with Windows.
+- **Burn it.** Uninstalls an app together with what it leaves behind, while its icon burns to ash.
+- **Living fire.** The flame is calm while your PC rests and wild while it works hard. It can burn on your desktop too.
+
 ## Install
 
 1. Download `NaRa-Setup-….exe` from the [latest release](https://github.com/NaMohaaa/NEXUS/releases/latest) and run it.
@@ -111,7 +116,7 @@ running copy does it.
 ## Your data
 
 Everything is in `%LOCALAPPDATA%\NaRa`: favorites, collections, settings, icon cache and daily backups. Settings has
-*Export* and *Import* for moving to another PC. The PC diary is only on this PC and keeps two years. Uninstalling asks whether to delete it. Only desktop shortcuts you tidied away and
+*Export* and *Import* for moving to another PC. The PC diary stays on this PC and goes back two years. Uninstalling asks whether to delete all of this. Only desktop shortcuts you tidied away and
 saved registry entries are somewhere else, in `Documents\NaRa`, and they stay.
 If you had NEXUS before, these folders and the one of the program keep the name `NEXUS`.
 
