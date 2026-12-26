@@ -26,6 +26,7 @@ public sealed class NexusPaths
     public string ScanCache => Path.Combine(Root, "scan-cache.json");
     public string Library => Path.Combine(Root, "library.json");
     public string Settings => Path.Combine(Root, "settings.json");
+    public string Packs => Path.Combine(Root, "packs.json");
     public string Icons => Path.Combine(Root, "icons");
     public string Logs => Path.Combine(Root, "logs");
     public string Backups => Path.Combine(Root, "backups");

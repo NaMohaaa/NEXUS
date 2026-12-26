@@ -226,6 +226,7 @@ public sealed class StoreQueueTests
         public Task<StoreState> OpenAsync(CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<StoreApp>> FindAsync(IReadOnlyList<string> ids, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<StoreApp>> SearchAsync(string text, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<StoreApp>> InstalledAsync(CancellationToken ct = default) => throw new NotSupportedException();
         public Task<StoreDetails?> GetDetailsAsync(string id, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<bool> TrySetUpAsync() => throw new NotSupportedException();
     }

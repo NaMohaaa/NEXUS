@@ -46,12 +46,7 @@ public sealed class WingetStore : IAppStore
     private async Task<StoreState> ConnectAsync()
     {
         _manager = Create<WingetManager>("C53A4F16-787E-42A4-B304-29EFFB4BF597");
-        var source = _manager.GetPredefinedPackageCatalog(PredefinedPackageCatalog.OpenWindowsCatalog);
-        // Together with what is installed, so that every app also says whether it is already here.
-        var both = Create<CreateCompositePackageCatalogOptions>("526534B8-7E46-47C8-8416-B1685C327D37");
-        both.Catalogs.Add(source);
-        both.CompositeSearchBehavior = CompositeSearchBehavior.RemotePackagesFromAllCatalogs;
-        var connected = await _manager.CreateCompositePackageCatalog(both).ConnectAsync();
+        var connected = await Connect(_manager, CompositeSearchBehavior.RemotePackagesFromAllCatalogs);
         _packages.Clear();
         _catalog = connected.Status == ConnectResultStatus.Ok ? connected.PackageCatalog : null;
         _connectedAt = Environment.TickCount64;
@@ -63,6 +58,15 @@ public sealed class WingetStore : IAppStore
             ConnectResultStatus.SourceAgreementsNotAccepted => StoreState.Blocked,
             _ => StoreState.Offline,
         };
+    }
+
+    /// <summary>The public list together with what is installed, so that every app also says whether it is already here.</summary>
+    private static global::Windows.Foundation.IAsyncOperation<ConnectResult> Connect(WingetManager manager, CompositeSearchBehavior behavior)
+    {
+        var both = Create<CreateCompositePackageCatalogOptions>("526534B8-7E46-47C8-8416-B1685C327D37");
+        both.Catalogs.Add(manager.GetPredefinedPackageCatalog(PredefinedPackageCatalog.OpenWindowsCatalog));
+        both.CompositeSearchBehavior = behavior;
+        return manager.CreateCompositePackageCatalog(both).ConnectAsync();
     }
 
     public Task<IReadOnlyList<StoreApp>> FindAsync(IReadOnlyList<string> ids, CancellationToken ct = default) => AskAsync<IReadOnlyList<StoreApp>>(async catalog =>
@@ -87,6 +91,28 @@ public sealed class WingetStore : IAppStore
             found.AddRange(await MatchAsync(catalog, options, ct).ConfigureAwait(false));
         }
         return StoreRanking.Order(found.Select(Describe), text, MostResults);
+    }, ct);
+
+    public Task<IReadOnlyList<StoreApp>> InstalledAsync(CancellationToken ct = default) => AskAsync<IReadOnlyList<StoreApp>>(async catalog =>
+    {
+        if (_manager is not { } manager) throw new IOException("WinGet has no connection.");
+        var connected = await Connect(manager, CompositeSearchBehavior.LocalCatalogs).AsTask(ct).ConfigureAwait(false);
+        if (connected.Status != ConnectResultStatus.Ok) throw new IOException($"WinGet did not connect: {connected.Status}");
+        var here = (await connected.PackageCatalog.FindPackagesAsync(Create<FindPackagesOptions>("572DED96-9C60-4526-8F92-EE7D91D38C1A")).AsTask(ct).ConfigureAwait(false)).Matches;
+        var found = new List<StoreApp>();
+        // From this side it misses some that it does recognize from the other one, such as Discord. So the names of the rest are looked up there.
+        var rest = Create<FindPackagesOptions>("572DED96-9C60-4526-8F92-EE7D91D38C1A");
+        var count = here.Count;
+        for (var i = 0; i < count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var package = here[i].CatalogPackage;
+            // Without a counterpart in the public list the id is made from the place in the registry, "ARP\Machine\…", or from the package, "MSIX\…".
+            if (!package.Id.Contains('\\')) found.Add(Describe(package));
+            else if (package.Id.StartsWith("ARP", StringComparison.Ordinal) && Clean(package.Name) is { } name) rest.Selectors.Add(Filter(PackageMatchField.Name, PackageFieldMatchOption.EqualsCaseInsensitive, name));
+        }
+        if (rest.Selectors.Count > 0) found.AddRange((await ReadAsync(catalog, rest, ct).ConfigureAwait(false)).Where(a => a.Installed is not null));
+        return [.. found.DistinctBy(a => a.Id, StringComparer.OrdinalIgnoreCase).OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)];
     }, ct);
 
     public Task<StoreDetails?> GetDetailsAsync(string id, CancellationToken ct = default) => AskAsync<StoreDetails?>(async catalog =>

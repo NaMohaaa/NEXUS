@@ -35,6 +35,8 @@ UninstallDisplayName=NaRa
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+; Tells Windows about .narapack at the end.
+ChangesAssociations=yes
 ; NaRa is asked to quit below; Restart Manager would only offer to kill it.
 CloseApplications=no
 ; Two of them at once would move each other's files.
@@ -51,6 +53,8 @@ en.TaskStartup=Start NaRa when I sign in (it waits in the tray)
 ar.TaskStartup=تشغيل NaRa عند تسجيل الدخول (ينتظر بجانب الساعة)
 en.LinkComment=All your apps in one place
 ar.LinkComment=كل تطبيقاتك في مكان واحد
+en.PackFile=NaRa pack
+ar.PackFile=حزمة NaRa
 en.OpenNow=Open NaRa
 ar.OpenNow=فتح NaRa
 en.StillRunning=NaRa is still running. Quit it from its icon next to the clock, then try again.
@@ -73,6 +77,12 @@ Name: "{userdesktop}\NaRa"; Filename: "{app}\NaRa.exe"; Comment: "{cm:LinkCommen
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "NaRa"; ValueData: """{app}\NaRa.exe"" --autostart"; Tasks: startup; Flags: uninsdeletevalue
+; Files that share a set of apps. If the user gave them to another program, it stays that way. ForgetPacks removes all of this.
+Root: HKCU; Subkey: "Software\Classes\NaRa.Pack"; ValueType: string; ValueData: "{cm:PackFile}"
+Root: HKCU; Subkey: "Software\Classes\NaRa.Pack\DefaultIcon"; ValueType: string; ValueData: "{app}\NaRa.exe,0"
+Root: HKCU; Subkey: "Software\Classes\NaRa.Pack\shell\open\command"; ValueType: string; ValueData: """{app}\NaRa.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Classes\.narapack"; ValueType: string; ValueData: "NaRa.Pack"; Flags: createvalueifdoesntexist
+Root: HKCU; Subkey: "Software\Classes\.narapack\OpenWithProgids"; ValueType: string; ValueName: "NaRa.Pack"; ValueData: ""
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\nexus-previous"
@@ -84,6 +94,8 @@ Filename: "{app}\NaRa.exe"; Parameters: "--updated"; Flags: nowait; Check: IsUpd
 [Code]
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  PackKey = 'Software\Classes\NaRa.Pack';
+  PackExtensionKey = 'Software\Classes\.narapack';
   ApprovedKey = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
   CLSID_ShellLink = '{00021401-0000-0000-C000-000000000046}';
 
@@ -377,11 +389,30 @@ begin
   Result := Marks >= 2;
 end;
 
+{ Pack files, but only what still leads to this copy of NaRa. }
+procedure ForgetPacks();
+var
+  Value: String;
+begin
+  if not RegQueryStringValue(HKEY_CURRENT_USER, PackKey + '\shell\open\command', '', Value) then Exit;
+  if Pos(Lowercase(ExpandConstant('{app}\NaRa.exe')), Lowercase(Value)) = 0 then Exit;
+  RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, PackKey);
+  RegDeleteValue(HKEY_CURRENT_USER, PackExtensionKey + '\OpenWithProgids', 'NaRa.Pack');
+  RegDeleteKeyIfEmpty(HKEY_CURRENT_USER, PackExtensionKey + '\OpenWithProgids');
+  if RegQueryStringValue(HKEY_CURRENT_USER, PackExtensionKey, '', Value) and (Value = 'NaRa.Pack') then
+    RegDeleteValue(HKEY_CURRENT_USER, PackExtensionKey, '');
+  RegDeleteKeyIfEmpty(HKEY_CURRENT_USER, PackExtensionKey);
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Data, Before: String;
 begin
-  if CurUninstallStep = usUninstall then RegDeleteValue(HKEY_CURRENT_USER, RunKey, 'NaRa');
+  if CurUninstallStep = usUninstall then
+  begin
+    RegDeleteValue(HKEY_CURRENT_USER, RunKey, 'NaRa');
+    ForgetPacks();
+  end;
   if CurUninstallStep <> usPostUninstall then Exit;
   { Whoever had NEXUS still has the folder with that name, see NexusPaths.cs. }
   Data := ExpandConstant('{localappdata}\NaRa');

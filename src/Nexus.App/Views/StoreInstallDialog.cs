@@ -18,14 +18,15 @@ public sealed class StoreInstallDialog
 
     private readonly AppHost _host;
     private readonly IReadOnlyList<StoreItem> _items;
+    private readonly UIElement? _extra;
     private readonly StackPanel _list = new() { Padding = new Thickness(16, 12, 16, 14), Spacing = 16 };
     private readonly ScrollViewer _scroller;
     private readonly StackPanel _panel;
     private readonly ContentDialog _dialog;
 
-    private StoreInstallDialog(AppHost host, XamlRoot root, IReadOnlyList<StoreItem> items)
+    private StoreInstallDialog(AppHost host, XamlRoot root, IReadOnlyList<StoreItem> items, UIElement? extra)
     {
-        (_host, _items) = (host, items);
+        (_host, _items, _extra) = (host, items, extra);
         var wait = Dialogs.Text(L.T("Getting the details…"));
         wait.VerticalAlignment = VerticalAlignment.Center;
         _scroller = new ScrollViewer { Content = _list, MaxHeight = 340, IsTabStop = true };
@@ -40,13 +41,14 @@ public sealed class StoreInstallDialog
         _dialog.IsPrimaryButtonEnabled = false;
     }
 
+    /// <param name="extra">Something to add below the apps, once their details are there.</param>
     /// <returns>Whether something was put into the queue.</returns>
-    public static async Task<bool> ShowAsync(AppHost host, XamlRoot root, IReadOnlyList<StoreItem> items)
+    public static async Task<bool> ShowAsync(AppHost host, XamlRoot root, IReadOnlyList<StoreItem> items, UIElement? extra = null)
     {
         if (items.Count == 0 || Dialogs.IsOpen) return false;
         // The setup of the update is going to close NaRa, and an installation with it.
         if (host.Updates.IsInstalling) { host.Updates.Show(); return false; }
-        return await new StoreInstallDialog(host, root, items).AskAsync();
+        return await new StoreInstallDialog(host, root, items, extra).AskAsync();
     }
 
     private async Task<bool> AskAsync()
@@ -82,6 +84,7 @@ public sealed class StoreInstallDialog
         _panel.Children.Clear();
         if (ready.Count > 0) _panel.Children.Add(new Border { Style = (Style)Application.Current.Resources["NxCard"], Child = _scroller });
         foreach (var (item, _) in _items.Zip(details).Where(p => p.Second is null)) _panel.Children.Add(Dialogs.Text(L.T("There are no details of {0} for this PC right now, so it is left out.", item.Name)));
+        if (_extra is not null) _panel.Children.Add(_extra);
         if (ready.Count > 0)
         {
             _panel.Children.Add(Dialogs.Text(ready.Count == 1 ? L.T("By installing this app you accept the license terms of its maker.") : L.T("By installing these apps you accept the license terms of their makers.")));
