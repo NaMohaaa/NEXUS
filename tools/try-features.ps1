@@ -79,7 +79,7 @@ try {
     [IO.File]::AppendAllText($hosts, "`r`n127.0.0.1 api.github.com`r`n127.0.0.1 github.com`r`n"); ipconfig /flushdns | Out-Null
     Start-Sleep 3
 
-    Start-Process $exe '--settings'; Start-Sleep 3
+    Clear-Way; Start-Process $exe '--settings'; Start-Sleep 3
     Invoke-Element 'Check for updates now'
     Check 'the sidebar offers the new version' ($null -ne (Wait-Element "Update to $next" $ct::Button))
     Save-Screen 'update-1-found'
@@ -93,7 +93,8 @@ try {
         New-Item -ItemType Directory $file | Out-Null; Set-Content "$file\in-the-way" ''
         'blocked'
         while (Test-Path $firstFile) { Start-Sleep -Milliseconds 20 } # until the old version starts to come back
-        Remove-Item $file -Recurse -Force
+        # The setup may be quicker and clear the emptied folder away itself.
+        Remove-Item $file -Recurse -Force -ErrorAction SilentlyContinue
         'free again'
     }
     [void](Wait-Until { (Receive-Job $blocker -Keep) -contains 'ready' } 30)
@@ -152,7 +153,7 @@ function New-SampleApp([string]$name, [string]$folder, [string]$hive, [string]$u
 }
 function Open-ForceUninstall($sample) {
     # Straight from the list, with the menu key: that works at any size of the window.
-    Start-Process $exe; Start-Sleep 2
+    Clear-Way; Start-Process $exe; Start-Sleep 2
     [System.Windows.Forms.SendKeys]::SendWait('^f'); Start-Sleep 1
     [System.Windows.Forms.SendKeys]::SendWait('^a{DEL}'); [System.Windows.Forms.SendKeys]::SendWait($sample.Name); Start-Sleep 2
     $row = Wait-Element $sample.Name $ct::ListItem 60
@@ -218,7 +219,7 @@ Check 'so was its neighbour' ((Test-Path $neighbour.Program) -and (Test-Path $ne
 
 # What NEXUS saved must bring the entries back.
 $saved = @(Get-ChildItem $backup -Recurse -Filter *.reg)
-foreach ($file in $saved) { reg import $file.FullName 2>&1 | Out-Null }
+foreach ($file in $saved) { Start-Process reg.exe "import `"$($file.FullName)`"" -WindowStyle Hidden -Wait }
 Check 'the saved entries can be put back' ((Test-Path $broken.Key) -and (Get-ItemProperty $broken.Key).DisplayName -eq 'Sample Drums')
 
 }
