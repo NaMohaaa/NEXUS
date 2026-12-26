@@ -17,7 +17,7 @@ public sealed record RemovedItem(Leftover Item, string? Error, string? InBin = n
 public sealed record RemovalReport(IReadOnlyList<RemovedItem> Items, string? BackupFolder, IReadOnlyList<string> Mentions);
 
 /// <summary>
-/// "Force uninstall": reads what belongs to an app, runs its own uninstaller, and removes what is left and was chosen.
+/// "Burn it (force uninstall)": reads what belongs to an app, runs its own uninstaller, and removes what is left and was chosen.
 /// The rules are in <see cref="UninstallPlanner"/>; this class only does what they allow. Every call runs off the caller's thread.
 /// </summary>
 public sealed class ForceUninstaller

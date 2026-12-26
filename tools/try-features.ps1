@@ -200,7 +200,7 @@ function Open-ForceUninstall($sample) {
     $row.SetFocus(); Start-Sleep 1
     [System.Windows.Forms.SendKeys]::SendWait('+{F10}'); Start-Sleep 1
     Save-Screen ("uninstall-$($sample.Name -replace ' ')-1-menu")
-    Invoke-Element 'Force uninstall*' $ct::MenuItem
+    Invoke-Element 'Burn it*' $ct::MenuItem
 }
 function Test-Gone($sample) {
     Check 'its folder is gone' (-not (Test-Path $sample.Folder))
@@ -233,6 +233,7 @@ Check 'the program itself was gone by then' (-not (Test-Path $tidy.Program))
 Start-Sleep 1; Save-Screen 'uninstall-SampleNotes-3-list'
 Invoke-Element 'Remove * item*'
 Check 'it reports what it did' (Test-Text '* of Sample Notes removed' 60)
+Check 'and how much room that made' (Test-Text '* KB burned*')
 Save-Screen 'uninstall-SampleNotes-4-report'
 Test-Gone $tidy
 $backup = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'NaRa\Removed apps'

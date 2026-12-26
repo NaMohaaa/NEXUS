@@ -1,5 +1,8 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Nexus.App.Controls;
 using Nexus.App.Services;
 using Nexus.App.ViewModels;
 using Nexus.Core;
@@ -12,7 +15,8 @@ namespace Nexus.App.Views;
 
 /// <summary>
 /// Runs an app's own uninstaller, then shows what it left behind and removes what the user ticks. Each step is a dialog of its own,
-/// and closing any of them stops there.
+/// and closing any of them stops there. Once the app itself goes, its icon burns: while things are removed, and down to ash in the
+/// report. It never holds up the work, and what could not be removed is said first.
 /// </summary>
 public static class ForceUninstallDialog
 {
@@ -23,6 +27,7 @@ public static class ForceUninstallDialog
         if (_busy) return;
         _busy = true;
         var changed = false;
+        using var tooLate = new CancellationTokenSource();
         try
         {
             var all = host.Catalog.Current.Entries;
@@ -37,10 +42,15 @@ public static class ForceUninstallDialog
                 await Tell(root, L.T("{0} can't be uninstalled here", plan.Name), why);
                 return;
             }
+            // While the user reads the question. Afterwards its uninstaller takes things away, so what is not measured by then stays unknown.
+            var measuring = SpaceMeter.StartAsync(uninstaller, plan, tooLate.Token);
             if (!await ConfirmAsync(root, plan)) return;
+            await Task.WhenAny(measuring, Task.Delay(1000));
+            var show = new Show(new BurningIcon(item, root.RasterizationScale), measuring.IsCompleted ? await measuring : null);
+            tooLate.Cancel();
             changed = true;
-            if (plan.PackageFamily is not null) await RemoveStoreAppAsync(host, root, plan);
-            else if (await RunUninstallerAsync(root, uninstaller, plan)) await RemoveLeftoversAsync(host, root, uninstaller, plan);
+            if (plan.PackageFamily is not null) await RemoveStoreAppAsync(root, plan, show);
+            else if (await RunUninstallerAsync(root, uninstaller, plan)) await RemoveLeftoversAsync(host, root, uninstaller, plan, show);
         }
         catch (Exception ex)
         {
@@ -49,10 +59,15 @@ public static class ForceUninstallDialog
         }
         finally
         {
+            tooLate.Cancel();
             _busy = false;
             if (changed) Refresh(host, item);
         }
     }
+
+    /// <param name="Icon">Of the app, ready to burn.</param>
+    /// <param name="Space">What the app took up before; null when that is not known.</param>
+    private sealed record Show(BurningIcon Icon, SpaceMeter? Space);
 
     // ---- 1. Ask ----------------------------------------------------------------------------------
 
@@ -83,11 +98,17 @@ public static class ForceUninstallDialog
         return await Ask(root, L.T("Uninstall {0}?", plan.Name), panel, confirm);
     }
 
-    private static async Task RemoveStoreAppAsync(AppHost host, XamlRoot root, UninstallPlan plan)
+    private static async Task RemoveStoreAppAsync(XamlRoot root, UninstallPlan plan, Show show)
     {
-        var error = await Busy(root, L.T("Uninstalling {0}…", plan.Name), Task.Run(() => ForceUninstaller.RemoveStoreAppAsync(plan)));
-        if (error is null) host.Post(new Notice(NoticeKind.Success, L.T("{0} was uninstalled.", plan.Name)));
-        else await Tell(root, L.T("{0} was not uninstalled", plan.Name), error);
+        var error = await Busy(root, L.T("Uninstalling {0}…", plan.Name), Task.Run(() => ForceUninstaller.RemoveStoreAppAsync(plan)), show.Icon);
+        if (error is not null)
+        {
+            await Tell(root, L.T("{0} was not uninstalled", plan.Name), error);
+            return;
+        }
+        var panel = Panel();
+        panel.Children.Add(Ash(show, L.T("Windows removed it together with its settings and data."), []));
+        await Dialogs.ShowAsync(Dialogs.Create(root, L.T("{0} is uninstalled", plan.Name), panel, null, L.T("Close")));
     }
 
     // ---- 2. The app's own uninstaller ------------------------------------------------------------
@@ -131,14 +152,15 @@ public static class ForceUninstallDialog
 
     // ---- 3. Leftovers ----------------------------------------------------------------------------
 
-    private static async Task RemoveLeftoversAsync(AppHost host, XamlRoot root, ForceUninstaller uninstaller, UninstallPlan plan)
+    private static async Task RemoveLeftoversAsync(AppHost host, XamlRoot root, ForceUninstaller uninstaller, UninstallPlan plan, Show show)
     {
         var left = await Busy(root, L.T("Looking for what {0} left behind…", plan.Name), uninstaller.LeftoversAsync(plan));
         if (left.Items.Count == 0)
         {
             var clean = !await uninstaller.IsStillInstalledAsync(plan) && plan.Command is not null;
             var nothing = Panel();
-            nothing.Children.Add(Dialogs.Text(clean ? L.T("{0} is uninstalled, and NaRa found nothing it left behind.", plan.Name) : L.T("NaRa found nothing that certainly belongs to {0} alone, so it removed nothing.", plan.Name)));
+            if (clean) nothing.Children.Add(Ash(show, L.T("{0} is uninstalled, and NaRa found nothing it left behind.", plan.Name), []));
+            else nothing.Children.Add(Dialogs.Text(L.T("NaRa found nothing that certainly belongs to {0} alone, so it removed nothing.", plan.Name)));
             foreach (var note in left.Notes) nothing.Children.Add(Dialogs.Text(note, "NxCaption"));
             await Dialogs.ShowAsync(Dialogs.Create(root, clean ? L.T("Nothing is left") : L.T("Nothing to remove"), nothing, null, L.T("Close")));
             return;
@@ -154,13 +176,13 @@ public static class ForceUninstallDialog
             var stubborn = await Busy(root, L.T("Closing programs…"), uninstaller.CloseAsync(chosen));
             if (stubborn.Count > 0)
             {
-                await Tell(root, L.T("Nothing was removed"), L.T("{0} could not be closed. Restart Windows, then choose Force uninstall again.", Listed([.. stubborn.Select(r => r.Name).Distinct(StringComparer.OrdinalIgnoreCase)])));
+                await Tell(root, L.T("Nothing was removed"), L.T("{0} could not be closed. Restart Windows, then choose “Burn it (force uninstall)” again.", Listed([.. stubborn.Select(r => r.Name).Distinct(StringComparer.OrdinalIgnoreCase)])));
                 return;
             }
         }
 
-        var report = await Busy(root, L.N(chosen.Count, "Removing {0} item…", "Removing {0} items…"), uninstaller.RemoveAsync(plan, chosen, host.MainWindow?.Handle ?? 0));
-        await ReportAsync(host, root, plan, report);
+        var report = await Busy(root, L.N(chosen.Count, "Removing {0} item…", "Removing {0} items…"), uninstaller.RemoveAsync(plan, chosen, host.MainWindow?.Handle ?? 0), BurnRules.WillGo(plan, chosen, left.Items.Count, MayExist) ? show.Icon : null);
+        await ReportAsync(host, root, plan, report, BurnRules.IsGone(plan, report.Items.Count(i => i.Error is null), left.Items.Count, MayExist) ? show : null);
     }
 
     private static async Task<List<Leftover>?> PickAsync(AppHost host, XamlRoot root, UninstallPlan plan, LeftoverList left)
@@ -216,12 +238,12 @@ public static class ForceUninstallDialog
     private static async Task SizeAsync(TextBlock title, Leftover item, CancellationToken ct)
     {
         var (bytes, complete) = await Task.Run(() => FolderSize.Measure(item.Path, TimeSpan.FromSeconds(10), ct));
-        if (!ct.IsCancellationRequested) title.Text = complete ? L.T("{0} · {1}", Label(item), Size(bytes)) : L.T("{0} · more than {1}", Label(item), Size(bytes));
+        if (!ct.IsCancellationRequested) title.Text = complete ? L.T("{0} · {1}", Label(item), ByteSize.Text(bytes)) : L.T("{0} · more than {1}", Label(item), ByteSize.Text(bytes));
     }
 
     // ---- 4. Report -------------------------------------------------------------------------------
 
-    private static async Task ReportAsync(AppHost host, XamlRoot root, UninstallPlan plan, RemovalReport report)
+    private static async Task ReportAsync(AppHost host, XamlRoot root, UninstallPlan plan, RemovalReport report, Show? show)
     {
         var kept = report.Items.Where(i => i.Error is not null).ToList();
         var gone = report.Items.Where(i => i.Error is null).ToList();
@@ -232,7 +254,10 @@ public static class ForceUninstallDialog
         foreach (var g in gone) lines.Children.Add(Dialogs.PathText(Place(g.Item)));
 
         var panel = Panel();
-        panel.Children.Add(new Border { Style = (Style)Application.Current.Resources["NxCard"], Child = new ScrollViewer { Content = lines, MaxHeight = 280 } });
+        if (show is not null && kept.Count == 0) panel.Children.Add(Ash(show, L.T("{0} is gone.", plan.Name), report.Items));
+        panel.Children.Add(new Border { Style = (Style)Application.Current.Resources["NxCard"], Child = new ScrollViewer { Content = lines, MaxHeight = show is null ? 280 : 150 } });
+        // What is still there comes first.
+        if (show is not null && kept.Count > 0) panel.Children.Add(Ash(show, L.T("{0} itself is gone, but not everything of it.", plan.Name), report.Items));
         // Windows asks before it deletes what is too big for the Recycle Bin, and the user may have said yes.
         var unsure = gone.Any(g => g is { InBin: null, Item.IsRegistry: false });
         if (gone.Any(g => g.InBin is not null))
@@ -246,6 +271,29 @@ public static class ForceUninstallDialog
         var dialog = Dialogs.Create(root, title, panel, report.BackupFolder is null ? null : L.T("Open backup folder"), L.T("Close"));
         dialog.DefaultButton = ContentDialogButton.Close;
         if (await Dialogs.ShowAsync(dialog) == ContentDialogResult.Primary) await host.Launcher.LaunchAsync(new LaunchSpec(LaunchKind.ShellItem, report.BackupFolder!));
+    }
+
+    /// <summary>The icon burns down next to the words, and when only ash is left, the space it gave back is written there.</summary>
+    private static Grid Ash(Show show, string text, IReadOnlyList<RemovedItem> removed)
+    {
+        var words = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        var space = Dialogs.Text("");
+        AutomationProperties.SetLiveSetting(space, AutomationLiveSetting.Polite);
+        words.Children.Add(Dialogs.Text(text));
+        words.Children.Add(space);
+        var closed = new CancellationTokenSource();
+        words.Unloaded += (_, _) => closed.Cancel();
+        _ = TellSpaceAsync();
+        return Beside(show.Icon, words);
+
+        async Task TellSpaceAsync()
+        {
+            var measured = show.Space?.FinishAsync(removed, closed.Token) ?? Task.FromResult<Reclaimed?>(null);
+            await show.Icon.FinishAsync();
+            if (await measured is not { Sentence: { } sentence }) return;
+            space.Text = sentence;
+            FrameworkElementAutomationPeer.FromElement(space)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        }
     }
 
     private static void Refresh(AppHost host, AppItem item)
@@ -269,23 +317,36 @@ public static class ForceUninstallDialog
 
     private static Task Tell(XamlRoot root, string title, string text) => Dialogs.ShowAsync(Dialogs.Create(root, title, Dialogs.Text(text), null, L.T("Close")));
 
-    private static Grid Waiting(string text)
+    private static Grid Waiting(string text) => Waiting(text, new ProgressRing { Width = 24, Height = 24, IsActive = true });
+
+    private static Grid Waiting(string text, FrameworkElement sign)
     {
-        var grid = new Grid { Width = 420, ColumnSpacing = 14, ColumnDefinitions = { new() { Width = GridLength.Auto }, new() } };
-        grid.Children.Add(new ProgressRing { Width = 24, Height = 24, IsActive = true });
         var label = Dialogs.Text(text);
         label.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(label, 1);
-        grid.Children.Add(label);
+        var grid = Beside(sign, label);
+        grid.Width = 420;
+        return grid;
+    }
+
+    private static Grid Beside(FrameworkElement picture, FrameworkElement words)
+    {
+        var grid = new Grid { ColumnSpacing = 14, ColumnDefinitions = { new() { Width = GridLength.Auto }, new() } };
+        grid.Children.Add(picture);
+        Grid.SetColumn(words, 1);
+        grid.Children.Add(words);
         return grid;
     }
 
     /// <summary>Shows that something is going on while the work runs. Quick work shows nothing.</summary>
-    private static async Task<T> Busy<T>(XamlRoot root, string text, Task<T> work)
+    /// <param name="burning">The icon to burn meanwhile. Only flames that move say that something is going on, so without animations there is a ring.</param>
+    private static async Task<T> Busy<T>(XamlRoot root, string text, Task<T> work, BurningIcon? burning = null)
     {
         await Task.WhenAny(work, Task.Delay(300));
         if (work.IsCompleted) return await work;
-        var dialog = Dialogs.Create(root, L.T("One moment"), Waiting(text), null, "");
+        if (!AppHost.Current.Animate) burning = null;
+        burning?.Start();
+        var content = burning is null ? Waiting(text) : Waiting(text, burning);
+        var dialog = Dialogs.Create(root, L.T("One moment"), content, null, "");
         dialog.DefaultButton = ContentDialogButton.None;
         // Esc must not leave the window usable while files are on their way out.
         dialog.Closing += (_, e) => e.Cancel = !work.IsCompleted;
@@ -298,6 +359,7 @@ public static class ForceUninstallDialog
             await Task.WhenAny(opened.Task, shown);
             dialog.Hide();
             await shown;
+            content.Children.Clear(); // the icon burns on in the next dialog
         }
     }
 
@@ -317,6 +379,9 @@ public static class ForceUninstallDialog
         return item.MayHoldUserData ? L.T("{0}, may contain your settings, saves or documents", label) : label;
     }
 
+    /// <summary>What lies on a drive that is not connected is not gone.</summary>
+    private static bool MayExist(string path) => Path.Exists(path) || !Directory.Exists(Path.GetPathRoot(path));
+
     private static string Place(Leftover item) => item.ValueName is null ? item.Path : $"{item.Path}\\{item.ValueName}";
 
     private static string Listed(IReadOnlyList<string> names)
@@ -325,11 +390,4 @@ public static class ForceUninstallDialog
         var list = names.Take(8).Aggregate((all, name) => L.T("{0}, {1}", all, name));
         return names.Count <= 8 ? list : L.N(names.Count - 8, "{1} and {0} more", "{1} and {0} more", list);
     }
-
-    private static string Size(long bytes) => bytes switch
-    {
-        >= 1L << 30 => L.T("{0} GB", $"{bytes / (double)(1L << 30):0.0}"),
-        >= 1L << 20 => L.T("{0} MB", $"{bytes / (double)(1L << 20):0}"),
-        _ => L.T("{0} KB", Math.Max(1, bytes >> 10)),
-    };
 }
