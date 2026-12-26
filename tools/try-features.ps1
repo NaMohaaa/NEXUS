@@ -167,8 +167,10 @@ function New-SampleApp([string]$name, [string]$folder, [string]$hive, [string]$u
     New-Item $key -Force | Out-Null
     $values = @{ DisplayName = $name; Publisher = 'Sample Works'; InstallLocation = $folder; DisplayIcon = "$folder\$($name -replace ' ').exe"; UninstallString = "`"$folder\unins.exe`"" }
     foreach ($v in $values.Keys) { Set-ItemProperty $key $v $values[$v] }
-    Set-ItemProperty "${hive}:\Software\Microsoft\Windows\CurrentVersion\Run" ($name -replace ' ') "`"$folder\$($name -replace ' ').exe`" --tray"
-    [pscustomobject]@{ Name = $name; Folder = $folder; Program = "$folder\$($name -replace ' ').exe"; Shortcut = $menu; Key = $key; Run = "${hive}:\Software\Microsoft\Windows\CurrentVersion\Run" }
+    $run = "${hive}:\Software\Microsoft\Windows\CurrentVersion\Run"
+    if (-not (Test-Path $run)) { New-Item $run | Out-Null } # a new account has none until a program wants to start with Windows
+    Set-ItemProperty $run ($name -replace ' ') "`"$folder\$($name -replace ' ').exe`" --tray"
+    [pscustomobject]@{ Name = $name; Folder = $folder; Program = "$folder\$($name -replace ' ').exe"; Shortcut = $menu; Key = $key; Run = $run }
 }
 function Open-ForceUninstall($sample) {
     # Straight from the list, with the menu key: that works at any size of the window.
