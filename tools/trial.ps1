@@ -56,6 +56,8 @@ $os = Get-CimInstance Win32_OperatingSystem
 # A machine nobody has signed in to before may cover everything with "Choose privacy settings for your device", and its open
 # Start menu takes what is typed and opens the app by itself, which would look like a success.
 function Clear-Way {
+    # The ARM machines install the Linux subsystem by themselves at some point, in a window that takes the keys.
+    Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Get-Process WWAHost, CloudExperienceHost, StartMenuExperienceHost, SearchHost, SearchApp -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Sleep 1
 }

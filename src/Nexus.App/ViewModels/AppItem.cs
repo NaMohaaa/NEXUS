@@ -142,7 +142,7 @@ public sealed partial class AppItem : Observable
         try
         {
             var path = await _host.Icons.GetOrCreateAsync(entry, custom);
-            if (path is not null) _host.OnUi(() => { if (generation == _iconGeneration) SetIcon(path, notify: true); });
+            if (path is not null) _host.OnUi(() => { if (generation == _iconGeneration && !_host.IsQuitting) SetIcon(path, notify: true); });
         }
         catch (Exception ex) { Core.Log.Warn($"Icon for {entry.Name}", ex); }
     }

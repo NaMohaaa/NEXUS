@@ -2,6 +2,10 @@
 
 NEXUS shows the part about a new version before it updates. Write for people who use it, not for people who build it.
 
+## 1.1.1
+
+- Fixed: NEXUS could crash while closing if it was still loading icons. Nothing was lost, but Windows noted an error
+
 ## 1.1.0
 
 The first public version.
