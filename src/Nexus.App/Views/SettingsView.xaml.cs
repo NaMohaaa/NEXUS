@@ -25,6 +25,7 @@ public sealed partial class SettingsView : UserControl
     private readonly AppHost _host;
     private bool _loading;
     private bool _recording;
+    private NexusSettings? _shown;
 
     public SettingsView(AppHost host)
     {
@@ -35,10 +36,10 @@ public sealed partial class SettingsView : UserControl
         BuildSwatches(SidebarColorRow, "sidebar color", ("Default", ""), s => s.SidebarColor ?? "", (s, c) => s with { SidebarColor = c });
         BuildSwatches(HeadingColorRow, "heading color", ("Default", ""), s => s.HeadingColor ?? "", (s, c) => s with { HeadingColor = c });
         var version = Assembly.GetExecutingAssembly().GetName().Version;
-        AboutText.Text = $"NEXUS {version?.ToString(3)} · Works offline, sends nothing anywhere";
+        AboutText.Text = $"NEXUS {version?.ToString(3)} · Goes online only for its own updates";
         DataRow.Description = host.Paths.Root;
         if (!Theme.HasMica) BackdropRow.Description = "Mica needs Windows 11, so it looks like Solid on this PC. Acrylic blurs what is behind the window. Solid is plain.";
-        _host.Settings.Changed += (_, _) => _host.OnUi(Load);
+        _host.Settings.Changed += (_, s) => _host.OnUi(() => { if (s.WithoutNotes() != _shown) Load(); });
         _host.Library.Changed += (_, _) => _host.OnUi(() => { if (IsVisible) { LoadRemoved(); LoadTidy(); } });
         _host.HotkeyStateChanged += () => { if (!_recording) LoadHotkey(); };
         _host.Apps.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(LibraryViewModel.Status) && IsVisible) LoadScan(); };
@@ -55,6 +56,7 @@ public sealed partial class SettingsView : UserControl
         if (!IsVisible && IsLoaded) return;
         _loading = true;
         var s = _host.Settings.Current;
+        _shown = s.WithoutNotes();
         ThemeBox.SelectedIndex = (int)s.Theme;
         BackdropBox.SelectedIndex = (int)s.Backdrop;
         ScaleBox.SelectedIndex = (int)s.IconScale;
@@ -91,6 +93,7 @@ public sealed partial class SettingsView : UserControl
         LoadFolders();
         LoadRemoved();
         LoadBackup();
+        Updates.Load();
         _loading = false;
     }
 

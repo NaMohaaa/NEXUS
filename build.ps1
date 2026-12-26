@@ -4,8 +4,9 @@
     .\build.ps1 -Installer the same, then make dist\NEXUS-Setup-<version>.exe (needs Inno Setup 6)
     .\build.ps1 -Run       compile and start a debug build
     .\build.ps1 -SkipTests leave the tests out
+    .\build.ps1 -Version 9.9.9  with another version number, to try an update
 #>
-param([switch]$Installer, [switch]$Run, [switch]$SkipTests)
+param([switch]$Installer, [switch]$Run, [switch]$SkipTests, [string]$Version)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'; $env:DOTNET_NOLOGO = '1'
@@ -20,7 +21,7 @@ function Invoke-Dotnet { & $dotnet @args; if ($LASTEXITCODE) { throw "dotnet $($
 
 $dist = if ($env:NEXUS_DIST) { $env:NEXUS_DIST } else { Join-Path $env:USERPROFILE '.nexus-build\dist' }
 $app = Join-Path $dist 'app'
-$version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version | Select-Object -First 1
+if (-not $Version) { $Version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version | Select-Object -First 1 }
 
 if ($Run) {
     Invoke-Dotnet build src\Nexus.App\Nexus.App.csproj -c Debug -v minimal
@@ -35,7 +36,7 @@ if (-not $SkipTests) { Invoke-Dotnet test tests\Nexus.Tests\Nexus.Tests.csproj -
 Get-Process NEXUS -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith("$app\", 'OrdinalIgnoreCase') } |
     ForEach-Object { Stop-Process -Id $_.Id -Force -Confirm:$false; $_.WaitForExit(5000) | Out-Null }
 if (Test-Path $app) { Remove-Item $app -Recurse -Force }
-Invoke-Dotnet publish src\Nexus.App\Nexus.App.csproj -c Release -v minimal -o $app
+Invoke-Dotnet publish src\Nexus.App\Nexus.App.csproj -c Release -v minimal -o $app "-p:Version=$Version"
 Copy-Item THIRD-PARTY-NOTICES.txt $app
 # The installer of the next version reads this to know which files in the folder are ours to remove.
 $root = (Get-Item $app).FullName

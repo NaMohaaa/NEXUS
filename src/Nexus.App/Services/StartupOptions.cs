@@ -10,6 +10,8 @@ public sealed record StartupOptions
     public bool Settings { get; init; }
     public bool Rescan { get; init; }
     public bool Quit { get; init; }
+    /// <summary>Started by the setup of a new version that was run from inside NEXUS.</summary>
+    public bool Updated { get; init; }
 
     public static StartupOptions Parse(IEnumerable<string> args)
     {
@@ -24,6 +26,7 @@ public sealed record StartupOptions
                 "settings" => o with { Settings = true },
                 "rescan" => o with { Rescan = true },
                 "quit" => o with { Quit = true },
+                "updated" => o with { Updated = true },
                 _ => o,
             };
         }

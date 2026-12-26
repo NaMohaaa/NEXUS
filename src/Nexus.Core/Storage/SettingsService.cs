@@ -1,5 +1,6 @@
 using Nexus.Core.Library;
 using Nexus.Core.Model;
+using Nexus.Core.Updates;
 
 namespace Nexus.Core.Storage;
 
@@ -72,6 +73,7 @@ internal static class SettingsRules
         Sources = s.Sources == AppSources.None || (s.Sources & AppSources.All) != 0 ? s.Sources & AppSources.All : fallback.Sources,
         ExtraFolders = Folders(s.ExtraFolders, fallback.ExtraFolders),
         Placement = Placement(s.Placement),
+        AnnouncedUpdate = ReleaseFeed.ParseVersion(s.AnnouncedUpdate)?.ToString(3),
     };
 
     /// <summary>Record equality compares lists by reference; settings with the same folders are the same settings.</summary>

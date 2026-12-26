@@ -7,4 +7,7 @@ NEXUS contains components from Microsoft and others: the .NET runtime, the Windo
 projection and Inno Setup. They have terms of their own, which apply to those components and protect their makers in the same
 way. They are in THIRD-PARTY-NOTICES.txt in the program folder. By installing NEXUS you accept them.
 
-NEXUS itself opens no network connection and collects nothing. It never uninstalls or changes your other apps.
+NEXUS asks GitHub once a day whether there is a newer version, which you can switch off in Settings. It downloads an update only
+when you ask for it, opens no other network connection and collects nothing.
+
+NEXUS changes or removes another app only when you tell it to with "Force uninstall". Look at the list it shows before you confirm.

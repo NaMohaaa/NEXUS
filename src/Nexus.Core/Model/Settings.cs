@@ -53,7 +53,17 @@ public sealed record NexusSettings
     public bool ShowSystemTools { get; init; } = true;
     public bool NotifyNewApps { get; init; } = true;
 
+    // Updates
+    public bool UpdateCheck { get; init; } = true;
+
     // State
     public WindowPlacement? Placement { get; init; }
     public bool FirstRunDone { get; init; }
+    /// <summary>The last time GitHub answered.</summary>
+    public DateTimeOffset? LastUpdateCheck { get; init; }
+    /// <summary>The version the tray told about, so that it does so once.</summary>
+    public string? AnnouncedUpdate { get; init; }
+
+    /// <summary>For comparing: what NEXUS notes down for itself changes nothing the user sees.</summary>
+    public NexusSettings WithoutNotes() => this with { Placement = null, LastUpdateCheck = null, AnnouncedUpdate = null };
 }

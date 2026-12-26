@@ -30,6 +30,8 @@ switch (command)
     case "dupes": return await DupesAsync();
     case "why" when args.Length > 1: return await WhyAsync(args[1]);
     case "watch": return Watch();
+    case "uninstall-plan" when args.Length > 1: return await UninstallCommands.PlanAsync((await RunAsync()).Catalog.Entries, flags.Contains("--all") ? null : args[1], new NexusPaths());
+    case "uninstall" when args.Length > 1: return await UninstallCommands.RemoveAsync((await RunAsync()).Catalog.Entries, args[1], flags.Contains("--yes"), new NexusPaths());
     default:
         Console.WriteLine("""
             nexus-probe scan [--force] [--all] [--json] [--extra=<folder>]
@@ -38,6 +40,10 @@ switch (command)
             nexus-probe why <text>
                                every raw finding and the merged entry behind a name
             nexus-probe watch  change notifications until Enter is pressed
+            nexus-probe uninstall-plan <app name> | --all
+                               what "Force uninstall" would offer and tick; changes nothing
+            nexus-probe uninstall <exact app name> --yes
+                               does it, on build machines only (CI must be set)
             """);
         return 1;
 }

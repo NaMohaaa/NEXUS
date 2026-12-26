@@ -1,0 +1,20 @@
+<UserControl
+    x:Class="Nexus.App.Controls.UpdateCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Nexus.App.Controls">
+    <StackPanel Spacing="8">
+        <TextBlock Text="Updates" Style="{StaticResource NxSection}" Margin="2,18,0,2" />
+        <Border Style="{StaticResource NxCard}">
+            <StackPanel>
+                <controls:SettingRow Glyph="&#xE895;" Header="Check for updates" Description="Asks GitHub once a day if there is a newer NEXUS. Nothing about you or your apps is sent.">
+                    <ToggleSwitch x:Name="CheckSwitch" Toggled="OnToggled" OnContent="" OffContent="" MinWidth="0" />
+                </controls:SettingRow>
+                <Border Style="{StaticResource NxDivider}" />
+                <controls:SettingRow Glyph="&#xE946;" Header="Your version" x:Name="StateRow">
+                    <Button x:Name="ActionButton" CornerRadius="8" Click="OnAction" />
+                </controls:SettingRow>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

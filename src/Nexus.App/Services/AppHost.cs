@@ -34,6 +34,7 @@ public sealed class AppHost
     private readonly SingleInstance _instance;
     private MessageWindow? _messages;
     private TrayIcon? _tray;
+    private Action? _notificationAction;
     private GlobalHotkey? _hotkey;
     private MainWindow? _main;
     private QuickSearchWindow? _quick;
@@ -62,6 +63,7 @@ public sealed class AppHost
         Backup = new BackupService(paths, _settings, _library);
         Icons = new IconService(paths);
         Apps = new LibraryViewModel(this);
+        Updates = new UpdateController(this);
     }
 
     public static AppHost Current { get; private set; } = null!;
@@ -76,6 +78,7 @@ public sealed class AppHost
     public IAppLauncher Launcher { get; } = new AppLauncher();
     public IBackupService Backup { get; }
     public LibraryViewModel Apps { get; }
+    public UpdateController Updates { get; }
     public MainWindow? MainWindow => _main;
     public bool IsQuitting => _quitting;
     /// <summary>True for the whole first session. The setting changes with the first scan, which may be long before there is a window.</summary>
@@ -120,6 +123,7 @@ public sealed class AppHost
             _ = RescanAsync(force: false);
             if (options.Search) ShowQuickSearch();
             if (options.Settings) ShowSettings();
+            if (options.Updated) Updates.ReportResult();
         });
     }
 
@@ -140,7 +144,7 @@ public sealed class AppHost
         _tray = new TrayIcon(_messages, icon, "NEXUS") { MenuProvider = BuildTrayMenu };
         _tray.Activated += ToggleMain;
         _tray.MenuInvoked += OnTrayCommand;
-        _tray.NotificationClicked += () => { ShowMain(); Apps.Navigate(new ViewKey(ViewKind.New)); };
+        _tray.NotificationClicked += () => (_notificationAction ?? ShowMain)();
         _tray.SetDarkMenu(Theme.ToElementTheme(_settings.Current.Theme) == ElementTheme.Dark);
         _tray.Show();
 
@@ -153,6 +157,7 @@ public sealed class AppHost
         if (_settings.Current.WatchForChanges) _watcher.Start(ScanOptions(false));
         ApplyRescanTimer(_settings.Current);
         _backupTimer = new Timer(_ => Backup.BackupIfDue(), null, TimeSpan.FromSeconds(30), TimeSpan.FromHours(6));
+        Updates.Start();
 
         if (_main is null) TrimSoon();
     }
@@ -164,6 +169,7 @@ public sealed class AppHost
         if (options.Rescan) _ = RescanAsync(force: true);
         if (options.Search) { ShowQuickSearch(); return; }
         if (options.Settings) { ShowSettings(); return; }
+        if (options.Updated) { ShowMain(); Updates.ReportResult(); return; }
         if (!options.Autostart && !options.Minimized && !options.Rescan) ShowMain();
     }
 
@@ -178,6 +184,7 @@ public sealed class AppHost
             _rescanTimer?.Dispose();
             _backupTimer?.Dispose();
             _followUpTimer?.Dispose();
+            Updates.Dispose();
             _hotkey?.Dispose();
             _tray?.Dispose();
             _messages?.Dispose();
@@ -316,7 +323,8 @@ public sealed class AppHost
         }
         if (old.Sources != s.Sources || !old.ExtraFolders.SequenceEqual(s.ExtraFolders)) _ = RescanAsync(force: false);
         if (old.IconScale != s.IconScale) Apps.ReloadIcons();
-        if (old with { Placement = null } != s with { Placement = null }) Apps.ScheduleRefresh();
+        if (old.UpdateCheck && !s.UpdateCheck) Updates.Monitor.Forget();
+        if (old.WithoutNotes() != s.WithoutNotes()) Apps.ScheduleRefresh();
     }
 
     private void OnSystemAppearanceChanged()
@@ -456,7 +464,7 @@ public sealed class AppHost
             _ => $"{fresh[0].Name} and {fresh.Count - 1} more are ready to launch.",
         };
         if (_main is { IsShowing: true }) Post(new Notice(NoticeKind.Info, text, "Show", () => Apps.Navigate(new ViewKey(ViewKind.New))));
-        else _tray?.ShowNotification(fresh.Count == 1 ? "New app found" : "New apps found", text);
+        else Notify(fresh.Count == 1 ? "New app found" : "New apps found", text, () => { ShowMain(); Apps.Navigate(new ViewKey(ViewKind.New)); });
     }
 
     private static string Describe(CatalogChange c)
@@ -540,8 +548,15 @@ public sealed class AppHost
     public void Post(Notice notice) => OnUi(() =>
     {
         if (_main is { IsShowing: true }) Noticed?.Invoke(notice);
-        else if (notice.Kind == NoticeKind.Error) _tray?.ShowNotification("NEXUS", notice.Text);
+        else if (notice.Kind == NoticeKind.Error) Notify("NEXUS", notice.Text, ShowMain);
     });
+
+    /// <summary>A message next to the clock. Windows shows one at a time, so a click always belongs to the latest.</summary>
+    public void Notify(string title, string text, Action clicked)
+    {
+        _notificationAction = clicked;
+        _tray?.ShowNotification(title, text);
+    }
 
     public void OnUi(Action action)
     {

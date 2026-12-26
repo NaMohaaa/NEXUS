@@ -5,6 +5,7 @@ using Nexus.App.Services;
 using Nexus.App.Theming;
 using Nexus.App.ViewModels;
 using Nexus.Core.Model;
+using Nexus.Core.Uninstalling;
 using Windows.System;
 using Windows.UI;
 
@@ -111,6 +112,11 @@ public static class AppMenu
         var hidden = items.All(i => i.IsHidden);
         menu.Items.Add(Item(hidden ? "Show again" : "Hide", hidden ? "\uE7B3" : "\uED1A", () => host.SetHidden(items, !hidden)));
         menu.Items.Add(Item("Remove from launcher", "\uE74D", () => host.Remove(items)));
+        if (one is not null && UninstallPlanner.Offers(one.App.Entry))
+        {
+            menu.Items.Add(new MenuFlyoutSeparator());
+            menu.Items.Add(Item("Force uninstall…", "\uE74D", () => _ = ForceUninstallDialog.ShowAsync(host, one, root)));
+        }
         return menu;
     }
 

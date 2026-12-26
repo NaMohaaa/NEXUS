@@ -50,6 +50,10 @@ public sealed class BackupService(NexusPaths paths, ISettingsService settings, I
             {
                 Placement = current.Placement,
                 FirstRunDone = current.FirstRunDone || import.Settings.FirstRunDone,
+                // The file may be older than this switch, or someone else's: it can never make NEXUS go online again.
+                UpdateCheck = current.UpdateCheck && import.Settings.UpdateCheck,
+                LastUpdateCheck = current.LastUpdateCheck,
+                AnnouncedUpdate = current.AnnouncedUpdate,
             });
             library.Flush();
             settings.Flush();

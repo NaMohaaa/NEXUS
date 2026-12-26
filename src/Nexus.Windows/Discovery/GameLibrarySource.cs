@@ -85,6 +85,8 @@ public sealed class GameLibrarySource : IAppSource
         }
     }
 
+    internal static List<string> SteamLibraryFolders() => SteamLibraries(SteamFolders());
+
     /// <summary>The "steamapps" folder of every library on every drive that is present.</summary>
     private static List<string> SteamLibraries(List<string> steamFolders)
     {

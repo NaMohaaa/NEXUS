@@ -50,11 +50,20 @@ Name: "{userdesktop}\NEXUS"; Filename: "{app}\NEXUS.exe"; Comment: "All your app
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "NEXUS"; ValueData: """{app}\NEXUS.exe"" --autostart"; Tasks: startup; Flags: uninsdeletevalue
 
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\nexus-previous"
+Type: filesandordirs; Name: "{localappdata}\NEXUS\updates"
+
 [Run]
 Filename: "{app}\NEXUS.exe"; Description: "Open NEXUS"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\NEXUS.exe"; Parameters: "--updated"; Flags: nowait; Check: IsUpdate
 
 [Code]
+var
+  Folder: String;            { of the program, with a backslash at the end }
+  OldFiles: TArrayOfString;
+  IsAside, IsStopped, IsDone: Boolean;
+
 { After that, start-up is switched in the settings of NEXUS. An upgrade that remembers the first choice would undo that. }
 function IsFirstInstall(): Boolean;
 begin
@@ -73,18 +82,53 @@ begin
   Result := not IsUpdate() or FileExists(ExpandConstant('{userdesktop}\NEXUS.lnk'));
 end;
 
-{ Removes the files of the installed version, because the new one may no longer ship all of them. That version lists them in
-  nexus-files.txt. Whatever else is in the folder is not ours: people install into folders they already use. }
-procedure RemoveOldVersion();
+{ The installed version steps aside into nexus-previous and comes back if the new one cannot be copied completely (full disk,
+  virus scanner). It lists its files in nexus-files.txt. Whatever else is in the folder is not ours: people install into folders
+  they already use. }
+function MoveOne(Source, Target: String): Boolean;
 var
-  Folder: String;
-  Files: TArrayOfString;
   I: Integer;
 begin
-  Folder := AddBackslash(ExpandConstant('{app}'));
-  if LoadStringsFromFile(Folder + 'nexus-files.txt', Files) then
-    for I := 0 to GetArrayLength(Files) - 1 do
-      if (Files[I] <> '') and (Pos('..', Files[I]) = 0) then DeleteFile(Folder + Files[I]);
+  Result := True;
+  if not FileExists(Source) then Exit;
+  ForceDirectories(ExtractFileDir(Target));
+  if FileExists(Target) then DeleteFile(Target);
+  { Something odd in the way, but only if it is empty. }
+  if DirExists(Target) then RemoveDir(Target);
+  Result := RenameFile(Source, Target);
+  { A virus scanner that is just reading it lets go again. }
+  for I := 1 to 20 do
+  begin
+    if Result then Exit;
+    Sleep(250);
+    Result := RenameFile(Source, Target);
+  end;
+end;
+
+function SetOldVersionAside(): Boolean;
+var
+  I: Integer;
+begin
+  Result := True;
+  if not LoadStringsFromFile(Folder + 'nexus-files.txt', OldFiles) then Exit;
+  SetArrayLength(OldFiles, GetArrayLength(OldFiles) + 1);
+  OldFiles[GetArrayLength(OldFiles) - 1] := 'nexus-files.txt';
+  IsAside := True;
+  for I := 0 to GetArrayLength(OldFiles) - 1 do
+    if Result and (OldFiles[I] <> '') and (Pos('..', OldFiles[I]) = 0) then
+      Result := MoveOne(Folder + OldFiles[I], Folder + 'nexus-previous\' + OldFiles[I]);
+end;
+
+procedure BringOldVersionBack();
+var
+  I: Integer;
+  Complete: Boolean;
+begin
+  Complete := True;
+  for I := 0 to GetArrayLength(OldFiles) - 1 do
+    if (OldFiles[I] <> '') and (Pos('..', OldFiles[I]) = 0) then
+      if not MoveOne(Folder + 'nexus-previous\' + OldFiles[I], Folder + OldFiles[I]) then Complete := False;
+  if Complete then DelTree(Folder + 'nexus-previous', True, True, True);
 end;
 
 { A program that runs cannot be opened for writing. Unlike a list of processes, this needs no other program. }
@@ -121,8 +165,11 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  if StopNexus() then Result := ''
-  else Result := 'NEXUS is still running. Quit it from its icon next to the clock, then try again.';
+  Result := '';
+  Folder := AddBackslash(ExpandConstant('{app}'));
+  IsStopped := StopNexus();
+  if not IsStopped then Result := 'NEXUS is still running. Quit it from its icon next to the clock, then try again.'
+  else if not SetOldVersionAside() then Result := 'Another program is using the files of NEXUS. Restart your PC, then try again.';
 end;
 
 { Uninstalling around a running copy would leave half of it behind. }
@@ -135,7 +182,21 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssInstall then RemoveOldVersion();
+  if CurStep <> ssPostInstall then Exit;
+  IsDone := True;
+  if IsAside then DelTree(Folder + 'nexus-previous', True, True, True);
+end;
+
+{ Also runs after a failure, when everything that was copied so far is gone again. }
+procedure DeinitializeSetup();
+var
+  Code: Integer;
+begin
+  if IsDone then Exit;
+  if IsAside then BringOldVersionBack();
+  { NEXUS sees by itself that it is still the old version, and says so. }
+  if IsUpdate() and IsStopped and FileExists(Folder + 'NEXUS.exe') then
+    Exec(Folder + 'NEXUS.exe', '--updated', '', SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

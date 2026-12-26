@@ -26,6 +26,7 @@ public sealed class NexusPaths
     public string Icons => Path.Combine(Root, "icons");
     public string Logs => Path.Combine(Root, "logs");
     public string Backups => Path.Combine(Root, "backups");
+    public string Updates => Path.Combine(Root, "updates");
     /// <summary>In Documents on purpose: the user's own shortcuts must stay findable without NEXUS.</summary>
     public string ShortcutArchive { get; }
 

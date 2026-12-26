@@ -1,0 +1,222 @@
+<#
+  Updates NEXUS and force uninstalls two sample apps, by clicking through its windows like a user would. Meant for throwaway
+  machines (see .github/workflows/build.yml): it stands in for GitHub on this machine, installs a certificate and removes programs.
+#>
+param([Parameter(Mandatory)][string]$Setup, [Parameter(Mandatory)][string]$NextSetup, [string]$Out = 'features')
+$ErrorActionPreference = 'Stop'
+if (-not $env:CI) { throw 'This is for throwaway machines only.' }
+. "$PSScriptRoot\trial.ps1"
+
+$next = [regex]::Match($NextSetup, 'NEXUS-Setup-(.+)\.exe$').Groups[1].Value
+$ct = [System.Windows.Automation.ControlType]
+$ae = [System.Windows.Automation.AutomationElement]
+
+# ---- Clicking ------------------------------------------------------------------------------------
+
+# Menus are windows of their own, so everything that belongs to NEXUS is searched. A trailing * matches the rest.
+function Find-Element([string]$name, $type) {
+    $ids = @(Get-Process NEXUS -ErrorAction SilentlyContinue | ForEach-Object Id)
+    foreach ($id in $ids) {
+        $own = New-Object System.Windows.Automation.PropertyCondition $ae::ProcessIdProperty, $id
+        $kind = New-Object System.Windows.Automation.PropertyCondition $ae::ControlTypeProperty, $type
+        foreach ($window in $ae::RootElement.FindAll('Children', $own)) {
+            foreach ($e in $window.FindAll('Descendants', $kind)) { if ($e.Current.Name -like $name) { return $e } }
+        }
+    }
+}
+function Wait-Element([string]$name, $type, [int]$seconds = 20) {
+    $script:element = $null
+    [void](Wait-Until { $script:element = try { Find-Element $name $type } catch { $null }; $script:element } $seconds)
+    $script:element
+}
+function Invoke-Element([string]$name, $type = $ct::Button, [int]$seconds = 20) {
+    $e = Wait-Element $name $type $seconds
+    Check "press '$name'" ($null -ne $e)
+    if (-not $e) { Save-Screen ('missing-' + ($name -replace '\W', '')); throw "'$name' is not there" }
+    $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+}
+function Test-Text([string]$text, [int]$seconds = 20) { $null -ne (Wait-Element $text $ct::Text $seconds) }
+
+# ---- Update --------------------------------------------------------------------------------------
+
+function Get-AppVersion { (Get-Item $exe).VersionInfo.ProductVersion -replace '\+.*' }
+function Get-Settings { Get-Content (Join-Path $data 'settings.json') -Raw -Encoding UTF8 | ConvertFrom-Json }
+
+Clear-Way
+Invoke-Setup 'install'
+$first = Get-AppVersion
+Start-Process $exe
+Check 'finds apps' (Wait-Until { (Read-Log) -match 'Scan .*total [1-9]' } 90)
+Remove-Item $desktop # an update must respect that
+
+# GitHub, as far as this machine is concerned.
+$hosts = "$env:SystemRoot\System32\drivers\etc\hosts"
+$before = [IO.File]::ReadAllText($hosts)
+$certificate = New-SelfSignedCertificate -DnsName 'api.github.com', 'github.com' -CertStoreLocation Cert:\LocalMachine\My
+$store = New-Object System.Security.Cryptography.X509Certificates.X509Store 'Root', 'LocalMachine'
+$store.Open('ReadWrite'); $store.Add($certificate); $store.Close()
+netsh http add sslcert ipport=0.0.0.0:443 "certhash=$($certificate.Thumbprint)" 'appid={6E7B1C52-3B0E-4C57-9D0B-2F0A6C1E9A42}' | Out-Null
+$served = Join-Path $env:TEMP 'served.exe'; Copy-Item $NextSetup $served
+$address = "https://github.com/NaMohaaa/NEXUS/releases/download/v$next/NEXUS-Setup-$next.exe"
+$release = @{
+    tag_name = "v$next"; draft = $false; prerelease = $false; body = "- **Something new.** Only for this trial`n`n## Install`n`nNot for this window"
+    assets = @(@{ name = "NEXUS-Setup-$next.exe"; browser_download_url = $address; size = (Get-Item $served).Length; digest = 'sha256:' + (Get-FileHash $served).Hash.ToLower() })
+} | ConvertTo-Json -Depth 5
+$server = Start-Job -ArgumentList $release, $served {
+    param($release, $served)
+    $listener = New-Object System.Net.HttpListener
+    $listener.Prefixes.Add('https://api.github.com:443/'); $listener.Prefixes.Add('https://github.com:443/'); $listener.Start()
+    while ($true) {
+        $context = $listener.GetContext()
+        "$($context.Request.Url) $($context.Request.UserAgent)"
+        $bytes = if ($context.Request.Url.AbsolutePath -like '*.exe') { [IO.File]::ReadAllBytes($served) } else { [Text.Encoding]::UTF8.GetBytes($release) }
+        try { $context.Response.ContentLength64 = $bytes.Length; $context.Response.OutputStream.Write($bytes, 0, $bytes.Length); $context.Response.Close() } catch { "$_" }
+    }
+}
+try {
+    [IO.File]::AppendAllText($hosts, "`r`n127.0.0.1 api.github.com`r`n127.0.0.1 github.com`r`n"); ipconfig /flushdns | Out-Null
+    Start-Sleep 3
+
+    Start-Process $exe '--settings'; Start-Sleep 3
+    Invoke-Element 'Check now'
+    Check 'the sidebar offers the new version' ($null -ne (Wait-Element "Update to $next" $ct::Button))
+    Save-Screen 'update-1-found'
+
+    # First with something in the way of a file, so that the setup fails in the middle: this must end with the old version, not with none.
+    $blocker = Start-Job -ArgumentList $app { param($app)
+        $file = Join-Path $app 'NEXUS.exe'; $aside = Join-Path $app 'nexus-previous'
+        $firstFile = Join-Path $aside (Get-Content (Join-Path $app 'nexus-files.txt') -TotalCount 1)
+        'ready'
+        while (-not (Test-Path "$aside\nexus-files.txt")) { Start-Sleep -Milliseconds 5 }
+        New-Item -ItemType Directory $file | Out-Null; Set-Content "$file\in-the-way" ''
+        'blocked'
+        while (Test-Path $firstFile) { Start-Sleep -Milliseconds 20 } # until the old version starts to come back
+        Remove-Item $file -Recurse -Force
+        'free again'
+    }
+    [void](Wait-Until { (Receive-Job $blocker -Keep) -contains 'ready' } 30)
+    $starts = @((Read-Log) -match 'Started in').Count
+    Invoke-Element "Update to $next"; Start-Sleep 1; Save-Screen 'update-2-window'
+    Check 'the window says what is new' (Test-Text '*Something new*')
+    Invoke-Element 'Update now'
+    Check 'a failed update brings the old version back' (Wait-Until { @((Read-Log) -match 'Started in').Count -gt $starts } 120) ((Receive-Job $blocker -Keep) -join ', ')
+    Check 'and it is the old one' ((Get-AppVersion) -eq $first) (Get-AppVersion)
+    Check 'with nothing left lying around' (-not (Test-Path (Join-Path $app 'nexus-previous')))
+    Check 'and NEXUS says so' (Test-Text "The update didn't finish*")
+    Save-Screen 'update-3-failed'
+
+    $starts = @((Read-Log) -match 'Started in').Count
+    Invoke-Element "Update to $next"
+    Invoke-Element 'Update now'
+    Check 'the update installs and opens NEXUS again' (Wait-Until { @((Read-Log) -match 'Started in').Count -gt $starts } 120)
+    Check 'it says that it was updated' (Test-Text "NEXUS was updated to version $next*")
+    Save-Screen 'update-4-done'
+    Check 'the new version is there' ((Get-AppVersion) -eq $next) (Get-AppVersion)
+    Check 'the old one is gone' (-not (Test-Path (Join-Path $app 'nexus-previous')))
+    Check 'the desktop shortcut stays away' (-not (Test-Path $desktop))
+    Check 'settings survive' ((Get-Settings).firstRunDone -eq $true)
+    Check 'nothing is offered any more' ($null -eq (Find-Element 'Update to *' $ct::Button))
+}
+finally {
+    [IO.File]::WriteAllText($hosts, $before); ipconfig /flushdns | Out-Null
+    Receive-Job $server | Select-Object -Unique; Stop-Job $server
+    netsh http delete sslcert ipport=0.0.0.0:443 | Out-Null
+}
+
+# ---- Force uninstall -----------------------------------------------------------------------------
+
+# A program with a window that keeps running, and an uninstaller that leaves most things behind.
+function New-Program([string]$file, [string]$body) {
+    Add-Type -OutputType WindowsApplication -OutputAssembly $file -ReferencedAssemblies System.Windows.Forms -TypeDefinition "
+        using System.Windows.Forms; using System.IO; using Microsoft.Win32;
+        static class P$([guid]::NewGuid().ToString('N')) { [System.STAThread] static void Main() { $body } }"
+}
+function New-SampleApp([string]$name, [string]$folder, [string]$hive, [string]$uninstall) {
+    New-Item -ItemType Directory -Force "$folder\parts" | Out-Null
+    Set-Content "$folder\parts\library.txt" 'part of the program'
+    New-Program "$folder\$($name -replace ' ').exe" "Application.Run(new Form { Text = `"$name window`" });"
+    if ($uninstall) { New-Program "$folder\unins.exe" $uninstall }
+    $menu = Join-Path ([Environment]::GetFolderPath($(if ($hive -eq 'HKLM') { 'CommonPrograms' } else { 'Programs' }))) "$name.lnk"
+    $shell = New-Object -ComObject WScript.Shell
+    $link = $shell.CreateShortcut($menu); $link.TargetPath = "$folder\$($name -replace ' ').exe"; $link.WorkingDirectory = $folder; $link.Save()
+    $key = "${hive}:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$($name -replace ' ')"
+    New-Item $key -Force | Out-Null
+    $values = @{ DisplayName = $name; Publisher = 'Sample Works'; InstallLocation = $folder; DisplayIcon = "$folder\$($name -replace ' ').exe"; UninstallString = "`"$folder\unins.exe`"" }
+    foreach ($v in $values.Keys) { Set-ItemProperty $key $v $values[$v] }
+    Set-ItemProperty "${hive}:\Software\Microsoft\Windows\CurrentVersion\Run" ($name -replace ' ') "`"$folder\$($name -replace ' ').exe`" --tray"
+    [pscustomobject]@{ Name = $name; Folder = $folder; Program = "$folder\$($name -replace ' ').exe"; Shortcut = $menu; Key = $key; Run = "${hive}:\Software\Microsoft\Windows\CurrentVersion\Run" }
+}
+function Open-ForceUninstall($sample) {
+    # Straight from the list, with the menu key: that works at any size of the window.
+    Start-Process $exe; Start-Sleep 2
+    [System.Windows.Forms.SendKeys]::SendWait('^f'); Start-Sleep 1
+    [System.Windows.Forms.SendKeys]::SendWait('^a{DEL}'); [System.Windows.Forms.SendKeys]::SendWait($sample.Name); Start-Sleep 2
+    $row = Wait-Element $sample.Name $ct::ListItem 60
+    Check "$($sample.Name) is in the list" ($null -ne $row)
+    $row.SetFocus(); Start-Sleep 1
+    [System.Windows.Forms.SendKeys]::SendWait('+{F10}'); Start-Sleep 1
+    Save-Screen ("uninstall-$($sample.Name -replace ' ')-1-menu")
+    Invoke-Element 'Force uninstall*' $ct::MenuItem
+}
+function Test-Gone($sample) {
+    Check 'its folder is gone' (-not (Test-Path $sample.Folder))
+    Check 'its shortcut is gone' (-not (Test-Path $sample.Shortcut))
+    Check 'Windows no longer lists it' (-not (Test-Path $sample.Key))
+    Check 'it no longer starts with Windows' ($null -eq (Get-ItemProperty $sample.Run).($sample.Name -replace ' '))
+    $bin = (New-Object -ComObject Shell.Application).Namespace(10).Items() | ForEach-Object Name
+    Check 'its folder is in the Recycle Bin' ($bin -contains (Split-Path $sample.Folder -Leaf)) ($bin -join ', ')
+}
+
+# For everybody, with an uninstaller that only takes the program itself along.
+$tidy = New-SampleApp 'Sample Notes' "$env:ProgramFiles\Sample Notes" 'HKLM' @"
+    foreach (var f in Directory.GetFiles(Path.GetDirectoryName(Application.ExecutablePath), "SampleNotes.exe")) File.Delete(f);
+    Registry.LocalMachine.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\SampleNotes", false);
+"@
+# Only for this user, running, without an uninstaller. Its data and its neighbour have to survive.
+$broken = New-SampleApp 'Sample Drums' "$env:LOCALAPPDATA\Programs\Sample Drums" 'HKCU'
+$userData = Join-Path $env:APPDATA 'Sample Drums'
+New-Item -ItemType Directory -Force $userData | Out-Null; Set-Content "$userData\songs.txt" 'my songs'
+$neighbour = New-SampleApp 'Sample Drums Editor' "$env:LOCALAPPDATA\Programs\Sample Drums Editor" 'HKCU'
+Start-Process $broken.Program
+
+Open-ForceUninstall $tidy
+Check 'it asks first' (Test-Text 'Uninstall Sample Notes[?]')
+Save-Screen 'uninstall-SampleNotes-2-ask'
+Invoke-Element 'Uninstall'
+Check 'its own uninstaller ran, and the leftovers are listed' (Test-Text 'What is left of Sample Notes' 60)
+Check 'the program itself was gone by then' (-not (Test-Path $tidy.Program))
+Start-Sleep 1; Save-Screen 'uninstall-SampleNotes-3-list'
+Invoke-Element 'Remove * item*'
+Check 'it reports what it did' (Test-Text '* of Sample Notes removed' 60)
+Save-Screen 'uninstall-SampleNotes-4-report'
+Test-Gone $tidy
+$backup = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'NEXUS\Removed apps'
+$saved = @(Get-ChildItem $backup -Recurse -Filter *.reg -ErrorAction SilentlyContinue)
+Check 'the registry entries are saved' ($saved.Count -gt 0) ($saved.FullName -join ', ')
+[System.Windows.Forms.SendKeys]::SendWait('{ESC}') # closes the report
+Start-Sleep 2
+
+Open-ForceUninstall $broken
+Invoke-Element 'Look for its files'
+Check 'the files are listed' (Test-Text 'What is left of Sample Drums' 60)
+Start-Sleep 1; Save-Screen 'uninstall-SampleDrums-3-list'
+Invoke-Element 'Remove * item*'
+Check 'it asks before it closes the running program' (Test-Text 'Close these programs first[?]')
+Save-Screen 'uninstall-SampleDrums-4-running'
+Invoke-Element 'Close and remove'
+Check 'it reports what it did' (Test-Text '* of Sample Drums removed' 60)
+Save-Screen 'uninstall-SampleDrums-5-report'
+Check 'the program was closed' ($null -eq (Get-Process SampleDrums -ErrorAction SilentlyContinue))
+Test-Gone $broken
+Check 'its data was left alone' (Test-Path "$userData\songs.txt")
+Check 'so was its neighbour' ((Test-Path $neighbour.Program) -and (Test-Path $neighbour.Shortcut) -and (Test-Path $neighbour.Key))
+
+# What NEXUS saved must bring the entries back.
+$saved = @(Get-ChildItem $backup -Recurse -Filter *.reg)
+foreach ($file in $saved) { reg import $file.FullName 2>&1 | Out-Null }
+Check 'the saved entries can be put back' ((Test-Path $broken.Key) -and (Get-ItemProperty $broken.Key).DisplayName -eq 'Sample Drums')
+
+Check 'nothing went wrong in the log' (-not ((Read-Log) -match ' ERR ')) ((Read-Log) -match ' ERR ' -join ' / ')
+Copy-Item $log "$Out\nexus.log"
+if ($failed) { throw "$failed checks failed" }
+'Everything works.'

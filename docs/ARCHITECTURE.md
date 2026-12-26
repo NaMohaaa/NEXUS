@@ -12,7 +12,7 @@
 
 Nearly everything NEXUS does is Windows integration, and it lives in the tray all day. That makes native API access
 and low idle cost matter most, so it uses **C# on .NET 10 with WinUI 3** (Windows App SDK). It is published
-self-contained: nothing has to be installed first, and nothing is downloaded at run time.
+self-contained: nothing has to be installed first, and nothing is downloaded at run time except an update the user asked for.
 
 The trade-off is size on disk, because the .NET and Windows App SDK runtimes ship with the app.
 
@@ -69,6 +69,7 @@ Everything is in `%LOCALAPPDATA%\NEXUS`, as JSON you can open.
 | `settings.json` | Settings | Back to defaults |
 | `catalog.json`, `scan-cache.json` | What was found | Rebuilt by the next scan |
 | `icons` | Icon cache | Rebuilt as needed |
+| `updates` | What the last update check found, and a downloaded setup until it was used | Fetched again |
 
 Files are written to a temporary file and then swapped in, with the previous version kept as `.bak`. A crash or power cut
 cannot leave half a file.
@@ -78,13 +79,54 @@ finds it again by its identity keys, so it stays a favorite.
 
 `NEXUS_DATA` points everything at another folder. The tests use it, and it is handy for trying things out.
 
+## Force uninstall
+
+`Nexus.Core/Uninstalling` decides, `Nexus.Windows/Uninstalling` acts, `Views/ForceUninstallDialog.cs` asks.
+
+1. `UninstallPlanner.Plan` notes what belongs to the app before its uninstaller destroys the evidence. Uninstall records are
+   matched by path or product code, never by name alone.
+2. `UninstallPlanner.Leftovers` lists what of that is still there and allowed. `PathGuard` and `RegistryGuard` hold the limits:
+   nothing of Windows, nothing shared, no personal folder, no link, no drive that isn't built in. A folder in which another known
+   app lives is never offered. When in doubt a thing is left out, and data that may be the user's is never ticked.
+   Outside Program Files the name of the folder must fit the app too, and folders in which people keep work (`data`, `saves`,
+   `projects`, `games` …) keep the whole program folder unticked. A game or script that another program starts never takes
+   that program along.
+3. Before removing, the list is made again. Every item is checked once more when Windows is about to move it.
+
+All places are injected (`UninstallPlaces`), so tests never see real ones. `nexus-probe uninstall-plan --all` prints what would be
+offered for every app on a PC and changes nothing. Run it after any change to the rules.
+
+## Updates
+
+Once a day `UpdateMonitor` asks GitHub for the latest release of this repository. The request carries the name NEXUS and its
+version, nothing else. A release counts only if its version is higher, it is not a draft or preview, and it has a file
+`NEXUS-Setup-<version>.exe` with a SHA-256 from GitHub at the expected address; `ReleaseFeed` holds these rules.
+
+A click on "Update now" downloads that file, following redirects only within GitHub, and compares size and SHA-256. The file
+is checked again right before it is started and stays locked against changes from then on. An update that an earlier session found
+is confirmed by GitHub first, because other programs can write to the data folder.
+
+The setup runs with `/UPDATE=1`, asks NEXUS to quit, replaces it and starts `NEXUS.exe --updated`. It keeps the old version in
+`nexus-previous` until the new one is complete, and puts it back if that fails. A copy without `unins000.exe` next to it was not
+installed by the setup; there the button opens the download page instead.
+
+The SHA-256 comes from the same place as the file. It protects against damaged and swapped downloads, not against someone who
+can publish releases in this repository.
+
+The window shows the text of the release without the parts below the headings `Install`, `Is it the real file?` and `SHA-256`.
+
 ## What NEXUS never does
 
-- It never uninstalls, updates or changes another program. *Hide* and *Remove* only affect NEXUS.
-- It never goes online. There is no networking code in it. A path that a shortcut names on a server (`\\server\...`) is not
-  followed to draw a tile either, because that alone would sign in to the server. Pictures and programs the user picked are.
-- It never deletes shortcuts. "Tidy desktop" asks first, moves them to `Documents\NEXUS\Desktop shortcuts`,
-  and can put them back.
+- It never downloads or installs an update without a click on "Update now".
+- It never uninstalls, updates or changes another program by itself. *Hide* and *Remove* only affect NEXUS. The one exception is
+  *Force uninstall*, and only for the app the user chose: it starts that app's own uninstaller, then removes the leftovers the
+  user ticked. Files go to the Recycle Bin, never past it, and registry entries are saved in
+  `Documents\NEXUS\Removed apps` first. (Windows itself removes Store apps, for good.)
+- It opens no connection of its own apart from the update check, which can be switched off. All networking code is in
+  `Core/Updates/UpdateService.cs`. A path that a shortcut names on a server (`\\server\...`) is not followed to draw a tile
+  either, because that alone would sign in to the server. Pictures and programs the user picked are.
+- It never deletes shortcuts, except those of an app being force uninstalled, which go to the Recycle Bin too. "Tidy desktop"
+  asks first, moves them to `Documents\NEXUS\Desktop shortcuts`, and can put them back.
 - Its installer only removes its own files. `build.ps1` lists them in `nexus-files.txt`; an upgrade deletes the files the
   previous version listed there and leaves everything else in the folder alone.
 

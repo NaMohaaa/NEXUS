@@ -25,7 +25,7 @@ allows no exceptions. NEXUS cannot run there for now. Turning that protection of
 **Is it the real file?** Each release lists the SHA-256 of its installer. Compare it with
 `Get-FileHash .\NEXUS-Setup-1.1.0.exe` in PowerShell.
 
-**Update:** run the newer installer; your settings stay. NEXUS never goes online, so it cannot tell you about new versions.
+**Update:** NEXUS tells you when a new version is ready. One click installs it, and your settings stay.
 **Uninstall:** in Windows Settings, like any other app.
 
 ## Use
@@ -40,6 +40,8 @@ allows no exceptions. NEXUS cannot run there for now. Turning that protection of
 | Your own order | Drag apps around in the grid |
 | Add a portable program | **+** at the top right, or drop the file on the window |
 | Rename, change icon or arguments | Right-click, **Edit details** (F2) |
+| Color its name | Right-click, **Name color**. Sidebar and headings have their colors in Settings, under *Appearance* |
+| Get rid of an app completely | Right-click, **Force uninstall**. It runs the app's own uninstaller, then lists what is left and removes what you tick. Files go to the Recycle Bin, registry entries are saved in `Documents\NEXUS\Removed apps` first |
 | Hide an app | Right-click, **Hide**. It moves to *Hidden* in the sidebar and stays installed |
 | Rescan now | **F5** |
 | Clear app shortcuts off the desktop | Settings, **Tidy desktop shortcuts**. They move to `Documents\NEXUS`, and *Put back* returns them |
@@ -78,8 +80,9 @@ while it syncs them. Set `NEXUS_ARTIFACTS` and `NEXUS_DIST` to use other places.
 Every push is also built on GitHub, and the installer is tried on clean Windows machines
 ([build.yml](.github/workflows/build.yml)).
 
-To release a new version, change `<Version>` in `Directory.Build.props` and build the installer again. Installing it over
-an older version keeps all settings.
+To release a new version, raise `<Version>` in `Directory.Build.props`, write in [CHANGELOG.md](CHANGELOG.md) what is new, and
+push. If the tests and the clean machines are happy, GitHub publishes it, and every NEXUS offers it within a day. Do not rename
+the repository or the account: installed copies ask at this address.
 
 See what discovery finds, without opening the app:
 
@@ -98,7 +101,8 @@ running copy does it.
 Everything is in `%LOCALAPPDATA%\NEXUS`: favorites, collections, settings, icon cache and daily backups. Settings has
 *Export* and *Import* for moving to another PC. Uninstalling asks whether to delete it.
 
-NEXUS itself opens no network connection. The Windows components from Microsoft inside it follow the diagnostics setting of
-your Windows. Their licences and those of all other parts are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+Once a day NEXUS asks GitHub if there is a newer version. The request contains only the name NEXUS and its version; GitHub sees
+your IP address, as with any visit. You can switch this off in Settings, under *Updates*. NEXUS opens no other connection. The
+Windows components from Microsoft inside it follow the diagnostics setting of your Windows. Their licences and those of all other parts are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 How it works inside, and why it is built with C# and WinUI 3: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

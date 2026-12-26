@@ -43,6 +43,54 @@ jobs:
           name: installer
           path: dist/NEXUS-Setup-*.exe
 
+  # The same NEXUS with a higher number, so that there is something to update to. It is never published.
+  build-next:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Publish and make the installer
+        shell: powershell
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          .\build.ps1 -Installer -SkipTests -Version 99.0.0
+        env:
+          NEXUS_DIST: ${{ github.workspace }}\dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: next-version
+          path: dist/NEXUS-Setup-*.exe
+
+  features:
+    needs: [build, build-next]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: installer
+          path: setup
+      - uses: actions/download-artifact@v5
+        with:
+          name: next-version
+          path: next
+      - name: Update, force uninstall
+        shell: powershell
+        run: .\tools\try-features.ps1 -Setup (Get-Item setup\*.exe).FullName -NextSetup (Get-Item next\*.exe).FullName -Out features
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: features-${{ matrix.os }}
+          path: features
+
   try:
     needs: build
     strategy:
@@ -71,7 +119,7 @@ jobs:
           path: result
 
   release:
-    needs: [test, try]
+    needs: [test, try, features]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
