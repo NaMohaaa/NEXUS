@@ -20,7 +20,8 @@ public sealed class DiaryTests
         public AppSources Enabled = AppSources.All, Failing;
         public string[] Folders = [];
         public string Reader = "1";
-        public HashSet<string> Own = [];
+        public HashSet<(string, DiaryKind)> Own = [];
+        public string? Disk;
         public DiaryData Data = new();
 
         public PathState Check(string path) => Away.Contains(path) ? PathState.Away : Missing.Contains(path) ? PathState.Missing : PathState.Exists;
@@ -31,7 +32,7 @@ public sealed class DiaryTests
             Data = DiaryRules.Compare(Data, new DiaryScan
             {
                 Now = Now, Apps = [.. Apps], Enabled = Enabled, Sources = Enabled & ~Failing, Folders = Folders, Reader = Reader, Startup = Startup?.ToArray(),
-                Paths = this, CreatedAt = p => Created.TryGetValue(p, out var time) ? time : null, Describe = p => "About " + PathRules.FileName(p), IsOwnWork = Own.Contains,
+                Paths = this, CreatedAt = p => Created.TryGetValue(p, out var time) ? time : null, Describe = p => "About " + PathRules.FileName(p), IsOwnWork = (name, kind) => Own.Contains((name, kind)), DiskOf = p => p.StartsWith('E') ? Disk : null,
             });
         }
 
@@ -56,7 +57,7 @@ public sealed class DiaryTests
 
         public void Change(AppEntry app, Func<AppEntry, AppEntry> change) => Apps[Apps.FindIndex(a => a.Id == app.Id)] = change(app);
 
-        public string[] Lines => [.. Data.Entries.Select(e => $"{e.Kind} {e.Name}{(e.FromVersion is null ? "" : $" {e.FromVersion}>{e.ToVersion}")}{(e.DayOnly ? $" {e.When:MM-dd}" : "")}")];
+        public string[] Lines => [.. Data.Entries.Select(e => $"{e.Kind} {e.Name}{(e.FromVersion is null ? "" : $" {e.FromVersion}>{e.ToVersion}")}{(e.DayOnly ? $" {e.When:MM-dd}" : "")}{(e.After is { } a ? $" after {a:MM-dd HH:mm}" : "")}")];
     }
 
     private static AppEntry App(string name, string? version, string? publisher, string? file, AppSources sources) => new()
@@ -211,20 +212,115 @@ public sealed class DiaryTests
         pc.Install("New today");
         pc.Change(pc.Apps.Find(a => a.Name == "Updated")!, a => a with { Version = "1.1", InstalledAt = new DateTimeOffset(Start.AddDays(6).Date) });
         pc.ScanTwice(0);
-        Assert.Equal(["Added New today", "Updated Updated 1.0>1.1 12-26", "Added New 12-24"], pc.Lines);
+        Assert.Equal(["Added New today 12-30", "Updated Updated 1.0>1.1 12-26", "Added New 12-24"], pc.Lines);
+    }
+
+    [Fact]
+    public void What_happened_while_NaRa_was_closed_has_no_time_of_its_own()
+    {
+        var pc = With("Gone", "Browser", "Dated on its first day");
+        pc.Change(pc.Apps[2], a => a with { InstalledAt = new DateTimeOffset(Start.Date) });
+        pc.Scan(30);
+        pc.Now = Start.AddDays(5);
+        pc.Uninstall(pc.Apps[0]);
+        pc.Apps = [.. pc.Apps.Select(a => a with { Version = "2.0" })];
+        pc.Startup = [Starts("Chat")];
+        pc.ScanTwice(0);
+        Assert.Equal(["Removed Gone after 12-20 12:30", "StartsWithWindows About Chat.exe after 12-20 12:30", "Updated Browser 1.0>2.0 after 12-20 12:30", "Updated Dated on its first day 1.0>2.0 after 12-20 12:30"], pc.Lines.Order());
+        // The hour between two scans is no such pause.
+        pc.Uninstall(pc.Apps[0]);
+        pc.ScanTwice(60);
+        Assert.Equal("Removed Browser", pc.Lines[0]);
+    }
+
+    [Fact]
+    public void A_clock_that_was_ahead_holds_nothing_up()
+    {
+        var pc = With("Old", "Gone");
+        pc.Now = Start.AddHours(6);
+        pc.Uninstall(pc.Apps[1]);
+        pc.Install("New");
+        pc.Startup = [Starts("Chat")];
+        pc.Scan();
+        pc.Now = Start.AddHours(1); // put right
+        pc.Scan();
+        Assert.True(DiaryRules.IsWaiting(pc.Data));
+        pc.Scan(1.25);
+        Assert.False(DiaryRules.IsWaiting(pc.Data));
+        Assert.Equal(3, pc.Data.Entries.Count);
+        Assert.All(pc.Data.Entries, e => Assert.Equal(Start.AddHours(1), e.When));
     }
 
     [Fact]
     public void NaRas_own_work_is_marked()
     {
         var pc = With("Old");
-        pc.Own.Add("New");
-        pc.Install("New");
+        pc.Own.Add(("New", DiaryKind.Added));
+        var app = pc.Install("New");
         pc.ScanTwice();
         Assert.True(Assert.Single(pc.Data.Entries).ByNaRa);
+        // Installed by NaRa, but removed in Windows' settings.
+        pc.Uninstall(app);
+        pc.ScanTwice();
+        Assert.False(pc.Data.Entries[0].ByNaRa);
+    }
+
+    [Fact]
+    public void A_program_that_kept_the_day_it_was_built_is_new_with_its_folder()
+    {
+        var pc = With("Old");
+        var app = pc.Install("OBS Studio");
+        pc.Created[app.TargetPath!] = Start.AddDays(-70);
+        pc.Created[@"C:\Program Files\OBS Studio"] = pc.Now;
+        pc.ScanTwice();
+        Assert.Equal(["Added OBS Studio"], pc.Lines);
+    }
+
+    [Fact]
+    public void A_second_shortcut_of_a_new_app_is_no_history()
+    {
+        var pc = With("Old");
+        var app = pc.Install("Player");
+        pc.Change(app, a => a with { InstalledAt = new DateTimeOffset(Start.Date) });
+        pc.Change(pc.Install("Player safe mode", file: app.TargetPath), a => a with { InstalledAt = new DateTimeOffset(Start.Date) });
+        pc.ScanTwice();
+        Assert.Equal(["Added Player"], pc.Lines);
     }
 
     // ---- Removed ----
+
+    [Fact]
+    public void Installed_again_after_days_without_NaRa_is_a_removal_and_an_addition()
+    {
+        var pc = With("Old", "Gone");
+        pc.Uninstall(pc.Apps[1]);
+        pc.ScanTwice();
+        pc.Now = Start.AddDays(3);
+        pc.Install("Gone", "2.0");
+        pc.ScanTwice(0);
+        Assert.Equal(["Added Gone 12-23", "Removed Gone"], pc.Lines);
+    }
+
+    [Fact]
+    public void Another_disk_with_the_same_letter_removes_nothing()
+    {
+        var pc = new Pc { Disk = "1" };
+        var app = pc.Install("Portable", file: @"E:\Tools\portable.exe");
+        pc.Scan();
+        pc.Disk = "2";
+        pc.Uninstall(app);
+        pc.ScanTwice();
+        pc.ScanTwice(300);
+        Assert.Empty(pc.Data.Entries);
+        pc.Disk = "1";
+        pc.Missing.Clear();
+        pc.Apps = [app];
+        pc.ScanTwice();
+        Assert.Empty(pc.Data.Entries);
+        pc.Uninstall(app);
+        pc.ScanTwice();
+        Assert.Equal(["Removed Portable"], pc.Lines);
+    }
 
     [Fact]
     public void A_removed_app_is_written_down_after_a_second_scan_with_the_time_it_was_missed()
@@ -244,7 +340,7 @@ public sealed class DiaryTests
         var back = pc.Install("Gone");
         pc.Created[back.TargetPath!] = Start.AddDays(-90);
         pc.ScanTwice(60 * 24);
-        Assert.Equal(["Added Gone", "Removed Gone"], pc.Lines);
+        Assert.Equal(["Added Gone after 12-20 15:52", "Removed Gone"], pc.Lines);
     }
 
     [Fact]
@@ -367,11 +463,24 @@ public sealed class DiaryTests
         Becomes(a => a with { Version = "12.0", TargetPath = @"C:\Program Files\App\launcher.exe" });
         Becomes(a => a with { Version = "1.0" });
         Assert.Empty(pc.Data.Entries);
+        pc.Scan(90); // no longer in Windows' list for good
         Becomes(a => a with { Version = "1.0.1" });
         Assert.Equal(["Updated App 1.0>1.0.1"], pc.Lines);
         pc.Reader = "2";
         Becomes(a => a with { Version = "5.5" });
         Assert.Single(pc.Data.Entries);
+    }
+
+    [Fact]
+    public void An_update_that_is_not_in_Windows_list_for_a_moment_is_still_one()
+    {
+        var pc = With("App");
+        pc.Change(pc.Apps[0], a => a with { Version = "2.0.0", Sources = AppSources.StartMenu });
+        pc.ScanTwice();
+        Assert.Empty(pc.Data.Entries);
+        pc.Change(pc.Apps[0], a => a with { Version = "2.0", Sources = Installed });
+        pc.ScanTwice();
+        Assert.Equal(["Updated App 1.0>2.0"], pc.Lines);
     }
 
     [Theory]
@@ -507,7 +616,7 @@ public sealed class DiaryTests
         diary.Changed += () => changes++;
         Assert.False(diary.Record(Scan(0)));
         pc.Install("Old friend");
-        diary.NoteOwnWork("Old friend 2.0"); // by the clock of the PC, which the scans of this test do not follow
+        diary.NoteOwnWork("Old friend 2.0", DiaryKind.Added); // by the clock of the PC, which the scans of this test do not follow
         Assert.True(diary.Record(Scan(5)));
         diary.Flush();
 

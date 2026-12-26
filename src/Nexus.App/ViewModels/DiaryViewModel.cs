@@ -30,7 +30,9 @@ public sealed class DiaryRow(AppHost host, DiaryEntry entry, DateTimeOffset? sin
 
     public string Name => entry.Name;
     public string Letter => AppItem.FirstLetter(entry.Name);
-    public string Time => entry.DayOnly ? "" : entry.When.LocalDateTime.ToString("t");
+    /// <summary>What happened while NaRa was closed only has a limit: "after 20 December".</summary>
+    public string Time => entry.DayOnly ? "" : entry.After is not { } after ? entry.When.LocalDateTime.ToString("t")
+        : L.T("after {0}", after.LocalDateTime.Date == entry.Day ? after.LocalDateTime.ToString("t") : after.LocalDateTime.ToString("d MMMM", L.Culture));
     public string FullName => string.Join(L.T(", "), new[] { Name, What, Time }.Where(t => t.Length > 0));
 
     public string Glyph => entry.Kind switch

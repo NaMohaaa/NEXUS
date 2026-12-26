@@ -31,6 +31,7 @@ public static class DiaryKeeper
                 Startup = StartupPrograms.Read(),
                 Paths = new PathProbe(),
                 CreatedAt = CreatedAt,
+                DiskOf = new DiskNames().Of,
                 Describe = StartupPrograms.Describe,
             });
         }
@@ -41,7 +42,7 @@ public static class DiaryKeeper
         }
     }
 
-    /// <summary>Copied files keep their other dates, but this one says when they came to this place.</summary>
+    /// <summary>Works for folders too.</summary>
     private static DateTimeOffset? CreatedAt(string path)
     {
         try { return File.GetCreationTimeUtc(path) is { Year: > 1990 } time ? new DateTimeOffset(time) : null; }

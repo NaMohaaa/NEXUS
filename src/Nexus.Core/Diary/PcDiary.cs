@@ -18,7 +18,7 @@ public sealed class PcDiary(NexusPaths paths)
 
     private readonly DocumentStore<DiaryData> _store = new(paths.Diary, NexusJson.Default.DiaryData, new DiaryData(), DiaryData.CurrentSchema);
     private readonly Lock _gate = new();
-    private readonly Dictionary<string, DateTimeOffset> _own = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Name, DiaryKind Kind), DateTimeOffset> _own = [];
     private DiaryData? _data;
     private DateTimeOffset _saved;
 
@@ -35,7 +35,7 @@ public sealed class PcDiary(NexusPaths paths)
         lock (_gate)
         {
             before = Data;
-            _data = after = DiaryRules.Compare(before, scan with { IsOwnWork = name => _own.TryGetValue(KeyOf(name), out var when) && scan.Now - when < DiaryRules.Return });
+            _data = after = DiaryRules.Compare(before, scan with { IsOwnWork = (name, kind) => _own.TryGetValue((KeyOf(name), kind), out var when) && scan.Now - when < DiaryRules.Return });
             if (before with { LastScan = after.LastScan } != after || after.LastScan - _saved > SaveAfter)
             {
                 _store.Save(after);
@@ -50,10 +50,10 @@ public sealed class PcDiary(NexusPaths paths)
         return DiaryRules.IsWaiting(after);
     }
 
-    /// <summary>NaRa installs or removes this app now, so the change that the next scans find is its own doing.</summary>
-    public void NoteOwnWork(string name)
+    /// <summary>NaRa adds or removes this app now, so the change of this kind that the next scans find is its own doing.</summary>
+    public void NoteOwnWork(string name, DiaryKind kind)
     {
-        lock (_gate) _own[KeyOf(name)] = DateTimeOffset.Now;
+        lock (_gate) _own[(KeyOf(name), kind)] = DateTimeOffset.Now;
     }
 
     /// <summary>Forgets what happened, but not which apps are there: they would look new.</summary>
@@ -63,7 +63,17 @@ public sealed class PcDiary(NexusPaths paths)
         Changed?.Invoke();
     }
 
-    public void Flush() => _store.Flush();
+    /// <summary>Before NaRa ends. The next one has to know until when this one looked.</summary>
+    public void Flush()
+    {
+        lock (_gate)
+            if (_data is { Since: not null } data && data.LastScan > _saved)
+            {
+                _store.Save(data);
+                _saved = data.LastScan;
+            }
+        _store.Flush();
+    }
 
     private static string KeyOf(string name) => AppNames.Key(name).Base;
 

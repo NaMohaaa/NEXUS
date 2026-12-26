@@ -16,6 +16,8 @@ public static class DiaryRules
     public static readonly TimeSpan Return = TimeSpan.FromHours(1);
     /// <summary>After such a pause the day that Windows knows says more than the moment NaRa looked.</summary>
     private static readonly TimeSpan LongPause = TimeSpan.FromHours(12);
+    /// <summary>After such a pause nobody can say at what time something changed. NaRa looks every hour, unless told otherwise.</summary>
+    private static readonly TimeSpan Pause = TimeSpan.FromHours(3);
     public const int YearsKept = 2;
     public const int EntriesKept = 3000;
 
@@ -25,7 +27,7 @@ public static class DiaryRules
     public static bool IsWaiting(DiaryData data)
     {
         return data.Apps.Any(a => IsRecent(a.New) || !a.IsRemoved && IsRecent(a.Missing)) || data.Startup?.Any(s => IsRecent(s.Changed)) == true;
-        bool IsRecent(DateTimeOffset? noticed) => noticed > data.LastScan - Settle;
+        bool IsRecent(DateTimeOffset? noticed) => noticed > data.LastScan - Settle && noticed <= data.LastScan;
     }
 
     /// <summary>Apps and games that are on this PC, but not NaRa, Windows' own tools, links, or what the user only added to NaRa.</summary>
@@ -52,16 +54,32 @@ public static class DiaryRules
 
     internal static DateTimeOffset DayOf(DateTimeOffset time) => new(time.LocalDateTime.Date);
 
-    private sealed class Comparison(DiaryData before, DiaryScan scan)
+    private sealed class Comparison(DiaryData data, DiaryScan scan)
     {
+        private readonly DiaryData before = Past(data, scan.Now);
         private readonly DateTimeOffset _now = scan.Now;
-        private readonly DateTimeOffset _since = before.Since ?? scan.Now;
+        private readonly DateTimeOffset _since = data.Since ?? scan.Now;
         // The clock may have been set back.
-        private readonly DateTimeOffset _lastScan = before.Since is not null && before.LastScan < scan.Now ? before.LastScan : scan.Now;
-        private readonly bool _newReader = before.Reader != scan.Reader;
-        private readonly List<DiaryEntry> _entries = [.. before.Entries];
-        private readonly List<KnownApp> _apps = new(before.Apps.Count + 8);
+        private readonly DateTimeOffset _lastScan = data.Since is not null && data.LastScan < scan.Now ? data.LastScan : scan.Now;
+        private readonly bool _newReader = data.Reader != scan.Reader;
+        private readonly List<DiaryEntry> _entries = [.. data.Entries];
+        private readonly List<KnownApp> _apps = new(data.Apps.Count + 8);
         private bool _changed;
+
+        /// <summary>The last look, if it was so long ago that a change could have happened at any time since.</summary>
+        private DateTimeOffset? Before => _now - _lastScan > Pause ? _lastScan : null;
+
+        /// <summary>The clock was ahead and has been put right: what was noticed "later" than now would wait until then.</summary>
+        private static DiaryData Past(DiaryData data, DateTimeOffset now)
+        {
+            bool IsAhead(DateTimeOffset? time) => time > now;
+            if (!data.Apps.Any(a => IsAhead(a.New) || IsAhead(a.Missing) || IsAhead(a.Unlisted)) && data.Startup?.Any(s => IsAhead(s.Changed)) != true) return data;
+            return data with
+            {
+                Apps = [.. data.Apps.Select(a => a with { New = IsAhead(a.New) ? now : a.New, Missing = IsAhead(a.Missing) ? now : a.Missing, Unlisted = IsAhead(a.Unlisted) ? now : a.Unlisted })],
+                Startup = data.Startup is { } starts ? [.. starts.Select(s => IsAhead(s.Changed) ? s with { Changed = now } : s)] : null,
+            };
+        }
 
         public DiaryData Run()
         {
@@ -90,6 +108,8 @@ public static class DiaryRules
             var gone = new List<KnownApp>();
             foreach (var known in before.Apps)
             {
+                // What comes back after so long was installed again, even if NaRa was not running in between.
+                if (known.IsRemoved && _now - known.Missing > Return) continue;
                 if (found.Remove(known.Id, out var entry)) AddSeen(known, entry);
                 else gone.Add(known);
             }
@@ -103,19 +123,25 @@ public static class DiaryRules
                     gone.Remove(old);
                     AddSeen(old, entry);
                 }
+                // Another way to start a program that is known.
+                else if (ProofOf(entry) is { } proof && _apps.Exists(a => a.Proof is { } p && PathRules.SamePath(p, proof))) _apps.Add(Describe(entry));
                 else if (WasHere(entry))
                 {
                     _apps.Add(Describe(entry));
                     AddHistory(entry);
                 }
-                else _apps.Add(Describe(entry) with { New = _now, Came = CameEarlier(Arrived(entry)) });
+                else
+                {
+                    var came = CameEarlier(Arrived(entry));
+                    _apps.Add(Describe(entry) with { New = _now, Came = came, After = came is null ? Before : null });
+                }
             }
 
             foreach (var known in gone)
                 if (NotSeen(known) is { } kept) _apps.Add(kept);
         }
 
-        private static KnownApp Describe(AppEntry e) => new()
+        private KnownApp Describe(AppEntry e) => new()
         {
             Id = e.Id,
             Name = e.Name,
@@ -124,32 +150,38 @@ public static class DiaryRules
             PackageFamily = e.PackageFamilyName,
             Sources = e.Sources,
             Proof = ProofOf(e),
+            Disk = ProofOf(e) is { } proof ? scan.DiskOf(proof) : null,
         };
 
         private void AddSeen(KnownApp known, AppEntry entry)
         {
             if (IsListed(entry)) _apps.Add(Seen(known, entry));
             // Still there, but as something that is not listed.
-            else if (known.New is null) _apps.Add(known with { Missing = null });
+            else if (known.New is null) _apps.Add(known with { Missing = null, After = null });
         }
 
         private KnownApp Seen(KnownApp known, AppEntry entry)
         {
             if (known.IsRemoved) Withdraw(known);
-            var app = Describe(entry) with { New = known.New, Came = known.Came };
+            var app = Describe(entry) with { New = known.New, Came = known.Came, After = known.New is null ? null : known.After };
             // In the middle of an update a program may have no version for a moment.
             if (AppVersions.Show(app.Version) is null) app = app with { Version = known.Version };
+
+            // A setup may remove the entry in Windows' list first and write the new one last. Until then the program is judged by the old one.
+            if (known.Sources.HasFlag(AppSources.Registry) && !app.Sources.HasFlag(AppSources.Registry) && _now - (known.Unlisted ?? _now) <= Return)
+                app = app with { Version = known.Version, Sources = app.Sources | AppSources.Registry, Unlisted = known.Unlisted ?? _now };
 
             if (known.New is { } since)
             {
                 if (_now - since < Settle) return app;
-                Note(DiaryKind.Added, app, known.Came ?? since, dayOnly: known.Came is not null);
-                return app with { New = null, Came = null };
+                Note(DiaryKind.Added, app, known.Came ?? since, dayOnly: known.Came is not null, after: known.After);
+                return app with { New = null, Came = null, After = null };
             }
             if (HasNewVersion(known, app))
             {
-                var day = CameEarlier(WindowsDate(entry));
-                Note(DiaryKind.Updated, app, day ?? _now, dayOnly: day is not null, from: AppVersions.Show(known.Version));
+                // A date from the day of the last scan may be the one of the version before.
+                var day = WindowsDate(entry) is { } listed && DayOf(listed) > DayOf(_lastScan) ? CameEarlier(listed) : null;
+                Note(DiaryKind.Updated, app, day ?? _now, dayOnly: day is not null, from: AppVersions.Show(known.Version), after: day is null ? Before : null);
             }
             return app;
         }
@@ -169,14 +201,15 @@ public static class DiaryRules
             if (known.Proof is { } proof)
             {
                 // Its shortcut is gone, its folder no longer searched or its drive away, but the program is still there.
-                if (scan.Paths.Check(proof) != PathState.Missing) return known.New is null ? known with { Missing = null } : null;
+                // So is a drive when another one has its letter now.
+                if (scan.Paths.Check(proof) != PathState.Missing || known.Disk is { } disk && scan.DiskOf(proof) != disk) return known.New is null ? known with { Missing = null, After = null } : null;
             }
             else if ((known.Sources & ~scan.Sources) != 0) return known;
             // Came and went again during a setup.
             if (known.New is not null) return null;
-            if (known.Missing is not { } since) return known with { Missing = _now };
+            if (known.Missing is not { } since) return known with { Missing = _now, After = Before };
             if (_now - since < Settle) return known;
-            Note(DiaryKind.Removed, known, since);
+            Note(DiaryKind.Removed, known, since, after: known.After);
             return known with { IsRemoved = true };
         }
 
@@ -195,8 +228,6 @@ public static class DiaryRules
             var other = scan.Sources & ~before.Sources;
             if (!before.Folders.SequenceEqual(scan.Folders)) other |= AppSources.ProgramFolders;
             if (_newReader || (entry.Sources & other) != 0) return true;
-            // Another way to start a program that is known.
-            if (ProofOf(entry) is { } proof && _apps.Exists(a => a.Proof is { } p && PathRules.SamePath(p, proof))) return true;
             // It was removed since, so whatever its files say, it is back.
             if (_entries.Find(e => e.AppId == entry.Id && e.Kind is DiaryKind.Added or DiaryKind.Removed) is { Kind: DiaryKind.Removed }) return false;
             // Known to the catalog already, as something that is not listed.
@@ -209,17 +240,17 @@ public static class DiaryRules
         {
             var listed = WindowsDate(entry);
             if (entry.IsPackaged || ProofOf(entry) is not { } proof || scan.Paths.Check(proof) != PathState.Exists) return listed;
-            var created = scan.CreatedAt(proof);
-            return listed > created ? listed : created ?? listed;
+            // Nothing came to a place before the place was there.
+            return new[] { listed, scan.CreatedAt(proof), PathRules.Folder(proof) is { } folder ? scan.CreatedAt(folder) : null }.Max();
         }
 
         /// <summary>The date in Windows' own lists. For other apps InstalledAt is that of a file or folder; setups write a day without a time.</summary>
         private static DateTimeOffset? WindowsDate(AppEntry entry) =>
             entry.IsPackaged || entry.Sources.HasFlag(AppSources.Registry) && entry.InstalledAt is { TimeOfDay.Ticks: 0 } ? entry.InstalledAt : null;
 
-        /// <summary>The day, if NaRa was not looking at the time and Windows knows better.</summary>
+        /// <summary>The day, if NaRa was not looking at the time and Windows knows better. That can be today, but not at what time.</summary>
         private DateTimeOffset? CameEarlier(DateTimeOffset? came) =>
-            _now - _lastScan > LongPause && came is { } time && DayOf(time) >= DayOf(_lastScan) && DayOf(time) < DayOf(_now) ? DayOf(time) : null;
+            _now - _lastScan > LongPause && came is { } time && DayOf(time) >= DayOf(_lastScan) && DayOf(time) <= DayOf(_now) ? DayOf(time) : null;
 
         /// <summary>
         /// From the time before the diary, by the date Windows has. Many programs move it forward with every update, so all it says is
@@ -234,17 +265,18 @@ public static class DiaryRules
             Note(DiaryKind.Added, Describe(entry), day, dayOnly: true);
         }
 
-        private void Note(DiaryKind kind, KnownApp app, DateTimeOffset when, bool dayOnly = false, string? from = null) => Note(new DiaryEntry
+        private void Note(DiaryKind kind, KnownApp app, DateTimeOffset when, bool dayOnly = false, string? from = null, DateTimeOffset? after = null) => Note(new DiaryEntry
         {
             When = when,
             DayOnly = dayOnly,
+            After = after,
             Kind = kind,
             AppId = app.Id,
             Name = app.Name,
             Publisher = app.Publisher,
             FromVersion = from,
             ToVersion = kind == DiaryKind.Removed ? null : AppVersions.Show(app.Version),
-            ByNaRa = kind != DiaryKind.Updated && when >= _since && scan.IsOwnWork(app.Name),
+            ByNaRa = kind != DiaryKind.Updated && when >= _since && scan.IsOwnWork(app.Name, kind),
         });
 
         private void Note(DiaryEntry entry)
@@ -282,11 +314,11 @@ public static class DiaryRules
         private KnownStart Step(KnownStart start, StartupProgram? program)
         {
             var on = program is not null && Runs(program);
-            if (on == start.IsOn) return start with { Changed = null };
+            if (on == start.IsOn) return start with { Changed = null, After = null };
             // An update takes the app away for a moment, and this with it.
             if (!on && AppOf(start) is { Missing: not null, IsRemoved: false }) return start;
-            if (start.Changed is not { } since) return start with { Changed = _now };
-            return _now - since < Settle ? start : start with { IsOn = on, Changed = null };
+            if (start.Changed is not { } since) return start with { Changed = _now, After = Before };
+            return _now - since < Settle ? start : start with { IsOn = on, Changed = null, After = null };
         }
 
         /// <summary>By program: one that has a second entry, or changes the name of its entry, starts as before.</summary>
@@ -304,6 +336,7 @@ public static class DiaryRules
                 Note(new DiaryEntry
                 {
                     When = was.Changed ?? _now,
+                    After = was.After,
                     Kind = start.IsOn ? DiaryKind.StartsWithWindows : DiaryKind.NoLongerStarts,
                     AppId = app?.Id,
                     Name = app?.Name ?? start.Name,
@@ -334,6 +367,7 @@ public static class DiaryRules
                 Path = program.Path,
                 IsOn = known?.IsOn ?? false,
                 Changed = known?.Changed,
+                After = known?.After,
             };
         }
 

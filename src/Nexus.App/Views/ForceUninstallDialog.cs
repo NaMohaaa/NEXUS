@@ -6,6 +6,7 @@ using Nexus.App.Controls;
 using Nexus.App.Services;
 using Nexus.App.ViewModels;
 using Nexus.Core;
+using Nexus.Core.Diary;
 using Nexus.Core.Discovery;
 using Nexus.Core.Model;
 using Nexus.Core.Uninstalling;
@@ -46,7 +47,7 @@ public static class ForceUninstallDialog
             var measuring = SpaceMeter.StartAsync(uninstaller, plan, tooLate.Token);
             if (!await ConfirmAsync(root, plan)) return;
             await Task.WhenAny(measuring, Task.Delay(1000));
-            var show = new Show(new BurningIcon(item, root.RasterizationScale), measuring.IsCompleted ? await measuring : null, () => host.Diary.NoteOwnWork(item.App.Entry.Name));
+            var show = new Show(new BurningIcon(item, root.RasterizationScale), measuring.IsCompleted ? await measuring : null, () => host.Diary.NoteOwnWork(item.App.Entry.Name, DiaryKind.Removed));
             tooLate.Cancel();
             changed = true;
             if (plan.PackageFamily is not null) await RemoveStoreAppAsync(root, plan, show);

@@ -16,6 +16,8 @@ public sealed record DiaryEntry
     /// <summary>As the calendar on the wall had it then: a day stays the same day in another time zone.</summary>
     [JsonIgnore]
     public DateTime Day => DayOnly ? When.Date : When.LocalDateTime.Date;
+    /// <summary>NaRa was not running and nothing says when it happened: some time after this, and before When.</summary>
+    public DateTimeOffset? After { get; init; }
     public required DiaryKind Kind { get; init; }
     /// <summary>The id in the catalog, if NaRa knows which app it is.</summary>
     public string? AppId { get; init; }
@@ -39,12 +41,18 @@ public sealed record KnownApp
     public AppSources Sources { get; init; }
     /// <summary>The file that is gone once the app is. Null if there is none that would tell.</summary>
     public string? Proof { get; init; }
+    /// <summary>The disk with the proof on it, if that is not the one with Windows: another one may get its letter.</summary>
+    public string? Disk { get; init; }
     /// <summary>First seen then and not written down yet.</summary>
     public DateTimeOffset? New { get; init; }
     /// <summary>The day it came, if that was before NaRa saw it.</summary>
     public DateTimeOffset? Came { get; init; }
     /// <summary>Not there since then.</summary>
     public DateTimeOffset? Missing { get; init; }
+    /// <summary>When NaRa last looked before that, if it was a while ago.</summary>
+    public DateTimeOffset? After { get; init; }
+    /// <summary>Not in Windows' list since then, which is normal for a moment during an update.</summary>
+    public DateTimeOffset? Unlisted { get; init; }
     /// <summary>Written down as removed. Kept a while longer, in case it was only being replaced.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsRemoved { get; init; }
@@ -62,6 +70,8 @@ public sealed record KnownStart
     public bool IsOn { get; init; }
     /// <summary>Different since then, and not written down yet.</summary>
     public DateTimeOffset? Changed { get; init; }
+    /// <summary>When NaRa last looked before that, if it was a while ago.</summary>
+    public DateTimeOffset? After { get; init; }
 }
 
 /// <summary>diary.json.</summary>
@@ -103,10 +113,12 @@ public sealed record DiaryScan
     /// <summary>Null if they could not be read.</summary>
     public IReadOnlyList<StartupProgram>? Startup { get; init; }
     public required IPathProbe Paths { get; init; }
-    /// <summary>When a file came to this PC.</summary>
+    /// <summary>When a file or folder was created. Many setups give their files the day they were built, but never the folders.</summary>
     public Func<string, DateTimeOffset?> CreatedAt { get; init; } = static _ => null;
     /// <summary>What a program calls itself. Only asked about programs that belong to no app.</summary>
     public Func<string, string?> Describe { get; init; } = static _ => null;
-    /// <summary>Whether NaRa has just installed or removed an app of this name.</summary>
-    public Func<string, bool> IsOwnWork { get; init; } = static _ => false;
+    /// <summary>What tells one disk from another. Null for the one with Windows, and if it is not known.</summary>
+    public Func<string, string?> DiskOf { get; init; } = static _ => null;
+    /// <summary>Whether NaRa has just added or removed an app of this name.</summary>
+    public Func<string, DiaryKind, bool> IsOwnWork { get; init; } = static (_, _) => false;
 }

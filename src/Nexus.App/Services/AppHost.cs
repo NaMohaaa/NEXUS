@@ -136,7 +136,7 @@ public sealed class AppHost
         _library.Changed += (_, _) => OnUi(() => Apps.ScheduleRefresh());
         _settings.Changed += (_, s) => OnUi(() => ApplySettings(s));
         Downloads.Finished += jobs => _ = OnDownloadsFinishedAsync(jobs);
-        Downloads.Changed += job => { if (job.State == StoreJobState.Done || job.Progress.Phase == StorePhase.Installing) Diary.NoteOwnWork(job.Name); };
+        Downloads.Changed += job => { if (job.State == StoreJobState.Done || job.Progress.Phase == StorePhase.Installing) Diary.NoteOwnWork(job.Name, DiaryKind.Added); };
         _instance.ArgumentsReceived += args => OnUi(() => Handle(StartupOptions.Parse(args)));
 
         var hidden = options.Pack is null && (options.Minimized || (options.Autostart && _settings.Current.StartMinimized && _settings.Current.DesktopMode == DesktopMode.Supplement));
