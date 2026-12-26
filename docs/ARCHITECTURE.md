@@ -107,7 +107,8 @@ is checked again right before it is started and stays locked against changes fro
 is confirmed by GitHub first, because other programs can write to the data folder.
 
 The setup runs with `/UPDATE=1`, asks NEXUS to quit, replaces it and starts `NEXUS.exe --updated`. It keeps the old version in
-`nexus-previous` until the new one is complete, and puts it back if that fails. A copy without `unins000.exe` next to it was not
+`nexus-previous` until the new one is complete, and puts it back if that fails. After a power cut, the next setup does that first.
+A copy without `unins000.exe` next to it was not
 installed by the setup; there the button opens the download page instead.
 
 The SHA-256 comes from the same place as the file. It protects against damaged and swapped downloads, not against someone who
@@ -120,8 +121,8 @@ The window shows the text of the release without the parts below the headings `I
 - It never downloads or installs an update without a click on "Update now".
 - It never uninstalls, updates or changes another program by itself. *Hide* and *Remove* only affect NEXUS. The one exception is
   *Force uninstall*, and only for the app the user chose: it starts that app's own uninstaller, then removes the leftovers the
-  user ticked. Files go to the Recycle Bin, never past it, and registry entries are saved in
-  `Documents\NEXUS\Removed apps` first. (Windows itself removes Store apps, for good.)
+  user ticked. Files go to the Recycle Bin, past it only if Windows asks first because something is too big for it. Registry
+  entries are saved in `Documents\NEXUS\Removed apps` first. (Windows itself removes Store apps, for good.)
 - It opens no connection of its own apart from the update check, which can be switched off. All networking code is in
   `Core/Updates/UpdateService.cs`. A path that a shortcut names on a server (`\\server\...`) is not followed to draw a tile
   either, because that alone would sign in to the server. Pictures and programs the user picked are.

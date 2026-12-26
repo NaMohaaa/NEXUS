@@ -35,6 +35,8 @@ SolidCompression=yes
 WizardStyle=modern
 ; NEXUS is asked to quit below; Restart Manager would only offer to kill it.
 CloseApplications=no
+; Two of them at once would move each other's files.
+SetupMutex=NEXUS-Setup-6E7B1C52
 
 [Tasks]
 Name: "desktopicon"; Description: "Put NEXUS on the desktop"
@@ -84,7 +86,9 @@ end;
 
 { The installed version steps aside into nexus-previous and comes back if the new one cannot be copied completely (full disk,
   virus scanner). It lists its files in nexus-files.txt. Whatever else is in the folder is not ours: people install into folders
-  they already use. }
+  they already use.
+  The list itself moves last, in both directions. So a list in nexus-previous means that the version there is complete, and that
+  whatever a setup copied into the folder since is not. }
 function MoveOne(Source, Target: String): Boolean;
 var
   I: Integer;
@@ -105,30 +109,43 @@ begin
   end;
 end;
 
+function LoadOldFiles(List: String): Boolean;
+begin
+  Result := LoadStringsFromFile(List, OldFiles);
+  if not Result then Exit;
+  SetArrayLength(OldFiles, GetArrayLength(OldFiles) + 1);
+  OldFiles[GetArrayLength(OldFiles) - 1] := 'nexus-files.txt';
+end;
+
+function BringOldVersionBack(): Boolean;
+var
+  I, Last: Integer;
+begin
+  Result := True;
+  Last := GetArrayLength(OldFiles) - 1;
+  for I := 0 to Last do
+    if (OldFiles[I] <> '') and (Pos('..', OldFiles[I]) = 0) and (Result or (I < Last)) then
+      if not MoveOne(Folder + 'nexus-previous\' + OldFiles[I], Folder + OldFiles[I]) then Result := False;
+  if Result then DelTree(Folder + 'nexus-previous', True, True, True);
+end;
+
 function SetOldVersionAside(): Boolean;
 var
   I: Integer;
 begin
   Result := True;
-  if not LoadStringsFromFile(Folder + 'nexus-files.txt', OldFiles) then Exit;
-  SetArrayLength(OldFiles, GetArrayLength(OldFiles) + 1);
-  OldFiles[GetArrayLength(OldFiles) - 1] := 'nexus-files.txt';
+  { The last setup never got to its end: a power cut, for example. Without this, half a version would replace the good one. }
+  if LoadOldFiles(Folder + 'nexus-previous\nexus-files.txt') then
+  begin
+    IsAside := True;
+    Result := BringOldVersionBack();
+    if not Result then Exit;
+  end;
+  if not LoadOldFiles(Folder + 'nexus-files.txt') then Exit;
   IsAside := True;
   for I := 0 to GetArrayLength(OldFiles) - 1 do
     if Result and (OldFiles[I] <> '') and (Pos('..', OldFiles[I]) = 0) then
       Result := MoveOne(Folder + OldFiles[I], Folder + 'nexus-previous\' + OldFiles[I]);
-end;
-
-procedure BringOldVersionBack();
-var
-  I: Integer;
-  Complete: Boolean;
-begin
-  Complete := True;
-  for I := 0 to GetArrayLength(OldFiles) - 1 do
-    if (OldFiles[I] <> '') and (Pos('..', OldFiles[I]) = 0) then
-      if not MoveOne(Folder + 'nexus-previous\' + OldFiles[I], Folder + OldFiles[I]) then Complete := False;
-  if Complete then DelTree(Folder + 'nexus-previous', True, True, True);
 end;
 
 { A program that runs cannot be opened for writing. Unlike a list of processes, this needs no other program. }
@@ -169,7 +186,12 @@ begin
   Folder := AddBackslash(ExpandConstant('{app}'));
   IsStopped := StopNexus();
   if not IsStopped then Result := 'NEXUS is still running. Quit it from its icon next to the clock, then try again.'
-  else if not SetOldVersionAside() then Result := 'Another program is using the files of NEXUS. Restart your PC, then try again.';
+  else if not SetOldVersionAside() then
+  begin
+    { Now, not when the window is closed: whoever follows the advice may never close it. }
+    IsAside := not BringOldVersionBack();
+    Result := 'Another program is using the files of NEXUS. Restart your PC, then try again.';
+  end;
 end;
 
 { Uninstalling around a running copy would leave half of it behind. }
@@ -184,7 +206,10 @@ procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep <> ssPostInstall then Exit;
   IsDone := True;
-  if IsAside then DelTree(Folder + 'nexus-previous', True, True, True);
+  if not IsAside then Exit;
+  { First the list: from here on the old version is no longer one to come back to. }
+  DeleteFile(Folder + 'nexus-previous\nexus-files.txt');
+  DelTree(Folder + 'nexus-previous', True, True, True);
 end;
 
 { Also runs after a failure, when everything that was copied so far is gone again. }

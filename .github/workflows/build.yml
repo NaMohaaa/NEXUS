@@ -84,7 +84,13 @@ jobs:
           path: next
       - name: Update, force uninstall
         shell: powershell
-        run: .\tools\try-features.ps1 -Setup (Get-Item setup\*.exe).FullName -NextSetup (Get-Item next\*.exe).FullName -Out features
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The version people have now, once there is one.
+          if (gh release list --exclude-drafts --limit 1) { gh release download --pattern 'NEXUS-Setup-*.exe' --dir previous }
+          $previous = Get-Item previous\*.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+          .\tools\try-features.ps1 -Setup (Get-Item setup\*.exe).FullName -NextSetup (Get-Item next\*.exe).FullName -Previous "$previous" -Out features
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -134,9 +140,4 @@ jobs:
       - name: Publish, if this version is new
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          version=$(sed -n "s:.*<Version>\(.*\)</Version>.*:\1:p" Directory.Build.props)
-          if gh release view "v$version" > /dev/null 2>&1; then echo "$version is already published."; exit 0; fi
-          setup="setup/NEXUS-Setup-$version.exe"
-          sh tools/release-notes.sh "$version" "$setup" > notes.md
-          gh release create "v$version" "$setup" --target "$GITHUB_SHA" --title "NEXUS $version" --notes-file notes.md --latest
+        run: sh tools/publish.sh setup

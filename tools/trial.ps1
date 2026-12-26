@@ -45,8 +45,8 @@ public struct Rect { public int Left, Top, Right, Bottom; }
 [void][Native.Win]::SetProcessDpiAwarenessContext([IntPtr]-4)
 
 function Read-Log { if (Test-Path $log) { Get-Content $log -Encoding UTF8 } }
-function Invoke-Setup([string]$name) {
-    $p = Start-Process $Setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART `"/LOG=$Out\$name.log`"" -PassThru -Wait
+function Invoke-Setup([string]$name, [string]$file = $Setup) {
+    $p = Start-Process $file "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART `"/LOG=$Out\$name.log`"" -PassThru -Wait
     Check "$name exits with 0" ($p.ExitCode -eq 0) "exit $($p.ExitCode)"
 }
 

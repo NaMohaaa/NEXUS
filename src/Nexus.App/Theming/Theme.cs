@@ -24,6 +24,9 @@ public static class Theme
 
     private static readonly Dictionary<string, SolidColorBrush> LabelBrushes = [];
 
+    // How bright the panels of the light theme are, and how bright its sidebar is, where nothing lies over Mica. Labels stand on both.
+    private const double LightPanel = 0.93, LightSidebar = 0.70;
+
     private static ElementTheme _shown = ElementTheme.Dark;
 
     public static ElementTheme ToElementTheme(ThemeMode mode) => mode switch
@@ -92,7 +95,7 @@ public static class Theme
             void Label(string brush, string? hex, string standard)
             {
                 if (!dictionary.TryGetValue(standard, out var value) || value is not SolidColorBrush own) return;
-                Paint(dictionary, brush, hex is null ? own.Color : EnsureContrast(ParseHex(hex, own.Color), dark: key != "Light"));
+                Paint(dictionary, brush, hex is null ? own.Color : EnsureContrast(ParseHex(hex, own.Color), dark: key != "Light", LightSidebar));
             }
         }
     }
@@ -107,7 +110,7 @@ public static class Theme
     private static Color LabelColor(string hex)
     {
         var standard = ((SolidColorBrush)Brush("NxTextBrush")).Color;
-        return SystemAppearance.IsHighContrast() ? standard : EnsureContrast(ParseHex(hex, standard), _shown != ElementTheme.Light);
+        return SystemAppearance.IsHighContrast() ? standard : EnsureContrast(ParseHex(hex, standard), _shown != ElementTheme.Light, LightSidebar);
     }
 
     public static Color OnAccent(Color accent) =>
@@ -172,13 +175,13 @@ public static class Theme
         if (dictionary.TryGetValue(key, out var value) && value is SolidColorBrush brush) brush.Color = color;
     }
 
-    private static Color EnsureContrast(Color c, bool dark)
+    private static Color EnsureContrast(Color c, bool dark, double light = LightPanel)
     {
         for (var i = 0; i < 12; i++)
         {
             var l = Luminance(c);
-            // 4.5:1 against the panel colours of each theme.
-            if (dark ? (l + 0.05) / (0.018 + 0.05) >= 4.5 : (0.93 + 0.05) / (l + 0.05) >= 4.5) break;
+            // 4.5:1 against the background of each theme.
+            if (dark ? (l + 0.05) / (0.018 + 0.05) >= 4.5 : (light + 0.05) / (l + 0.05) >= 4.5) break;
             c = Mix(c, dark ? (byte)255 : (byte)0, 0.12);
         }
         return c;

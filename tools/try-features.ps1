@@ -2,7 +2,7 @@
   Updates NEXUS and force uninstalls two sample apps, by clicking through its windows like a user would. Meant for throwaway
   machines (see .github/workflows/build.yml): it stands in for GitHub on this machine, installs a certificate and removes programs.
 #>
-param([Parameter(Mandatory)][string]$Setup, [Parameter(Mandatory)][string]$NextSetup, [string]$Out = 'features')
+param([Parameter(Mandatory)][string]$Setup, [Parameter(Mandatory)][string]$NextSetup, [string]$Previous, [string]$Out = 'features')
 $ErrorActionPreference = 'Stop'
 if (-not $env:CI) { throw 'This is for throwaway machines only.' }
 . "$PSScriptRoot\trial.ps1"
@@ -43,6 +43,20 @@ function Get-AppVersion { (Get-Item $exe).VersionInfo.ProductVersion -replace '\
 function Get-Settings { Get-Content (Join-Path $data 'settings.json') -Raw -Encoding UTF8 | ConvertFrom-Json }
 
 Clear-Way
+if ($Previous) {
+    # What everybody who already has NEXUS will do. Their setup is asked by the old version, exactly like this.
+    "---- From $(Split-Path $Previous -Leaf)"
+    Invoke-Setup 'previous' $Previous
+    Start-Process $exe
+    Check 'the published version runs' (Wait-Until { (Read-Log) -match 'Scan .*total [1-9]' } 90)
+    $starts = @((Read-Log) -match 'Started in').Count
+    $p = Start-Process $Setup "/SILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1 `"/DIR=$app`"" -PassThru
+    $null = $p.Handle # or there is no exit code later. Not -Wait: that would wait for the new NEXUS too.
+    Check 'it can be updated to this one' ($p.WaitForExit(120000) -and $p.ExitCode -eq 0) "exit $($p.ExitCode)"
+    Check 'which opens by itself' (Wait-Until { @((Read-Log) -match 'Started in').Count -gt $starts } 60)
+    Check 'and is complete' ((Get-AppVersion) -eq [regex]::Match($Setup, 'NEXUS-Setup-(.+)\.exe$').Groups[1].Value -and -not (Test-Path (Join-Path $app 'nexus-previous'))) (Get-AppVersion)
+    Save-Screen 'from-previous'
+}
 Invoke-Setup 'install'
 $first = Get-AppVersion
 Start-Process $exe

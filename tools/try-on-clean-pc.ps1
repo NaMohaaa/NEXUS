@@ -43,7 +43,12 @@ Check 'nothing went wrong in the log' (-not ((Read-Log) -match ' ERR ')) ((Read-
 
 Invoke-Setup 'upgrade'
 Check 'upgrade closed the running copy' (-not (Get-Process NEXUS -ErrorAction SilentlyContinue))
-Check 'settings survive an upgrade' (Test-Path (Join-Path $data 'settings.json'))
+$settings = Join-Path $data 'settings.json'
+Check 'settings survive an upgrade' (Test-Path $settings)
+# From here on with chosen label colors: readable in the light theme, gone in a contrast theme, and back afterwards.
+$chosen = Get-Content $settings -Raw -Encoding UTF8 | ConvertFrom-Json
+foreach ($c in @{ theme = 'Light'; sidebarColor = '#22B8DB'; headingColor = '#E9A23B' }.GetEnumerator()) { $chosen | Add-Member $c.Key $c.Value -Force }
+[IO.File]::WriteAllText($settings, ($chosen | ConvertTo-Json -Depth 10))
 Start-Process $exe
 Check 'starts again after the upgrade' (Wait-Until { @((Read-Log) -match 'Started in').Count -ge 2 } 60)
 Start-Sleep 3; Save-Screen '4-second-start'
@@ -60,6 +65,7 @@ if (Test-Path $white) {
     [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
     Start-Process "$env:SystemRoot\Resources\Themes\aero.theme"; Start-Sleep 6
     Get-Process SystemSettings, ApplicationFrameHost -ErrorAction SilentlyContinue | Stop-Process -Force
+    Start-Process $exe '--settings'; Start-Sleep 3; Save-Screen '5-contrast-off'
 }
 if (Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue) { try { Set-DisplayResolution 1920 1080 -Force } catch { "Resolution: $_" } }
 Start-Sleep 2

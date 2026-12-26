@@ -45,7 +45,7 @@ public static class ForceUninstallDialog
         catch (Exception ex)
         {
             Log.Error($"Could not uninstall {item.Name}", ex);
-            host.Post(new Notice(NoticeKind.Error, $"Something went wrong while uninstalling {item.Name}. What NEXUS removed is in the Recycle Bin."));
+            host.Post(new Notice(NoticeKind.Error, $"Something went wrong while uninstalling {item.Name}. Files that NEXUS removed are in the Recycle Bin."));
         }
         finally
         {
@@ -232,7 +232,9 @@ public static class ForceUninstallDialog
 
         var panel = Panel();
         panel.Children.Add(new Border { Style = (Style)Application.Current.Resources["NxCard"], Child = new ScrollViewer { Content = lines, MaxHeight = 280 } });
-        if (gone.Any(g => g.InBin is not null)) panel.Children.Add(Dialogs.Text("Files are in the Recycle Bin. You can restore them there until you empty it."));
+        // Windows asks before it deletes what is too big for the Recycle Bin, and the user may have said yes.
+        var unsure = gone.Any(g => g is { InBin: null, Item.IsRegistry: false });
+        if (gone.Any(g => g.InBin is not null)) panel.Children.Add(Dialogs.Text($"Files are in the Recycle Bin{(unsure ? ", unless Windows asked you to delete something for good" : "")}. You can restore them there until you empty it."));
         if (report.BackupFolder is { } backup) panel.Children.Add(Dialogs.Text($"The registry entries are saved in {backup}. Open a file there to put its entry back."));
         if (report.Mentions.Count > 0) panel.Children.Add(Dialogs.Text($"Windows still has {Listed(report.Mentions)}, which starts something from the removed folder. NEXUS leaves that alone.", "NxCaption"));
 

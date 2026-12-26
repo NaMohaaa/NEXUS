@@ -9,7 +9,7 @@ The first public version.
 - **Updates from inside.** NEXUS says when there is a newer version and installs it with one click
 - **Force uninstall.** Right-click an app to remove it together with what its uninstaller leaves behind
 - **Your colors.** Choose the color of the sidebar and the headings in Settings, and of a single app's name with a right-click
-- Finds, names and searches apps better on Windows in other languages
+- Finds, names and searches apps on Windows in other languages too
 - Follows Windows contrast themes and the "Animation effects" setting, and fits displays with higher scaling
 - Shows which commands someone else's export brings along before it imports them
-- No longer contacts unknown servers to draw the icon of a shortcut
+- Does not contact unknown servers to draw the icon of a shortcut

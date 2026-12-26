@@ -3,7 +3,8 @@
 set -eu
 changes=$(awk -v v="## $1" '$0 == v { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md)
 [ -n "$(echo "$changes" | tr -d '[:space:]')" ] || { echo "CHANGELOG.md has nothing about $1" >&2; exit 1; }
-hash=$(sha256sum "$2" | cut -d' ' -f1)
+hash=$(sha256sum < "$2") # not through a pipe, which would hide that the file is missing
+hash=${hash%% *}
 cat <<TEXT
 $changes
 
