@@ -98,6 +98,8 @@ public static class UninstallManyDialog
         public AppItem App => app;
         public Outcome Outcome { get; set; }
         public string? Error { get; set; }
+        /// <summary>The removal of a Store app, which says what went wrong or null.</summary>
+        public Task<string?>? Removing { get; set; }
         public Task<SpaceMeter?>? Measuring { get; set; }
         public BurningIcon? Fire { get; set; }
         public LeftoverList Left { get; set; } = new([], []);
@@ -213,10 +215,9 @@ public static class UninstallManyDialog
                     finally { turn = null; }
                 }
                 line.State.Text = Say(line, burn);
-                // Now, not at the end: the diary looks by itself while the next one is running.
-                if (line.Outcome == Outcome.Gone) Note(line);
             }
             // Some needed longer than the user or NaRa waited, and one may have taken another along.
+            foreach (var line in lines.Where(l => l.Outcome == Outcome.StillThere)) TakeResult(line);
             for (var i = 0; i < lines.Count; i++)
             {
                 if (!visible[i] || lines[i].Outcome == Outcome.Gone || await uninstaller.IsStillInstalledAsync(lines[i].Plan)) continue;
@@ -231,6 +232,15 @@ public static class UninstallManyDialog
             await shown;
         }
 
+        // Windows can't be stopped halfway, so the removal of a Store app may outlast its turn.
+        static void TakeResult(Line line)
+        {
+            if (line.Removing is not { IsCompletedSuccessfully: true } removal) return;
+            line.Error = removal.Result;
+            line.Outcome = line.Error is null ? Outcome.Gone : Outcome.Failed;
+        }
+
+        // As soon as it starts: it may be gone long after its turn, and the diary looks by itself meanwhile. What stays is never noted there.
         void Note(Line line) => host.Diary.NoteOwnWork(line.App.App.Entry.Name, DiaryKind.Removed);
 
         async Task UninstallAsync(Line line, bool visible, CancellationToken ended)
@@ -240,12 +250,16 @@ public static class UninstallManyDialog
             if (plan.PackageFamily is not null)
             {
                 if (stop.IsCancellationRequested) return;
-                line.Error = await Task.Run(() => ForceUninstaller.RemoveStoreAppAsync(plan));
-                line.Outcome = line.Error is null ? Outcome.Gone : Outcome.Failed;
+                Note(line);
+                var removal = Task.Run(() => ForceUninstaller.RemoveStoreAppAsync(plan));
+                await Task.WhenAny(removal, Task.Delay(Timeout.Infinite, ended));
+                line.Outcome = Outcome.StillThere;
+                line.Removing = removal;
+                TakeResult(line);
                 return;
             }
             if (plan.Command is null) { line.Outcome = Outcome.Unknown; return; }
-            if (visible && !await uninstaller.IsStillInstalledAsync(plan)) { line.Outcome = Outcome.Gone; return; }
+            if (visible && !await uninstaller.IsStillInstalledAsync(plan)) { line.Outcome = Outcome.Gone; Note(line); return; }
 
             var alone = uninstaller.RunsByItself(plan);
             try { if (alone) await ForceUninstaller.WaitForWindowsInstallerAsync(ended); }
@@ -257,6 +271,7 @@ public static class UninstallManyDialog
                 (line.Outcome, line.Error) = started.Cancelled ? (Outcome.StillThere, null) : (Outcome.Failed, started.Error);
                 return;
             }
+            Note(line);
             line.State.Text = alone ? L.T("Uninstalling… If nothing happens, choose “Next app”.") : visible ? L.T("Follow the steps in its window.") : L.T("Follow the steps in its window, then choose “Next app”.");
             var skipped = Task.Delay(Timeout.Infinite, ended);
             var gone = false;
