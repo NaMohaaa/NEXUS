@@ -49,6 +49,7 @@ becomes NaRa: choose *Update now* in NEXUS.
 | Get rid of an app and what it leaves behind | Right-click, **Force uninstall**. It runs the app's own uninstaller, then lists what is left and removes what you tick. Those files go to the Recycle Bin, registry entries are saved in `Documents\NaRa\Removed apps` first. Windows may ask for administrator rights. Store apps are removed by Windows itself, with their data and for good |
 | Hide an app | Right-click, **Hide**. It moves to *Hidden* in the sidebar and stays installed |
 | Rescan now | **F5** |
+| See how hard the PC works | Look at the fire: calm means idle, wild means busy. Settings, **Fire on the desktop** puts one behind your windows. Drag it where you like, click it to open NaRa, right-click it to hide it |
 | Clear app shortcuts off the desktop | Settings, **Tidy desktop shortcuts**. They move to `Documents\NaRa`, and *Put back* returns them |
 
 NaRa can also take the place of the desktop: Settings, **Use NaRa as**. **Show desktop icons** in the same place hides

@@ -49,6 +49,7 @@ public sealed class BackupService(NexusPaths paths, ISettingsService settings, I
             settings.Update(current => import.Settings with
             {
                 Placement = current.Placement,
+                FlameSpot = current.FlameSpot,
                 FirstRunDone = current.FirstRunDone || import.Settings.FirstRunDone,
                 // The file may be older than this switch, or someone else's: it can never make NaRa go online again.
                 UpdateCheck = current.UpdateCheck && import.Settings.UpdateCheck,

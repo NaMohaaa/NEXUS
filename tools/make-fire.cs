@@ -1,27 +1,32 @@
 // Draws the picture of NaRa, purple fire on black, and writes it in every form it is needed in:
-//   Assets\nara.gif      the moving one in the app
+//   Assets\nara.fire     the moving one in the app, as heat in two strengths (read by Nexus.Core/Fire/FireFilm.cs)
 //   Assets\nara.ico      for Windows, which only shows icons that stand still
-//   docs\images\nara.gif the large one for the page on GitHub
+//   docs\images\nara.gif the one for the page on GitHub
 // Run it in the root folder of the project: dotnet run tools\make-fire.cs
 #:property PublishAot=false
 using System.IO.Compression;
 
 const int Frames = 60, Hundredths = 4; // 2.4 seconds that end where they began
 const double IconMoment = 0.49;        // where the loop starts, and what the icon shows
+const int FilmFrames = 48, FilmSide = 80;
 
 var assets = Path.Combine("src", "Nexus.App", "Assets");
 if (!Directory.Exists(assets)) throw new DirectoryNotFoundException("Run this in the root folder of the project.");
 Directory.CreateDirectory(Path.Combine("docs", "images"));
 
+// The same flames at the same moments, only bigger and hotter, so that everything in between can be mixed. A calm fire is the normal one, made lower.
+var normal = new Shape(Width: 1, Taper: 0.74, Heat: 0, Sparks: 9);
+var wild = new Shape(Width: 1.25, Taper: 0.52, Heat: 0.17, Sparks: 22);
+
 var ramp = Ramp((0, 0x000000), (0.10, 0x10001F), (0.30, 0x41088A), (0.52, 0x7D14EA), (0.72, 0xA93BFF), (0.88, 0xCF7DFF), (1, 0xF3D6FF));
-WriteGif(Path.Combine(assets, "nara.gif"), 112);
+WriteFilm(Path.Combine(assets, "nara.fire"), normal, wild);
 WriteGif(Path.Combine("docs", "images", "nara.gif"), 256);
 WriteIcon(Path.Combine(assets, "nara.ico"), 16, 20, 24, 32, 40, 48, 64, 96, 128, 256);
 
 // ---- The fire ------------------------------------------------------------------------------------
 
 // How hot it is at a point, 0 to 1. x runs from -1 to 1, y from 0 at the bottom to 1 at the top, t once through the loop.
-static double Heat(double x, double y, double t)
+static double Heat(double x, double y, double t, Shape shape)
 {
     // The flames lick upwards: the noise scrolls through, each octave a whole number of its own periods, so the loop has no seam.
     var sway = (Noise(1.1 * x + 7, 2.2 * y - 4 * t, 4, 11) - 0.5) * 0.75 * y + 0.06 * Math.Sin(2 * Math.PI * (t + 0.6 * y)) * y;
@@ -32,20 +37,20 @@ static double Heat(double x, double y, double t)
     var bottom = 0.13;
     var h = (y - bottom) / 0.85;
     if (h < -0.12) return 0;
-    var width = 0.74 * Math.Sqrt(Math.Clamp((h + 0.10) / 0.22, 0, 1)) * Math.Pow(Math.Clamp(1 - h, 0, 1), 0.74);
+    var width = 0.74 * shape.Width * Math.Sqrt(Math.Clamp((h + 0.10) / 0.22, 0, 1)) * Math.Pow(Math.Clamp(1 - h, 0, 1), shape.Taper);
     if (width <= 0) return 0;
     var across = Math.Abs(x) / width;
-    var body = 1.22 - across * across * 0.95 - 0.30 * Math.Max(0, h);
+    var body = 1.22 + shape.Heat - across * across * 0.95 - 0.30 * Math.Max(0, h);
     // The higher, the more the noise tears it apart.
     var heat = body - (1 - n) * (0.72 + 0.95 * Math.Max(0, h));
     return Math.Clamp(heat * 0.94, 0, 1);
 }
 
 // Sparks: each rises once per loop on its own way and goes out.
-static double Sparks(double x, double y, double t)
+static double Sparks(double x, double y, double t, Shape shape)
 {
     var light = 0.0;
-    for (var i = 0; i < 9; i++)
+    for (var i = 0; i < shape.Sparks; i++)
     {
         var life = (t + Hash(i, 1, 90)) % 1;
         var sx = (Hash(i, 2, 90) - 0.5) * 0.9 + 0.13 * Math.Sin(2 * Math.PI * (life + Hash(i, 3, 90)));
@@ -79,7 +84,7 @@ static double Hash(int x, int y, int seed)
 }
 
 // One picture as heat, sampled several times per pixel. zoom > 1 brings the flame closer, for tiny icons.
-static double[] Draw(int size, double t, double zoom, bool sparks)
+static double[] Draw(int size, double t, double zoom, bool sparks, Shape shape)
 {
     var picture = new double[size * size];
     var fine = size <= 48 ? 6 : size <= 128 ? 4 : 3;
@@ -92,8 +97,8 @@ static double[] Draw(int size, double t, double zoom, bool sparks)
             {
                 var x = ((column + (i % fine + 0.5) / fine) / size * 2 - 1) / zoom;
                 var y = 0.5 + (0.5 - (row + (i / fine + 0.5) / fine) / size) / zoom;
-                var heat = Heat(x, y, t);
-                sum += sparks ? Math.Max(heat, Sparks(x, y, t)) : heat;
+                var heat = Heat(x, y, t, shape);
+                sum += sparks ? Math.Max(heat, Sparks(x, y, t, shape)) : heat;
             }
             picture[row * size + column] = sum / (fine * fine);
         }
@@ -118,6 +123,29 @@ static int[] Ramp(params (double At, int Color)[] stops)
 
 // ---- Files ---------------------------------------------------------------------------------------
 
+// Four bytes (version, strengths, frames, side), then compressed: the 256 colors, and every strength, frame and row as heat from 0 to 255.
+// Each byte is the difference to what its neighbours left and above suggest, which is small in something as soft as fire.
+void WriteFilm(string path, params Shape[] strengths)
+{
+    using (var file = File.Create(path))
+    {
+        file.Write([1, (byte)strengths.Length, FilmFrames, FilmSide]);
+        using var packed = new ZLibStream(file, CompressionLevel.SmallestSize);
+        foreach (var c in ramp) packed.Write([(byte)(c >> 16), (byte)(c >> 8), (byte)c]);
+        foreach (var shape in strengths)
+            for (var i = 0; i < FilmFrames; i++)
+            {
+                var pixels = Draw(FilmSide, IconMoment + i / (double)FilmFrames, 1, sparks: true, shape).Select(h => (byte)Math.Round(h * 255)).ToArray();
+                for (var at = 0; at < pixels.Length; at++)
+                {
+                    int left = at % FilmSide > 0 ? pixels[at - 1] : 0, above = at >= FilmSide ? pixels[at - FilmSide] : 0;
+                    packed.WriteByte((byte)(pixels[at] - (left + above) / 2));
+                }
+            }
+    }
+    Console.WriteLine($"{path}: {new FileInfo(path).Length / 1024} KB");
+}
+
 // The ramp has 256 colours, which is what a GIF can hold: nothing is lost.
 void WriteGif(string path, int size)
 {
@@ -129,7 +157,7 @@ void WriteGif(string path, int size)
     file.Write([0x21, 0xFF, 0x0B, .. "NETSCAPE2.0"u8, 3, 1, 0, 0, 0]); // for ever
     for (var i = 0; i < Frames; i++)
     {
-        var pixels = Draw(size, IconMoment + i / (double)Frames, 1, sparks: true).Select(h => (byte)Math.Round(h * 255)).ToArray();
+        var pixels = Draw(size, IconMoment + i / (double)Frames, 1, sparks: true, normal).Select(h => (byte)Math.Round(h * 255)).ToArray();
         file.Write([0x21, 0xF9, 4, 0, Hundredths, 0, 0, 0]);
         file.Write((byte)0x2C); file.Write(0); file.Write((ushort)size); file.Write((ushort)size); file.Write((byte)0);
         file.Write((byte)8);
@@ -196,7 +224,7 @@ void WriteIcon(string path, params int[] sizes)
 byte[] IconPicture(int size)
 {
     var small = size <= 32;
-    var heat = Draw(size, IconMoment, small ? 1.05 : 1, sparks: !small);
+    var heat = Draw(size, IconMoment, small ? 1.05 : 1, sparks: !small, normal);
     var rows = new MemoryStream();
     double half = size / 2.0, radius = size * (small ? 0.20 : 0.23), edge = Math.Max(1, size * 0.012);
     for (var y = 0; y < size; y++)
@@ -238,3 +266,7 @@ static void Chunk(Stream file, ReadOnlySpan<byte> name, byte[] data)
     }
     file.Write(Number(~crc));
 }
+
+/// <param name="Taper">Smaller keeps the flame wide further up.</param>
+/// <param name="Heat">Added everywhere, so the bright core grows or shrinks.</param>
+record Shape(double Width, double Taper, double Heat, int Sparks);

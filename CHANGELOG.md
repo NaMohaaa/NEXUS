@@ -9,6 +9,7 @@ NaRa shows the part about a new version before it updates. Write for people who 
 - **Arabic.** The whole app speaks Arabic, from right to left, if Windows does. Or choose the language in Settings, under *Appearance*
 - **Get apps.** Setting up a new PC? Choose Discord, Steam, Chrome and others from one page, and NaRa downloads and installs them one after the other, straight from their makers. Or search thousands more. It asks before every installation
 - **A new picture.** Purple fire on black. It burns while the window is open and *Animations* is on
+- **Living fire.** The fire is calm while your PC rests and wild while it works hard. If you like it, let it burn on the desktop too: Settings, *Fire on the desktop*
 - Fixed: the app could crash while closing if it was still loading icons. Nothing was lost, but Windows noted an error
 
 ## 1.1.0
