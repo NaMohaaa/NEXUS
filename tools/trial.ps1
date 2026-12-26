@@ -1,4 +1,5 @@
 # What the trials on throwaway machines share. They set $Setup and $Out first.
+if (-not $env:CI) { throw 'This is for throwaway machines only.' }
 $Out = (New-Item -ItemType Directory -Force $Out).FullName
 $app = Join-Path $env:LOCALAPPDATA 'Programs\NEXUS'
 $exe = Join-Path $app 'NEXUS.exe'
@@ -53,11 +54,16 @@ function Invoke-Setup([string]$name, [string]$file = $Setup) {
 $os = Get-CimInstance Win32_OperatingSystem
 "$($os.Caption) $($os.Version), $env:PROCESSOR_ARCHITECTURE, screen $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Size)"
 
+# The agent of GitHub on the ARM machines asks for the Linux subsystem every 90 seconds, with or without NEXUS. Windows answers
+# with a window that offers to install it, and that window takes the keys. Here wsl.exe does nothing instead.
+$wsl = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'
+if (-not (Test-Path $wsl)) { New-Item $wsl | Out-Null }
+Set-ItemProperty $wsl Debugger "$env:SystemRoot\System32\systray.exe"
+Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
 # A machine nobody has signed in to before may cover everything with "Choose privacy settings for your device", and its open
 # Start menu takes what is typed and opens the app by itself, which would look like a success.
 function Clear-Way {
-    # The ARM machines install the Linux subsystem by themselves at some point, in a window that takes the keys.
-    Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Get-Process WWAHost, CloudExperienceHost, StartMenuExperienceHost, SearchHost, SearchApp -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Sleep 1
 }
