@@ -1,3 +1,4 @@
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -52,7 +53,7 @@ public sealed partial class PacksView : UserControl, IPage
     // ---- Packs -------------------------------------------------------------------------------
 
     private void OnNew(object sender, RoutedEventArgs e) =>
-        _ = PackEditDialog.ShowAsync(_host, XamlRoot, new Pack("", "", "", PackRules.DefaultGlyph, Theme.Presets[_host.Packs.Packs.Count % Theme.Presets.Count].Hex, []), L.T("New pack"));
+        _ = EditAsync(new Pack("", "", "", PackRules.DefaultGlyph, Theme.Presets[_host.Packs.Packs.Count % Theme.Presets.Count].Hex, []));
 
     private void OnEdit(object sender, RoutedEventArgs e)
     {
@@ -64,7 +65,20 @@ public sealed partial class PacksView : UserControl, IPage
         if (Item(sender) is { } item) _ = EditAsync(item.Pack with { Id = "" });
     }
 
-    private Task EditAsync(Pack pack) => PackEditDialog.ShowAsync(_host, XamlRoot, pack, L.T("Edit pack"));
+    private async Task EditAsync(Pack pack)
+    {
+        if (await PackEditDialog.ShowAsync(_host, XamlRoot, pack, pack.Apps.Count == 0 && pack.Id.Length == 0 ? L.T("New pack") : L.T("Edit pack")) is not { } saved) return;
+        // The card was replaced by a new one, and the focus went with the old one.
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            var index = Vm.Mine.ToList().FindIndex(i => i.Pack.Id == saved.Id);
+            if (index < 0 || _host.Apps.View.Kind != ViewKind.Packs || Dialogs.IsOpen) return;
+            var card = MineCards.GetOrCreateElement(index);
+            card.UpdateLayout();
+            card.StartBringIntoView();
+            (FocusManager.FindLastFocusableElement(card) as Control)?.Focus(FocusState.Programmatic);
+        });
+    }
 
     private async void OnOpenFile(object sender, RoutedEventArgs e)
     {

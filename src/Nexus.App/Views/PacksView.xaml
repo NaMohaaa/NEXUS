@@ -90,7 +90,7 @@
                             <TextBlock Grid.Column="1" Text="{controls:T Text='Put the apps you always want into a pack. On your next PC, or that of a friend, NaRa then installs all of them in one go.'}" Style="{StaticResource NxBody}" FontSize="13" Foreground="{ThemeResource NxTextMutedBrush}" TextWrapping="Wrap" />
                         </Grid>
                     </Border>
-                    <ItemsRepeater ItemsSource="{x:Bind Vm.Mine}" ItemTemplate="{StaticResource CardTemplate}" Loaded="OnCardsLoaded" XYFocusKeyboardNavigation="Enabled">
+                    <ItemsRepeater x:Name="MineCards" ItemsSource="{x:Bind Vm.Mine}" ItemTemplate="{StaticResource CardTemplate}" Loaded="OnCardsLoaded" XYFocusKeyboardNavigation="Enabled">
                         <ItemsRepeater.Layout><UniformGridLayout MinItemWidth="290" MinItemHeight="190" MinColumnSpacing="10" MinRowSpacing="10" ItemsStretch="Fill" /></ItemsRepeater.Layout>
                     </ItemsRepeater>
                 </StackPanel>
