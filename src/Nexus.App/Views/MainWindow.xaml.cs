@@ -393,7 +393,7 @@ public sealed partial class MainWindow : Window
         SearchBox.SelectAll();
     }
 
-    private void ClearSearch()
+    public void ClearSearch()
     {
         if (SearchBox.Text.Length > 0) SearchBox.Text = "";
     }

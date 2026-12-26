@@ -130,6 +130,8 @@ public sealed class WindowIntegrationTests : IDisposable
                     Assert.True(Above(desktop, ours));
                     bottom.PlaceAboveDesktop();
                     Assert.True(Above(ours, desktop) && Above(desktop, app));
+                    SetWindowPos(ours, 0, -5010, -5010, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+                    Assert.True(Above(ours, desktop), "Moving it does not send it behind the desktop");
 
                     // And back.
                     SetWindowPos(desktop, HWND_BOTTOM, 0, 0, 0, 0, keep);

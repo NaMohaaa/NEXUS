@@ -46,12 +46,15 @@ public static class ForceUninstallDialog
             var measuring = SpaceMeter.StartAsync(uninstaller, plan, tooLate.Token);
             if (!await ConfirmAsync(root, plan)) return;
             await Task.WhenAny(measuring, Task.Delay(1000));
-            var show = new Show(new BurningIcon(item, root.RasterizationScale), measuring.IsCompleted ? await measuring : null);
+            var show = new Show(new BurningIcon(item, root.RasterizationScale), measuring.IsCompleted ? await measuring : null, () => host.Diary.NoteOwnWork(item.App.Entry.Name));
             tooLate.Cancel();
             changed = true;
-            host.Diary.NoteOwnWork(plan.Name);
             if (plan.PackageFamily is not null) await RemoveStoreAppAsync(root, plan, show);
-            else if (await RunUninstallerAsync(root, uninstaller, plan)) await RemoveLeftoversAsync(host, root, uninstaller, plan, show);
+            else if (await RunUninstallerAsync(root, uninstaller, plan))
+            {
+                if (plan.Command is not null && !await uninstaller.IsStillInstalledAsync(plan)) show.Gone();
+                await RemoveLeftoversAsync(host, root, uninstaller, plan, show);
+            }
         }
         catch (Exception ex)
         {
@@ -68,7 +71,8 @@ public static class ForceUninstallDialog
 
     /// <param name="Icon">Of the app, ready to burn.</param>
     /// <param name="Space">What the app took up before; null when that is not known.</param>
-    private sealed record Show(BurningIcon Icon, SpaceMeter? Space);
+    /// <param name="Gone">To call as soon as the app is gone, for the PC diary. The report may stay open for long.</param>
+    private sealed record Show(BurningIcon Icon, SpaceMeter? Space, Action Gone);
 
     // ---- 1. Ask ----------------------------------------------------------------------------------
 
@@ -107,6 +111,7 @@ public static class ForceUninstallDialog
             await Tell(root, L.T("{0} was not uninstalled", plan.Name), error);
             return;
         }
+        show.Gone();
         var panel = Panel();
         panel.Children.Add(Ash(show, L.T("Windows removed it together with its settings and data."), []));
         await Dialogs.ShowAsync(Dialogs.Create(root, L.T("{0} is uninstalled", plan.Name), panel, null, L.T("Close")));
@@ -183,7 +188,9 @@ public static class ForceUninstallDialog
         }
 
         var report = await Busy(root, L.N(chosen.Count, "Removing {0} item…", "Removing {0} items…"), uninstaller.RemoveAsync(plan, chosen, host.MainWindow?.Handle ?? 0), BurnRules.WillGo(plan, chosen, left.Items.Count, MayExist) ? show.Icon : null);
-        await ReportAsync(host, root, plan, report, BurnRules.IsGone(plan, report.Items.Count(i => i.Error is null), left.Items.Count, MayExist) ? show : null);
+        var gone = BurnRules.IsGone(plan, report.Items.Count(i => i.Error is null), left.Items.Count, MayExist);
+        if (gone) show.Gone();
+        await ReportAsync(host, root, plan, report, gone ? show : null);
     }
 
     private static async Task<List<Leftover>?> PickAsync(AppHost host, XamlRoot root, UninstallPlan plan, LeftoverList left)

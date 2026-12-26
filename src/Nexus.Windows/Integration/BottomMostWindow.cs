@@ -59,8 +59,14 @@ public sealed class BottomMostWindow : IDisposable
         switch (message)
         {
             case WM_WINDOWPOSCHANGING:
-                // Every attempt to reorder the window, including the one that comes with activating it, is redirected.
                 var position = (WINDOWPOS*)lParam;
+                if (_raised && (position->Flags & SWP_NOZORDER) != 0)
+                {
+                    // Only moved or resized while the desktop is raised: the bottom is behind the desktop now.
+                    position->Flags |= SWP_NOOWNERZORDER;
+                    break;
+                }
+                // Every attempt to reorder the window, including the one that comes with activating it, is redirected.
                 position->InsertAfter = _insertAfter;
                 // Without NOOWNERZORDER our own menus and dialogs would be pulled down as well.
                 position->Flags = (position->Flags & ~SWP_NOZORDER) | SWP_NOOWNERZORDER;

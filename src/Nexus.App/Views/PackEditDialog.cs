@@ -81,6 +81,8 @@ public sealed class PackEditDialog
         var answer = await Dialogs.ShowAsync(editor._dialog);
         editor._asking.Cancel();
         if (answer != ContentDialogResult.Primary) return null;
+        // What was looked for may not be in the new pack, which would then be nowhere to be seen.
+        if (pack.Id.Length == 0) host.MainWindow?.ClearSearch();
         return host.Packs.Save(pack with { Name = editor._name.Text, Description = editor._description.Text, Glyph = editor._look.Glyph, Color = editor._look.Color, Apps = editor.Apps });
     }
 

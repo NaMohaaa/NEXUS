@@ -37,7 +37,7 @@ public sealed class StoreInstallDialog
             Spacing = 12,
             Children = { new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { new ProgressRing { Width = 24, Height = 24, IsActive = true }, wait } } },
         };
-        _dialog = Dialogs.Create(root, Title(items), _panel, L.T("Install"));
+        _dialog = Dialogs.Create(root, Title([.. items.Select(i => i.IsKnown ? i.Name : null)]), _panel, L.T("Install"));
         _dialog.IsPrimaryButtonEnabled = false;
     }
 
@@ -61,7 +61,7 @@ public sealed class StoreInstallDialog
         var ready = await loading;
         if (answer != ContentDialogResult.Primary) return false;
         // With the terms that were shown. Should there be others by then, the installation stops and says so.
-        foreach (var (item, details) in ready) _host.Downloads.Add(item.Id, item.Name, details.Terms);
+        foreach (var (item, details) in ready) _host.Downloads.Add(item.Id, NameOf(item, details), details.Terms);
         return ready.Count > 0;
     }
 
@@ -84,14 +84,14 @@ public sealed class StoreInstallDialog
 
         _panel.Children.Clear();
         if (ready.Count > 0) _panel.Children.Add(new Border { Style = (Style)Application.Current.Resources["NxCard"], Child = _scroller });
-        string[] silent = [.. _items.Where((_, i) => unanswered[i]).Select(i => i.Name)];
+        string[] silent = [.. _items.Where((_, i) => unanswered[i]).Select(i => NameOf(i))];
         if (silent.Length > 0) _panel.Children.Add(Dialogs.Text(ready.Count == 0 ? StoreErrors.Unreachable : L.T("Left out for now, because there was no answer: {0}", string.Join(L.T(", "), silent))));
-        foreach (var item in _items.Where((_, i) => details[i] is null && !unanswered[i])) _panel.Children.Add(Dialogs.Text(L.T("There are no details of {0} for this PC right now, so it is left out.", item.Name)));
+        foreach (var item in _items.Where((_, i) => details[i] is null && !unanswered[i])) _panel.Children.Add(Dialogs.Text(L.T("There are no details of {0} for this PC right now, so it is left out.", NameOf(item))));
         if (_extra is not null) _panel.Children.Add(_extra);
         if (ready.Count > 0)
         {
             _panel.Children.Add(Dialogs.Text(ready.Count == 1 ? L.T("By installing this app you accept the license terms of its maker.") : L.T("By installing these apps you accept the license terms of their makers.")));
-            _dialog.Title = Title([.. ready.Select(r => r.Item)]);
+            _dialog.Title = Title([.. ready.Select(r => NameOf(r.Item, r.Details))]);
             _dialog.IsPrimaryButtonEnabled = true;
             // Tells a screen reader that the details are there, and lets the arrow keys scroll them.
             _panel.UpdateLayout();
@@ -100,7 +100,10 @@ public sealed class StoreInstallDialog
         return ready;
     }
 
-    private static string Title(IReadOnlyList<StoreItem> items) => items.Count == 1 ? L.T("Install {0}?", items[0].Name) : L.N(items.Count, "Install {0} app?", "Install {0} apps?");
+    private static string Title(IReadOnlyList<string?> names) => names is [{ } only] ? L.T("Install {0}?", only) : L.N(names.Count, "Install {0} app?", "Install {0} apps?");
+
+    /// <summary>In a pack from somebody else, an app may go by any name. What WinGet calls it counts, or its id until that is known.</summary>
+    private static string NameOf(StoreItem item, StoreDetails? details = null) => item.IsKnown ? item.Name : details?.Name ?? item.Id;
 
     private StackPanel Describe(StoreItem item, StoreDetails about)
     {

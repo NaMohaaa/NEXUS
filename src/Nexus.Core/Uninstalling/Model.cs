@@ -84,6 +84,9 @@ public sealed record UninstallPlan
     public bool IsLoose { get; init; }
     /// <summary>A web page, script or game that another program starts: that program must stay.</summary>
     public bool IsHosted { get; init; }
+
+    /// <summary>A web page that a browser shows as an app. It is nothing but its shortcuts and its entry in Windows.</summary>
+    public bool IsWebApp { get; init; }
     public bool IsGame { get; init; }
     /// <summary>What a folder of this app may be called, reduced to letters and digits.</summary>
     public IReadOnlyList<string> Names { get; init; } = [];

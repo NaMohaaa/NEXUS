@@ -34,6 +34,15 @@ public sealed class DesktopFlameTests
         Assert.True(place.Left >= 0 && place.Right <= 1920 && place.Top >= 0 && place.Bottom <= 1041, place.ToString());
     }
 
+    [Theory]
+    [InlineData(0xC00000, 0x200000, false, false)] // a maximised browser
+    [InlineData(0, 0x200000, true, false)] // its full-screen video
+    [InlineData(0, 0x200000, false, true)]
+    [InlineData(0xC00000, 0x200008, true, true)] // the bar of a game, always on top
+    [InlineData(0xC00000, 0x80000, true, true)]
+    [InlineData(0, 0, false, false)] // a game
+    public void Only_windows_nothing_shines_through_let_it_rest(int style, int extended, bool isFront, bool shines) => Assert.Equal(shines, DesktopFlame.CanShineThrough(style, extended, isFront));
+
     [Fact]
     public void The_processor_is_busy_when_it_is_not_idle()
     {

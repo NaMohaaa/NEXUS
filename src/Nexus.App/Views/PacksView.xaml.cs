@@ -61,7 +61,7 @@ public sealed partial class PacksView : UserControl, IPage
 
     private void OnMakeMine(object sender, RoutedEventArgs e)
     {
-        if (Item(sender) is { } item) _ = EditAsync(_host.Packs.Save(item.Pack with { Id = "" }));
+        if (Item(sender) is { } item) _ = EditAsync(item.Pack with { Id = "" });
     }
 
     private Task EditAsync(Pack pack) => PackEditDialog.ShowAsync(_host, XamlRoot, pack, L.T("Edit pack"));

@@ -47,7 +47,6 @@ becomes NaRa: choose *Update now* in NEXUS.
 | Add a portable program | **+** at the top right, or drop the file on the window |
 | Rename, change icon or arguments | Right-click, **Edit details** (F2) |
 | Color its name | Right-click, **Name color**. Sidebar and headings have their colors in Settings, under *Appearance* |
-| Get rid of an app and what it leaves behind | Right-click, **Force uninstall**. It runs the app's own uninstaller, then lists what is left and removes what you tick. Those files go to the Recycle Bin, registry entries are saved in `Documents\NaRa\Removed apps` first. Windows may ask for administrator rights. Store apps are removed by Windows itself, with their data and for good |
 | See what changed on your PC | **PC diary** in the sidebar: apps added, updated and removed, and what now starts with Windows, day by day |
 | Hide a category or page | Right-click it in the sidebar, **Hide from the sidebar**. **Choose what to show** lists everything, the parts of the home page too |
 | Get rid of an app and what it leaves behind | Right-click, **Burn it (force uninstall)**. It runs the app's own uninstaller, then lists what is left and removes what you tick. Those files go to the Recycle Bin, registry entries are saved in `Documents\NaRa\Removed apps` first. Windows may ask for administrator rights. Store apps are removed by Windows itself, with their data and for good. Once the app is gone, its icon burns to ash and NaRa says how much space that made |

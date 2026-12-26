@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Media;
 using Nexus.App.Services;
 using Nexus.App.Theming;
 using Nexus.Core;
+using Nexus.Core.Discovery;
 using Nexus.Core.Packs;
 using Nexus.Core.Search;
 using Nexus.Core.Store;
@@ -43,9 +44,9 @@ public sealed partial class PackItem(Pack pack, bool isMine) : Observable
     {
         get
         {
+            if (!_busy && !IsComplete && _installed is { } here) return L.T("{0} of {1} installed", here, pack.Apps.Count);
             var count = L.N(pack.Apps.Count, "{0} app", "{0} apps");
-            var state = _busy ? L.T("Installing…") : IsComplete ? L.T("All installed") : _installed is { } here ? L.T("{0} of {1} installed", here, pack.Apps.Count) : null;
-            return state is null ? count : L.T("{0} · {1}", count, state);
+            return _busy ? L.T("{0} · {1}", count, L.T("Installing…")) : IsComplete ? L.T("{0} · {1}", count, L.T("All installed")) : count;
         }
     }
 
@@ -81,6 +82,8 @@ public sealed partial class PacksViewModel : Observable
     private Dictionary<string, StoreApp> _found = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>The ids that were in the last question WinGet answered.</summary>
     private HashSet<string> _known = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Those WinGet has recognized as installed. From then on it is believed as well when it says that one is gone.</summary>
+    private readonly HashSet<string> _confirmed = new(StringComparer.OrdinalIgnoreCase);
     private DateTimeOffset _asked;
     private Task<bool>? _asking;
 
@@ -96,7 +99,12 @@ public sealed partial class PacksViewModel : Observable
         host.Downloads.Changed += job =>
         {
             // Every percent of a download arrives here. Only what begins and ends matters.
-            if (job is not { State: StoreJobState.Running, Progress.Phase: not StorePhase.Waiting }) host.OnUi(SyncItems);
+            if (job is { State: StoreJobState.Running, Progress.Phase: not StorePhase.Waiting }) return;
+            host.OnUi(() =>
+            {
+                if (job.State == StoreJobState.Done) _confirmed.Remove(job.Id);
+                SyncItems();
+            });
         };
         host.Downloads.Finished += _ => host.OnUi(OnFinished);
         host.Apps.Refreshed += () => { Collect(); SyncItems(); };
@@ -177,6 +185,7 @@ public sealed partial class PacksViewModel : Observable
                     ids = Ids();
                     var found = await Task.Run(() => _host.Store.FindAsync([.. ids]));
                     (_found, _known, _asked) = (found.ToDictionary(a => a.Id, StringComparer.OrdinalIgnoreCase), ids, DateTimeOffset.Now);
+                    _confirmed.UnionWith(found.Where(a => a.Installed is not null).Select(a => a.Id));
                 } while (!Ids().IsSubsetOf(ids)); // a pack was added in the meantime
                 return true;
             }
@@ -208,10 +217,19 @@ public sealed partial class PacksViewModel : Observable
     private bool IsKnown(PackApp app) => _known.Contains(app.StoreId) || (_known.Count > 0 && StoreShelf.Find(app.StoreId)?.StorePage is not null);
     private bool IsOnItsWay(PackApp app) => _host.Downloads.Find(app.StoreId) is { IsActive: true };
 
-    /// <summary>WinGet doesn't recognize everything that is installed, for example a Firefox in Arabic, so the library is asked as well.</summary>
-    private bool IsInstalled(PackApp app) => _found.GetValueOrDefault(app.StoreId)?.Installed is not null || InLibrary(app) is not null;
+    /// <summary>WinGet doesn't recognize everything that is installed, for example a Firefox in Arabic, so the library and finished jobs are asked as well.</summary>
+    private bool IsInstalled(PackApp app) => _found.GetValueOrDefault(app.StoreId)?.Installed is not null || InLibrary(app) is not null
+        || (!_confirmed.Contains(app.StoreId) && _host.Downloads.Find(app.StoreId) is { State: StoreJobState.Done });
 
-    private AppItem? InLibrary(PackApp app) => _host.Apps.FindByName(app.Name) ?? (_found.GetValueOrDefault(app.StoreId) is { } official ? _host.Apps.FindByName(official.Name) : null);
+    private AppItem? InLibrary(PackApp app)
+    {
+        // WinGet's name of it often has the version that the name in the pack lacks.
+        var official = _found.GetValueOrDefault(app.StoreId)?.Name;
+        var version = official is null ? null : AppNames.Key(official).Version;
+        return Same(app.Name) ?? (official is null ? null : Same(official));
+
+        AppItem? Same(string name) => _host.Apps.FindByNameAndVersion(name) is { } item && !AppNames.VersionsConflict(version, AppNames.Key(item.App.Entry.Name).Version) ? item : null;
+    }
 
     /// <summary>What the pack would bring to this PC, for the dialog that asks before anything is installed.</summary>
     public IReadOnlyList<StoreItem> Missing(Pack pack) => [.. pack.Apps.Where(a => !IsInstalled(a) && !IsOnItsWay(a)).Select(ToStore)];

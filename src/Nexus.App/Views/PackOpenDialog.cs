@@ -48,6 +48,7 @@ public static class PackOpenDialog
         panel.Children.Add(Dialogs.Text(L.T("It goes to your packs. Nothing is installed until you choose Install there."), "NxCaption"));
 
         if (await Dialogs.ShowAsync(Dialogs.Create(root, pack.Name, panel, L.T("Keep it"))) != ContentDialogResult.Primary) return;
+        host.MainWindow?.ClearSearch();
         host.Packs.Save(pack);
         host.Post(new Notice(NoticeKind.Success, L.T("{0} was added.", pack.Name)));
     }

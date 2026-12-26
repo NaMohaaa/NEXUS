@@ -82,10 +82,19 @@ public sealed class ReclaimedTests
     [Fact]
     public void Web_apps_burn_with_their_last_shortcut_although_the_browser_stays()
     {
-        var web = Plan(@"C:\Program Files\Browser\browser.exe", hosted: true);
+        var web = Plan(@"C:\Program Files\Browser\browser.exe", hosted: true) with { IsWebApp = true };
         Assert.True(BurnRules.WillGo(web, [Shortcut], 1, _ => true));
         Assert.False(BurnRules.WillGo(web, [Shortcut], 2, _ => true));
         Assert.True(BurnRules.IsGone(web, 1, 1, _ => true));
         Assert.False(BurnRules.IsGone(Plan(null), 1, 2, _ => false));
+    }
+
+    [Fact]
+    public void A_game_that_a_launcher_starts_does_not_burn_with_its_shortcuts()
+    {
+        var game = Plan(@"C:\Riot\RiotClientServices.exe", hosted: true);
+        Assert.False(BurnRules.WillGo(game, [Shortcut], 1, _ => true));
+        Assert.False(BurnRules.IsGone(game, 1, 1, _ => true));
+        Assert.False(BurnRules.IsGone(Plan(null), 1, 1, _ => false));
     }
 }

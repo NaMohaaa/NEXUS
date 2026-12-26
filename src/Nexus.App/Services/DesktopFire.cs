@@ -31,7 +31,8 @@ internal sealed class DesktopFire : IDisposable
     {
         if (_host.IsQuitting) return;
         var s = _host.Settings.Current;
-        if (!s.FlameOnDesktop) PutOut();
+        // NaRa as the desktop fills the same place, and only one window can be the lowest.
+        if (!s.FlameOnDesktop || s.DesktopMode == DesktopMode.Replace) PutOut();
         else if (_flame is null) Light(s);
         else _flame.Set(_host.Animate, s.FlameFollowsPc);
     }

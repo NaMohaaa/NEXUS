@@ -75,6 +75,8 @@ public sealed partial class SettingsView : UserControl
         AnimationsSwitch.IsOn = s.Animations;
         FlameSwitch.IsOn = s.FlameFollowsPc;
         DesktopFlameSwitch.IsOn = s.FlameOnDesktop;
+        DesktopFlameSwitch.IsEnabled = s.DesktopMode != DesktopMode.Replace;
+        DesktopFlameRow.Description = DesktopFlameSwitch.IsEnabled ? L.T("A small flame behind your windows. Drag it where you like, or click it to open NaRa.") : L.T("Not while NaRa is your desktop.");
         HotkeySwitch.IsOn = s.HotkeyEnabled;
         HideAfterSwitch.IsOn = s.HideAfterLaunch;
         MinimizedSwitch.IsOn = s.StartMinimized;
@@ -352,7 +354,7 @@ public sealed partial class SettingsView : UserControl
     private void LoadBackup()
     {
         var latest = _host.Backup.ListBackups().FirstOrDefault();
-        BackupRow.Description = L.T("Settings, favorites, collections and edits in one file.")
+        BackupRow.Description = L.T("Settings, favorites, collections, packs and edits in one file.")
                                 + (latest.Path is null ? "" : " " + L.T("Last automatic backup: {0}.", latest.When.LocalDateTime.ToString("d MMMM", L.Culture)));
     }
 
@@ -387,7 +389,7 @@ public sealed partial class SettingsView : UserControl
         if (await Pickers.OpenFileAsync(XamlRoot, ".json") is not { } path) return;
         try
         {
-            var content = new StackPanel { Spacing = 12, Children = { Dialogs.Text(L.T("Your current settings, favorites, collections and edits are replaced by the ones in the file. NaRa backs up the current ones first.")) } };
+            var content = new StackPanel { Spacing = 12, Children = { Dialogs.Text(L.T("Your current settings, favorites, collections, packs and edits are replaced by the ones in the file. NaRa backs up the current ones first.")) } };
             var commands = _host.Backup.Review(path);
             if (commands.Count > 0) content.Children.Add(CommandList(commands));
             var dialog = Dialogs.Create(XamlRoot, L.T("Import {0}?", Path.GetFileName(path)), content, L.T("Import"));

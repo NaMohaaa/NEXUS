@@ -16,7 +16,7 @@ public sealed unsafe partial class DesktopFlame : IDisposable
 {
     private const nuint FrameTimer = 1, SettleTimer = 2;
     private const uint FrameMs = 50, RestMs = 500, SettleMs = 600;
-    private const uint Changed = WM_APP + 1;
+    private const uint Changed = WM_APP + 1, PutOut = WM_APP + 2;
 
     private readonly string _filmPath;
     private readonly Lock _gate = new();
@@ -73,7 +73,7 @@ public sealed unsafe partial class DesktopFlame : IDisposable
         lock (_gate)
         {
             _closing = true;
-            if (_window != 0) PostMessageW(_window, WM_CLOSE, 0, 0);
+            if (_window != 0) PostMessageW(_window, PutOut, 0, 0);
         }
     }
 
@@ -108,7 +108,7 @@ public sealed unsafe partial class DesktopFlame : IDisposable
             display = RegisterPowerSettingNotification(window, DisplayState, 0);
             Rest();
 
-            lock (_gate) if (_closing) PostMessageW(window, WM_CLOSE, 0, 0);
+            lock (_gate) if (_closing) PostMessageW(window, PutOut, 0, 0);
             while (GetMessageW(out var message, 0, 0, 0) > 0)
             {
                 TranslateMessage(message);
@@ -210,9 +210,11 @@ public sealed unsafe partial class DesktopFlame : IDisposable
                 Rest();
                 return 1;
 
-            case WM_CLOSE:
+            case PutOut:
                 PostQuitMessage(0);
                 return 0;
+            case WM_CLOSE:
+                return 0; // Alt+F4 was meant for another window. The settings and the menu put it out.
         }
         // A new desktop after a restart of Explorer may have come up over the fire.
         if (message == _taskbarCreated && message != 0) SetTimer(_window, SettleTimer, SettleMs, 0);
@@ -324,9 +326,12 @@ public sealed unsafe partial class DesktopFlame : IDisposable
         if (_menuOpen || Menu.Count == 0) return;
         _menuOpen = true;
         string? chosen;
+        var before = GetForegroundWindow();
         try { chosen = NativeMenu.Show(_window, Menu, x, y); }
         finally { _menuOpen = false; }
         if (chosen is not null) MenuInvoked?.Invoke(chosen);
+        // A menu needs the focus. Whoever had it gets it back.
+        else if (before != 0 && GetForegroundWindow() == _window) SetForegroundWindow(before);
     }
 
     // ---- "CPU 34%, graphics 12%" -------------------------------------------------------------

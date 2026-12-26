@@ -28,7 +28,7 @@ public sealed partial class LibraryViewModel : Observable
     private List<AppItem> _visible = [];
     private List<AppItem> _hidden = [];
     private List<AppItem> _searchable = [];
-    private Dictionary<string, AppItem>? _byName;
+    private ILookup<string, AppItem>? _byName;
     private ViewKey _view = new(ViewKind.Home);
     private ObservableCollection<AppItem> _viewItems = [];
     private DispatcherQueueTimer? _refreshTimer;
@@ -161,8 +161,16 @@ public sealed partial class LibraryViewModel : Observable
     /// <summary>The app that goes by this name, whatever its version. The names are only prepared when "Get apps" asks.</summary>
     public AppItem? FindByName(string name)
     {
-        _byName ??= _searchable.Concat(_hidden).GroupBy(i => AppNames.Key(i.App.Entry.Name).Base).ToDictionary(g => g.Key, g => g.First());
-        return _byName.GetValueOrDefault(AppNames.Key(name).Base);
+        _byName ??= _searchable.Concat(_hidden).ToLookup(i => AppNames.Key(i.App.Entry.Name).Base);
+        return _byName[AppNames.Key(name).Base].FirstOrDefault();
+    }
+
+    /// <summary>The same, but Python 3.10 is not Python 3.15. A name without a version stands for all of them.</summary>
+    public AppItem? FindByNameAndVersion(string name)
+    {
+        FindByName(name);
+        var key = AppNames.Key(name);
+        return _byName![key.Base].FirstOrDefault(i => !AppNames.VersionsConflict(key.Version, AppNames.Key(i.App.Entry.Name).Version));
     }
 
     public void Refresh()

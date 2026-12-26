@@ -44,14 +44,15 @@ public sealed partial class DesktopFlame
     private static bool IsCovered(nint window)
     {
         if (!GetWindowRect(window, out var ours)) return false;
+        // Its empty foot hangs over the edge of the work area, and lower than a maximised window does.
+        ours.Bottom -= (int)(ours.Height * EmptyBelow);
+        var front = GetForegroundWindow();
         var steps = 0;
         for (var w = GetWindow(window, GW_HWNDPREV); w != 0 && steps < 5000; w = GetWindow(w, GW_HWNDPREV), steps++)
         {
             if (!IsWindowVisible(w) || !GetWindowRect(w, out var r) || r.Left > ours.Left || r.Top > ours.Top || r.Right < ours.Right || r.Bottom < ours.Bottom) continue;
-            // Something can shine through these: the bars of games and recorders for example, which lie over everything.
-            const int seeThrough = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOREDIRECTIONBITMAP;
             const uint cloaked = 14;
-            if ((GetWindowLongW(w, GWL_EXSTYLE) & seeThrough) != 0 || IsIconic(w)) continue;
+            if (IsIconic(w) || CanShineThrough(GetWindowLongW(w, GWL_STYLE), GetWindowLongW(w, GWL_EXSTYLE), w == front)) continue;
             // On another virtual desktop, or an app that Windows has put to sleep.
             if (DwmGetWindowAttribute(w, cloaked, out var hidden, sizeof(int)) >= 0 && hidden != 0) continue;
             return true;
@@ -59,6 +60,15 @@ public sealed partial class DesktopFlame
         return false;
     }
 
+    /// <summary>The bars of games and recorders for example, which lie over everything.</summary>
+    internal static bool CanShineThrough(int style, int extended, bool isFront)
+    {
+        if ((extended & (WS_EX_LAYERED | WS_EX_TRANSPARENT)) != 0) return true;
+        // Browsers and Store apps draw like such a bar does, but have a title or are in front while they fill the screen.
+        return (extended & WS_EX_NOREDIRECTIONBITMAP) != 0 && ((extended & WS_EX_TOPMOST) != 0 || ((style & WS_CAPTION) != WS_CAPTION && !isFront));
+    }
+
+    private const int WS_CAPTION = 0xC00000;
     private const int WS_EX_TRANSPARENT = 0x20, WS_EX_LAYERED = 0x80000, WS_EX_NOREDIRECTIONBITMAP = 0x200000, WS_EX_NOACTIVATE = 0x8000000;
 
     [LibraryImport("dwmapi.dll")]

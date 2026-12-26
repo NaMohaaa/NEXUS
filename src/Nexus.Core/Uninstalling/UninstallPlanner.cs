@@ -81,6 +81,7 @@ public sealed partial class UninstallPlanner(ProtectedPlaces places, RegistryPla
             FolderNote = note,
             IsLoose = loose,
             IsHosted = hosted,
+            IsWebApp = hosted && IdentityKeys.WebAppId(entry.Arguments) is not null,
             IsGame = steam is not null || entry.Kind == EntryKind.Game,
             Names = hosted ? [] : OwnNames.For([.. ownNames, .. FolderNames(product), program is null ? null : PathRules.FileStem(program)]),
             Vendors = hosted ? [] : OwnNames.VendorNames([.. publishers, loose ? null : VendorFolder(product)]),
