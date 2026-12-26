@@ -18,10 +18,20 @@ public sealed class StoreTests
     [InlineData("InstallError", unchecked((int)0x8A150105), 5u, "There is not enough space on the drive.")]
     [InlineData("DownloadError", unchecked((int)0x8A150008), 0u, "The download didn't finish. Check your internet connection and try again.")]
     [InlineData("DownloadError", unchecked((int)0x8A150011), 0u, "The downloaded file is not the one the maker announced, so it was not opened. Try again in a day or two.")]
+    [InlineData("DownloadError", unchecked((int)0x800700E1), 0u, "Windows or your virus scanner blocked the downloaded file, so it was not opened.")]
+    [InlineData("InstallError", unchecked((int)0x8A150056), 0u, "This app can't be installed while NaRa runs as administrator. Start NaRa normally and try again.")]
     [InlineData("InstallError", unchecked((int)0x8A150006), 2u, "The app's own setup stopped with error 2.")]
     [InlineData("InternalError", unchecked((int)0x80004005), 0u, "Windows reports error 0x80004005.")]
     [InlineData("InternalError", 0, 0u, "The installation didn't finish.")]
     public void Errors_say_what_happened(string status, int error, uint installer, string expected) => Assert.Equal(expected, StoreErrors.Explain(status, error, installer));
+
+    [Theory]
+    [InlineData(0, 0u, false)]
+    [InlineData(0, 3010u, true)]
+    [InlineData(unchecked((int)0x8A150006), 1641u, true)]
+    [InlineData(unchecked((int)0x8A15010B), 0u, true)]
+    [InlineData(unchecked((int)0x8A150006), 1603u, false)]
+    public void A_missing_restart_is_no_failure(int error, uint installer, bool expected) => Assert.Equal(expected, StoreErrors.IsRestart(error, installer));
 }
 
 public sealed class StoreSearchTests

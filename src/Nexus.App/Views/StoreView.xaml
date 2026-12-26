@@ -6,7 +6,7 @@
     xmlns:vm="using:Nexus.App.ViewModels">
     <UserControl.Resources>
         <DataTemplate x:Key="CardTemplate" x:DataType="vm:StoreItem">
-            <Border Style="{StaticResource NxCard}" Padding="12,0">
+            <Border x:Name="Card" Style="{StaticResource NxCard}" Padding="12,0" UseSystemFocusVisuals="True" AutomationProperties.Name="{x:Bind Name}">
                 <Grid ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="22" />
@@ -68,7 +68,7 @@
         </StackPanel>
 
         <ScrollViewer x:Name="Scroller" Grid.Row="1" HorizontalScrollMode="Disabled">
-            <StackPanel x:Name="Body" Margin="28,4,28,28">
+            <StackPanel x:Name="Body" Margin="28,4,28,28" LosingFocus="OnLosingFocus">
                 <Border Style="{StaticResource NxCard}" Padding="20,18" Margin="0,0,0,24" Visibility="{x:Bind Vm.HasProblem, Mode=OneWay}">
                     <Grid ColumnSpacing="16">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
@@ -79,7 +79,7 @@
                                 <TextBlock Text="{x:Bind Vm.ProblemText, Mode=OneWay}" Style="{StaticResource NxBody}" FontSize="13" Foreground="{ThemeResource NxTextMutedBrush}" TextWrapping="Wrap" />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind Vm.CanRetry, Mode=OneWay}">
-                                <Button Content="{controls:T Text='Set it up'}" Style="{StaticResource AccentButtonStyle}" CornerRadius="8" Click="OnSetUp" IsEnabled="{x:Bind Vm.IsIdle, Mode=OneWay}" Visibility="{x:Bind Vm.CanSetUp, Mode=OneWay}" />
+                                <Button Content="{x:Bind Vm.SetUpText, Mode=OneWay}" Style="{StaticResource AccentButtonStyle}" CornerRadius="8" Click="OnSetUp" IsEnabled="{x:Bind Vm.IsIdle, Mode=OneWay}" Visibility="{x:Bind Vm.CanSetUp, Mode=OneWay}" />
                                 <Button Content="{controls:T Text='Try again'}" CornerRadius="8" Click="OnRetry" IsEnabled="{x:Bind Vm.IsIdle, Mode=OneWay}" />
                             </StackPanel>
                         </StackPanel>

@@ -51,14 +51,15 @@ public sealed class StoreQueueTests
     }
 
     [Fact]
-    public async Task Whether_the_terms_were_accepted_reaches_the_store()
+    public async Task The_terms_that_were_shown_reach_the_store()
     {
-        _queue.Add("a", "A", termsAccepted: true);
+        StoreTerms[] shown = [new("Terms", "Be nice.", null)];
+        _queue.Add("a", "A", shown);
         Add("b");
-        foreach (var accepted in (bool[])[true, false])
+        foreach (var accepted in (StoreTerms[][])[shown, []])
         {
             var install = await _store.Next();
-            Assert.Equal(accepted, install.TermsAccepted);
+            Assert.Equal(accepted, install.Accepted);
             install.End();
         }
         await Finished();
@@ -190,7 +191,7 @@ public sealed class StoreQueueTests
         ], steps);
     }
 
-    private StoreJob Add(string id) => _queue.Add(id, id.ToUpperInvariant(), termsAccepted: false);
+    private StoreJob Add(string id) => _queue.Add(id, id.ToUpperInvariant(), []);
     private Task<IReadOnlyList<StoreJob>> Finished() => _finished.Reader.ReadAsync().AsTask().WaitAsync(FakeStore.Patience);
 
     private void AssertNothingMore()
@@ -210,12 +211,12 @@ public sealed class StoreQueueTests
         public bool HasNext => _installs.Reader.TryPeek(out _);
         public Task<Install> Next() => _installs.Reader.ReadAsync().AsTask().WaitAsync(Patience);
 
-        public async Task<StoreResult> InstallAsync(string id, bool termsAccepted, IProgress<StoreProgress> progress, CancellationToken ct = default)
+        public async Task<StoreResult> InstallAsync(string id, IReadOnlyList<StoreTerms> accepted, IProgress<StoreProgress> progress, CancellationToken ct = default)
         {
             MostAtOnce = Math.Max(MostAtOnce, Interlocked.Increment(ref _now));
             try
             {
-                var install = new Install(id, termsAccepted, progress, ct);
+                var install = new Install(id, accepted, progress, ct);
                 await using var _ = ct.Register(() => install.End(new StoreResult { Cancelled = true }));
                 _installs.Writer.TryWrite(install);
                 return await install.Result;
@@ -230,7 +231,7 @@ public sealed class StoreQueueTests
         public Task<bool> TrySetUpAsync() => throw new NotSupportedException();
     }
 
-    private sealed record Install(string Id, bool TermsAccepted, IProgress<StoreProgress> Progress, CancellationToken Ct)
+    private sealed record Install(string Id, IReadOnlyList<StoreTerms> Accepted, IProgress<StoreProgress> Progress, CancellationToken Ct)
     {
         private readonly TaskCompletionSource<StoreResult> _end = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public Task<StoreResult> Result => _end.Task;

@@ -153,18 +153,21 @@ public sealed partial class StoreViewModel : Observable
 
     /// <summary>Something keeps apps from being installed, and the card on top says what.</summary>
     public bool HasProblem => _state is not (null or StoreState.Ready);
-    public bool CanSetUp => _state == StoreState.Missing;
-    public bool CanRetry => _state is StoreState.Missing or StoreState.Offline;
-    public string ProblemGlyph => _state switch { StoreState.Missing => "\uE896", StoreState.Blocked => "\uE72E", _ => "\uF384" };
+    public bool CanSetUp => _state is StoreState.Missing or StoreState.Outdated;
+    public string SetUpText => _state == StoreState.Outdated ? L.T("Open the Store") : L.T("Set it up");
+    public bool CanRetry => CanSetUp || _state == StoreState.Offline;
+    public string ProblemGlyph => _state switch { StoreState.Missing or StoreState.Outdated => "\uE896", StoreState.Blocked => "\uE72E", _ => "\uF384" };
     public string ProblemTitle => _state switch
     {
         StoreState.Missing => L.T("This PC needs one more part from Microsoft"),
+        StoreState.Outdated => L.T("A part of Windows is too old"),
         StoreState.Blocked => L.T("Getting apps is switched off on this PC"),
         _ => L.T("No connection"),
     };
     public string ProblemText => _state switch
     {
         StoreState.Missing => L.T("It is called Windows Package Manager and downloads the apps. Windows normally sets it up by itself shortly after the first sign-in. You can wait for that, or set it up now."),
+        StoreState.Outdated => L.T("The Windows Package Manager, which downloads the apps, needs an update. In the Microsoft Store it is called App Installer. Update it there, then try again."),
         StoreState.Blocked => L.T("An administrator has switched off the Windows Package Manager, which downloads the apps."),
         _ => L.T("The list of apps can't be reached. Check your internet connection, then try again."),
     };
@@ -203,13 +206,18 @@ public sealed partial class StoreViewModel : Observable
     public async Task SetUpAsync()
     {
         if (_connecting) return;
-        SetConnecting(true);
-        var done = false;
-        try { done = await Task.Run(() => _host.Store.TrySetUpAsync()); }
-        catch (Exception ex) { Log.Error("Setting up WinGet", ex); }
-        SetConnecting(false);
-        if (done) await ConnectAsync();
-        else await _host.OpenLinkAsync("ms-windows-store://pdp/?ProductId=9NBLGGH4NNS1");
+        if (State == StoreState.Missing)
+        {
+            SetConnecting(true);
+            var done = false;
+            try { done = await Task.Run(() => _host.Store.TrySetUpAsync()); }
+            catch (Exception ex) { Log.Error("Setting up WinGet", ex); }
+            SetConnecting(false);
+            if (done) await ConnectAsync();
+            // Windows also reports success when it set up an App Installer from before WinGet was part of it.
+            if (done && State is not (StoreState.Missing or StoreState.Outdated)) return;
+        }
+        await _host.OpenLinkAsync("ms-windows-store://pdp/?ProductId=9NBLGGH4NNS1");
     }
 
     private void SetConnecting(bool value)

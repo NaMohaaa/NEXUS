@@ -3,13 +3,13 @@ namespace Nexus.Core.Store;
 public enum StoreJobState { Waiting, Running, Done, Failed, Cancelled }
 
 /// <summary>One app on its way to this PC.</summary>
-public sealed class StoreJob(string id, string name, bool termsAccepted)
+public sealed class StoreJob(string id, string name, IReadOnlyList<StoreTerms> accepted)
 {
     internal readonly CancellationTokenSource Cancellation = new();
 
     public string Id => id;
     public string Name => name;
-    internal bool TermsAccepted => termsAccepted;
+    internal IReadOnlyList<StoreTerms> Accepted => accepted;
     public StoreJobState State { get; internal set; }
     public StoreProgress Progress { get; internal set; } = new(StorePhase.Waiting);
     public StoreResult? Result { get; internal set; }
@@ -39,14 +39,14 @@ public sealed class StoreQueue(IAppStore store)
     public StoreJob? Find(string id) { lock (_gate) return _jobs.FindLast(j => j.Id.Equals(id, StringComparison.OrdinalIgnoreCase)); }
 
     /// <summary>Asking twice for the same app changes nothing.</summary>
-    public StoreJob Add(string id, string name, bool termsAccepted)
+    public StoreJob Add(string id, string name, IReadOnlyList<StoreTerms> accepted)
     {
         StoreJob job;
         bool start;
         lock (_gate)
         {
             if (_jobs.FindLast(j => j.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) is { IsActive: true } same) return same;
-            _jobs.Add(job = new StoreJob(id, name, termsAccepted));
+            _jobs.Add(job = new StoreJob(id, name, accepted));
             _round.Add(job);
             start = !_running;
             _running = true;
@@ -88,7 +88,7 @@ public sealed class StoreQueue(IAppStore store)
             if (job is null) break;
             Changed?.Invoke(job);
             StoreResult result;
-            try { result = await store.InstallAsync(job.Id, job.TermsAccepted, new Reporter(this, job), job.Cancellation.Token).ConfigureAwait(false); }
+            try { result = await store.InstallAsync(job.Id, job.Accepted, new Reporter(this, job), job.Cancellation.Token).ConfigureAwait(false); }
             catch (Exception ex)
             {
                 Log.Error($"Installing {job.Id}", ex);

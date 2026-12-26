@@ -194,13 +194,14 @@ public sealed class AppHost
     /// <summary>When the user wants it: while apps are being installed, only after a question. Windows and the setup do not wait for an answer.</summary>
     public async Task AskToQuitAsync(bool startAgain = false)
     {
-        if (_asking) return;
+        if (_asking) { ShowMain(); return; }
         if (Downloads.IsBusy)
         {
             _asking = true;
             try
             {
                 ShowMain();
+                if (!await Dialogs.CloseAsync()) { Post(new Notice(NoticeKind.Error, L.T("NaRa is in the middle of something. Quit it once that is done."))); return; }
                 var text = L.T("NaRa is still installing apps. If it quits now, the one it is working on may stay incomplete, and the ones after it are not installed.");
                 var dialog = Dialogs.Create(_main!.Content.XamlRoot, L.T("Quit NaRa now?"), Dialogs.Text(text), L.T("Quit NaRa"), L.T("Keep installing"));
                 dialog.DefaultButton = ContentDialogButton.Close;
@@ -656,7 +657,11 @@ public sealed class AppHost
     public async Task OpenLinkAsync(string url)
     {
         var result = await Launcher.LaunchAsync(new LaunchSpec(LaunchKind.Uri, url));
-        if (result is { Ok: false, Cancelled: false }) Post(new Notice(NoticeKind.Error, L.T("Your browser didn't open. The address is {0}", url)));
+        if (result is not { Ok: false, Cancelled: false }) return;
+        // Without the Microsoft Store on this PC, its page on the web says the same.
+        const string store = "ms-windows-store://pdp/?ProductId=";
+        if (url.StartsWith(store, StringComparison.Ordinal)) await OpenLinkAsync("https://apps.microsoft.com/detail/" + url[store.Length..]);
+        else Post(new Notice(NoticeKind.Error, L.T("Your browser didn't open. The address is {0}", url)));
     }
 
     /// <summary>A message next to the clock. Windows shows one at a time, so a click always belongs to the latest.</summary>

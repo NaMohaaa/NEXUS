@@ -7,6 +7,9 @@ public static class StoreErrors
     public static string Gone => L.T("This app is no longer offered for this PC.");
     public static string Terms => L.T("This app has terms that have to be accepted first. Try again.");
 
+    /// <summary>The setup did its work, and only a restart of Windows is missing. WinGet has a field for that, but never fills it in.</summary>
+    public static bool IsRestart(int error, uint installer) => (uint)error == 0x8A15010B || installer is 3010 or 1641;
+
     /// <param name="status">Name of WinGet's InstallResultStatus, or empty.</param>
     /// <param name="error">Its HRESULT, or 0.</param>
     /// <param name="installer">The exit code of the app's own setup, or 0.</param>
@@ -15,6 +18,8 @@ public static class StoreErrors
         // Declined at the question of Windows: as such, from the setup, or as the message of msiexec.
         (0x800704C7, _, _) or (_, 1223 or 1602, _) or (0x8A15010C, _, _) => L.T("It was cancelled."),
         (0x8A150011, _, _) => L.T("The downloaded file is not the one the maker announced, so it was not opened. Try again in a day or two."),
+        (0x800700E1 or 0x800700E2 or 0x8A15002D, _, _) => L.T("Windows or your virus scanner blocked the downloaded file, so it was not opened."),
+        (0x8A150056, _, _) => L.T("This app can't be installed while NaRa runs as administrator. Start NaRa normally and try again."),
         (0x8A150101 or 0x8A150102, _, _) or (_, 1618, _) => L.T("The app is open, or another installation is running. Close it and try again."),
         (0x8A150103 or 0x8A150111, _, _) => L.T("A file of the app is in use. Close the app and try again."),
         (0x8A150105 or 0x80070070, _, _) => L.T("There is not enough space on the drive."),

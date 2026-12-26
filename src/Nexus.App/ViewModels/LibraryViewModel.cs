@@ -161,7 +161,7 @@ public sealed partial class LibraryViewModel : Observable
     /// <summary>The app that goes by this name, whatever its version. The names are only prepared when "Get apps" asks.</summary>
     public AppItem? FindByName(string name)
     {
-        _byName ??= _searchable.GroupBy(i => AppNames.Key(i.App.Entry.Name).Base).ToDictionary(g => g.Key, g => g.First());
+        _byName ??= _searchable.Concat(_hidden).GroupBy(i => AppNames.Key(i.App.Entry.Name).Base).ToDictionary(g => g.Key, g => g.First());
         return _byName.GetValueOrDefault(AppNames.Key(name).Base);
     }
 

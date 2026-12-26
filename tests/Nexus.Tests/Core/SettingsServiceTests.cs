@@ -55,6 +55,26 @@ public sealed class SettingsServiceTests : IDisposable
     }
 
     [Fact]
+    public void Hidden_parts_are_kept_and_a_broken_list_does_no_harm()
+    {
+        using var service = new SettingsService(_data.Paths);
+        var changes = 0;
+        service.Changed += (_, _) => changes++;
+        service.Update(s => s with { HiddenParts = [ShownParts.Row("Recent"), ShownParts.Category("games")] });
+        service.Update(s => s with { HiddenParts = ["row:recent", "category:games"] });
+        Assert.Equal(1, changes);
+        Assert.False(service.Current.Shows(ShownParts.Row("recent")));
+        Assert.False(service.Current.Shows("CATEGORY:GAMES"));
+        Assert.True(service.Current.Shows(ShownParts.Collections));
+
+        service.Flush();
+        using var again = new SettingsService(_data.Paths);
+        Assert.Equal(["row:recent", "category:games"], again.Current.HiddenParts);
+        again.Update(s => s with { HiddenParts = ["", null!, "row:recent", "ROW:recent", new string('x', 5000)] });
+        Assert.Equal(["row:recent"], again.Current.HiddenParts);
+    }
+
+    [Fact]
     public void Changed_is_raised_once_on_the_calling_thread_and_not_for_equal_settings()
     {
         using var service = new SettingsService(_data.Paths);

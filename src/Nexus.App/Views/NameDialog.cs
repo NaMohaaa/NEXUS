@@ -48,6 +48,15 @@ public static class Dialogs
         finally { _open = null; }
     }
 
+    /// <summary>As if Cancel had been pressed, to make room for a question that can't wait.</summary>
+    /// <returns>False if one stayed open, because it is in the middle of something.</returns>
+    public static async Task<bool> CloseAsync()
+    {
+        _open?.Hide();
+        for (var i = 0; i < 40 && _open is not null; i++) await Task.Delay(50);
+        return _open is null;
+    }
+
     public static TextBlock Text(string text, string style = "NxBody") =>
         new() { Text = text, Style = (Style)Application.Current.Resources[style], TextWrapping = TextWrapping.Wrap };
 

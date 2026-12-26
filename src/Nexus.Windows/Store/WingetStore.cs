@@ -16,7 +16,11 @@ namespace Nexus.Windows.Store;
 public sealed class WingetStore : IAppStore
 {
     private const int MostResults = 40;
-    private const int ClassNotRegistered = unchecked((int)0x80040154), ServerUnavailable = unchecked((int)0x800706BA), CallFailed = unchecked((int)0x800706BE), Disconnected = unchecked((int)0x80010108), ByPolicy = unchecked((int)0x8A15003A);
+    private const int ClassNotRegistered = unchecked((int)0x80040154), ServerUnavailable = unchecked((int)0x800706BA), CallFailed = unchecked((int)0x800706BE), Disconnected = unchecked((int)0x80010108), NoInterface = unchecked((int)0x80004002), ByPolicy = unchecked((int)0x8A15003A);
+
+    /// <summary>How long a question may take. On a new PC, WinGet downloads its list during the first one.</summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan Pulse = TimeSpan.FromSeconds(3);
 
     private readonly SemaphoreSlim _opening = new(1, 1);
     private readonly ConcurrentDictionary<string, CatalogPackage> _packages = new(StringComparer.OrdinalIgnoreCase);
@@ -38,7 +42,7 @@ public sealed class WingetStore : IAppStore
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Log.Warn("WinGet", ex);
-            return ex.HResult switch { ClassNotRegistered => StoreState.Missing, ByPolicy => StoreState.Blocked, _ => StoreState.Offline };
+            return ex.HResult switch { ClassNotRegistered => StoreState.Missing, NoInterface => StoreState.Outdated, ByPolicy => StoreState.Blocked, _ => StoreState.Offline };
         }
         finally { _opening.Release(); }
     }
@@ -46,12 +50,15 @@ public sealed class WingetStore : IAppStore
     private async Task<StoreState> ConnectAsync()
     {
         _manager = Create<WingetManager>("C53A4F16-787E-42A4-B304-29EFFB4BF597");
+        // Came with WinGet 1.5, like everything about details and terms. Older ones answer searches as well, but nothing could be installed.
+        Options().AcceptPackageAgreements = false;
         var source = _manager.GetPredefinedPackageCatalog(PredefinedPackageCatalog.OpenWindowsCatalog);
         // Together with what is installed, so that every app also says whether it is already here.
         var both = Create<CreateCompositePackageCatalogOptions>("526534B8-7E46-47C8-8416-B1685C327D37");
         both.Catalogs.Add(source);
         both.CompositeSearchBehavior = CompositeSearchBehavior.RemotePackagesFromAllCatalogs;
-        var connected = await _manager.CreateCompositePackageCatalog(both).ConnectAsync();
+        var connecting = _manager.CreateCompositePackageCatalog(both).ConnectAsync();
+        var connected = await WaitAsync(connecting, connecting.AsTask(), Patience).ConfigureAwait(false);
         _packages.Clear();
         _catalog = connected.Status == ConnectResultStatus.Ok ? connected.PackageCatalog : null;
         _connectedAt = Environment.TickCount64;
@@ -96,16 +103,14 @@ public sealed class WingetStore : IAppStore
         var about = version.GetCatalogPackageMetadata();
         var installer = version.GetApplicableInstaller(Options());
         if (installer is null) return null;
-        var terms = new List<StoreTerms>();
-        for (var i = 0; i < about.Agreements.Count; i++) terms.Add(new StoreTerms(Clean(about.Agreements[i].Label), Clean(about.Agreements[i].Text), Clean(about.Agreements[i].Url)));
         return new StoreDetails(package.Id, package.Name, Clean(version.Publisher) ?? package.Id.Split('.')[0], version.Version)
         {
-            Description = Clean(about.ShortDescription), Website = Clean(about.PackageUrl) ?? Clean(about.PublisherUrl), License = Clean(about.License), LicenseUrl = Clean(about.LicenseUrl), Terms = terms,
+            Description = Clean(about.ShortDescription), Website = Clean(about.PackageUrl) ?? Clean(about.PublisherUrl), License = Clean(about.License), LicenseUrl = Clean(about.LicenseUrl), Terms = Terms(about),
             NeedsAdmin = installer.ElevationRequirement is ElevationRequirement.ElevationRequired or ElevationRequirement.ElevatesSelf || installer.Scope == PackageInstallerScope.System,
         };
     }, ct);
 
-    public async Task<StoreResult> InstallAsync(string id, bool termsAccepted, IProgress<StoreProgress> progress, CancellationToken ct = default)
+    public async Task<StoreResult> InstallAsync(string id, IReadOnlyList<StoreTerms> accepted, IProgress<StoreProgress> progress, CancellationToken ct = default)
     {
         try
         {
@@ -113,19 +118,19 @@ public sealed class WingetStore : IAppStore
             return await Task.Run(async () =>
             {
                 if (await PackageAsync(catalog, id, ct).ConfigureAwait(false) is not { DefaultInstallVersion: { } version } package) return new StoreResult(StoreErrors.Gone);
-                if (!termsAccepted && version.GetCatalogPackageMetadata().Agreements.Count > 0) return new StoreResult(StoreErrors.Terms);
+                if (!Terms(version.GetCatalogPackageMetadata()).SequenceEqual(accepted)) return new StoreResult(StoreErrors.Terms);
                 var options = Options();
-                options.AcceptPackageAgreements = termsAccepted;
+                options.AcceptPackageAgreements = accepted.Count > 0;
                 Log.Info($"Installing {id} {version.Version}");
                 var work = manager.InstallPackageAsync(package, options);
                 work.Progress = (_, p) => progress.Report(Translate(p));
-                using var stop = ct.Register(work.Cancel);
-                var result = await work;
+                using var stop = ct.Register(() => { try { work.Cancel(); } catch (Exception ex) { Log.Warn($"Cancelling {id}", ex); } });
+                var result = await WaitAsync(work, work.AsTask(), Timeout.InfiniteTimeSpan).ConfigureAwait(false);
                 _catalog = null;
                 Log.Info($"Installing {id}: {result.Status}, installer {result.InstallerErrorCode}, 0x{result.ExtendedErrorCode?.HResult ?? 0:X8}");
-                return result.Status == InstallResultStatus.Ok
-                    ? new StoreResult { NeedsRestart = result.RebootRequired }
-                    : new StoreResult(StoreErrors.Explain(result.Status.ToString(), result.ExtendedErrorCode?.HResult ?? 0, result.InstallerErrorCode));
+                var (error, installer) = (result.ExtendedErrorCode?.HResult ?? 0, result.InstallerErrorCode);
+                var restart = result.RebootRequired || StoreErrors.IsRestart(error, installer);
+                return result.Status == InstallResultStatus.Ok || restart ? new StoreResult { NeedsRestart = restart } : new StoreResult(StoreErrors.Explain(result.Status.ToString(), error, installer));
             }, CancellationToken.None).ConfigureAwait(false);
         }
         catch (OperationCanceledException) { return new StoreResult { Cancelled = true }; }
@@ -166,6 +171,21 @@ public sealed class WingetStore : IAppStore
         }
     }
 
+    /// <summary>
+    /// When the process of WinGet ends in the middle of its work, nobody says so and the task never completes. So it is asked
+    /// now and then how it is, which fails with the errors that <see cref="Forget"/> knows once the process is gone.
+    /// </summary>
+    private static async Task<T> WaitAsync<T>(global::Windows.Foundation.IAsyncInfo work, Task<T> task, TimeSpan limit)
+    {
+        var started = Environment.TickCount64;
+        while (await Task.WhenAny(task, Task.Delay(Pulse)).ConfigureAwait(false) != task)
+        {
+            _ = work.Status;
+            if (limit != Timeout.InfiniteTimeSpan && Environment.TickCount64 - started > limit.TotalMilliseconds) throw new TimeoutException("WinGet did not answer.");
+        }
+        return await task.ConfigureAwait(false);
+    }
+
     private bool Forget(Exception ex)
     {
         if (ex.HResult is not (ServerUnavailable or CallFailed or Disconnected)) return false;
@@ -181,7 +201,13 @@ public sealed class WingetStore : IAppStore
 
     private async Task<List<CatalogPackage>> MatchAsync(PackageCatalog catalog, FindPackagesOptions options, CancellationToken ct)
     {
-        var result = await catalog.FindPackagesAsync(options).AsTask(ct).ConfigureAwait(false);
+        var finding = catalog.FindPackagesAsync(options);
+        var result = await WaitAsync(finding, finding.AsTask(), Patience).ConfigureAwait(false);
+        if (result.Status != FindPackagesResultStatus.Ok)
+        {
+            _catalog = null;
+            throw new IOException($"WinGet could not search: {result.Status}");
+        }
         var matches = result.Matches;
         var count = matches.Count;
         var packages = new List<CatalogPackage>(count);
@@ -203,8 +229,7 @@ public sealed class WingetStore : IAppStore
         if (_packages.TryGetValue(id, out var known)) return known;
         var options = Create<FindPackagesOptions>("572DED96-9C60-4526-8F92-EE7D91D38C1A");
         options.Selectors.Add(Filter(PackageMatchField.Id, PackageFieldMatchOption.EqualsCaseInsensitive, id));
-        await ReadAsync(catalog, options, ct).ConfigureAwait(false);
-        return _packages.GetValueOrDefault(id);
+        return (await MatchAsync(catalog, options, ct).ConfigureAwait(false)).FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
     }
 
     private static PackageMatchFilter Filter(PackageMatchField field, PackageFieldMatchOption option, string value)
@@ -230,6 +255,13 @@ public sealed class WingetStore : IAppStore
         PackageInstallProgressState.Installing => new(StorePhase.Installing),
         _ => new(StorePhase.Finishing),
     };
+
+    private static List<StoreTerms> Terms(CatalogPackageMetadata about)
+    {
+        var terms = new List<StoreTerms>();
+        for (var i = 0; i < about.Agreements.Count; i++) terms.Add(new StoreTerms(Clean(about.Agreements[i].Label), Clean(about.Agreements[i].Text), Clean(about.Agreements[i].Url)));
+        return terms;
+    }
 
     private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 

@@ -157,7 +157,7 @@ static async Task<int> StoreAsync(string text, bool install)
     if (details is null) return install ? 1 : 0;
     Console.WriteLine($"{details}\n{clock.ElapsedMilliseconds} ms");
     if (!install) return 0;
-    var result = await store.InstallAsync(text, details.Terms.Count == 0, new Printer());
+    var result = await store.InstallAsync(text, [], new Printer());
     Console.WriteLine($"{result}\n{clock.ElapsedMilliseconds} ms");
     return result.Ok ? 0 : 1;
 }

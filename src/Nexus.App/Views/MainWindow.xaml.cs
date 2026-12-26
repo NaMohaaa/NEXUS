@@ -233,9 +233,12 @@ public sealed partial class MainWindow : Window
         if (!_pages.ContainsKey(kind) && NewPage(kind) is { } page)
         {
             _pages[kind] = page;
+            page.BarChanged += PlaceNotice;
             ContentHost.Children.Add((UIElement)page);
         }
         foreach (var (at, one) in _pages) ((UIElement)one).Visibility = at == kind ? Visibility.Visible : Visibility.Collapsed;
+        // What was looked for last time: the box is empty now, and nothing else would say why so little is shown.
+        Page?.Search("");
         Page?.OnShown();
         _library.Visibility = _vm.ShowsLibrary ? Visibility.Visible : Visibility.Collapsed;
         SettingsButton.IsActive = settings;
@@ -246,6 +249,8 @@ public sealed partial class MainWindow : Window
 
     /// <summary>The page that fills the window at the moment, if it is not the library or the settings.</summary>
     private IPage? Page => _pages.GetValueOrDefault(_vm.View.Kind);
+
+    private void PlaceNotice() => NoticeBar.Margin = new Thickness(24, 24, 24, 24 + (Page?.BarHeight ?? 0));
 
     private IPage? NewPage(ViewKind kind) => kind switch
     {
@@ -497,7 +502,7 @@ public sealed partial class MainWindow : Window
         NoticeAction.Content = notice.ActionText;
         NoticeAction.Visibility = notice.ActionText is null ? Visibility.Collapsed : Visibility.Visible;
         _noticeAction = notice.Action;
-        NoticeBar.Margin = new Thickness(24, 24, 24, 24 + (Page?.BarHeight ?? 0));
+        PlaceNotice();
         NoticeBar.Opacity = 1;
         NoticeBar.Translation = new Vector3(0, 0, 32);
         NoticeBar.IsHitTestVisible = NoticeAction.IsTabStop = NoticeClose.IsTabStop = true;

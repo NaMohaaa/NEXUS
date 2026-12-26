@@ -7,6 +7,7 @@ public interface IPage
     string? SearchHint { get; }
     /// <summary>What the page keeps at the bottom, which a notice must not cover.</summary>
     double BarHeight => 0;
+    event Action? BarChanged { add { } remove { } }
 
     /// <summary>Every time it comes into view, also by a second click on its row.</summary>
     void OnShown();

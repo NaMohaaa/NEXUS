@@ -6,6 +6,8 @@ public enum StoreState
     Ready,
     /// <summary>WinGet is not there, or not yet: Windows sets it up some time after the first sign-in.</summary>
     Missing,
+    /// <summary>It is there, but from before it could install what NaRa asks for. The Microsoft Store has a newer one.</summary>
+    Outdated,
     /// <summary>An administrator has switched it off.</summary>
     Blocked,
     /// <summary>It is there, but its list of apps could not be reached.</summary>
@@ -28,7 +30,7 @@ public sealed record StoreDetails(string Id, string Name, string Publisher, stri
     public string? LicenseUrl { get; init; }
     /// <summary>Windows is going to ask for permission.</summary>
     public bool NeedsAdmin { get; init; }
-    /// <summary>Terms the publisher wants to be accepted explicitly. InstallAsync refuses while they were not shown.</summary>
+    /// <summary>Terms the publisher wants to be accepted explicitly. InstallAsync refuses unless exactly these were shown.</summary>
     public IReadOnlyList<StoreTerms> Terms { get; init; } = [];
 }
 
@@ -63,7 +65,8 @@ public interface IAppStore
     Task<StoreDetails?> GetDetailsAsync(string id, CancellationToken ct = default);
 
     /// <summary>Only after the user said yes to exactly this app. Never throws; progress arrives on any thread.</summary>
-    Task<StoreResult> InstallAsync(string id, bool termsAccepted, IProgress<StoreProgress> progress, CancellationToken ct = default);
+    /// <param name="accepted">The terms the user has seen. The list may have changed since, and then the installation stops.</param>
+    Task<StoreResult> InstallAsync(string id, IReadOnlyList<StoreTerms> accepted, IProgress<StoreProgress> progress, CancellationToken ct = default);
 
     /// <summary>Asks Windows to set WinGet up for this user, which is all it needs on a new PC. False: it has to come from the Microsoft Store.</summary>
     Task<bool> TrySetUpAsync();

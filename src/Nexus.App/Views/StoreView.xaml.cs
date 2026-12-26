@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Nexus.App.Services;
 using Nexus.App.ViewModels;
 using Nexus.Core;
@@ -22,6 +23,8 @@ public sealed partial class StoreView : UserControl, IPage
         InitializeComponent();
         // Here, because the markup compiler stumbles over an apostrophe inside a text.
         IntroText.Text = L.T("Downloaded from the makers' own servers with the Windows Package Manager.");
+        Bar.SizeChanged += (_, _) => BarChanged?.Invoke();
+        Vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Vm.HasChosen)) BarChanged?.Invoke(); };
     }
 
     public StoreViewModel Vm { get; }
@@ -29,6 +32,7 @@ public sealed partial class StoreView : UserControl, IPage
 
     /// <summary>How much of the page the bar at the bottom takes, which a notice must not cover.</summary>
     public double BarHeight => Vm.HasChosen ? Bar.ActualHeight : 0;
+    public event Action? BarChanged;
 
     public void OnShown()
     {
@@ -65,7 +69,22 @@ public sealed partial class StoreView : UserControl, IPage
 
     private async void OnInstallChosen(object sender, RoutedEventArgs e)
     {
-        if (await StoreInstallDialog.ShowAsync(_host, XamlRoot, Vm.Chosen)) Vm.ClearChosen();
+        // What goes into the queue loses its tick by itself, and what had to be left out keeps it for another try.
+        await StoreInstallDialog.ShowAsync(_host, XamlRoot, Vm.Chosen);
+    }
+
+    /// <summary>A button that did its job disappears, and the focus would jump to the top of the window. It stays with the card instead.</summary>
+    private void OnLosingFocus(UIElement sender, LosingFocusEventArgs e)
+    {
+        if (e.OldFocusedElement is not Button { Visibility: Visibility.Collapsed, Tag: StoreItem } button) return;
+        for (DependencyObject? at = button; at is not null; at = VisualTreeHelper.GetParent(at))
+        {
+            if (at is not Border { Name: "Card" } card) continue;
+            var next = FocusManager.FindFirstFocusableElement(card);
+            if (next is null) { card.IsTabStop = true; next = card; }
+            e.TrySetNewFocusedElement(next);
+            return;
+        }
     }
 
     private void OnClear(object sender, RoutedEventArgs e) => Vm.ClearChosen();

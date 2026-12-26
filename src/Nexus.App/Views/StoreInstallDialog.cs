@@ -58,20 +58,21 @@ public sealed class StoreInstallDialog
         closed.Cancel();
         var ready = await loading;
         if (answer != ContentDialogResult.Primary) return false;
-        // Without terms to accept nothing was accepted. Should some turn up in the meantime, the installation stops and says so.
-        foreach (var (item, details) in ready) _host.Downloads.Add(item.Id, item.Name, termsAccepted: details.Terms.Count > 0);
+        // With the terms that were shown. Should there be others by then, the installation stops and says so.
+        foreach (var (item, details) in ready) _host.Downloads.Add(item.Id, item.Name, details.Terms);
         return ready.Count > 0;
     }
 
     private async Task<IReadOnlyList<(StoreItem Item, StoreDetails Details)>> LoadAsync(CancellationToken ct)
     {
         var details = new StoreDetails?[_items.Count];
+        var unanswered = 0;
         try
         {
             await Parallel.ForEachAsync(Enumerable.Range(0, _items.Count), new ParallelOptions { MaxDegreeOfParallelism = AtOnce, CancellationToken = ct }, async (i, stop) =>
             {
                 try { details[i] = await _host.Store.GetDetailsAsync(_items[i].Id, stop); }
-                catch (Exception ex) when (ex is not OperationCanceledException) { Log.Warn($"Details of {_items[i].Id}", ex); }
+                catch (Exception ex) when (ex is not OperationCanceledException) { Interlocked.Increment(ref unanswered); Log.Warn($"Details of {_items[i].Id}", ex); }
             });
         }
         catch (OperationCanceledException) { return []; }
@@ -81,7 +82,8 @@ public sealed class StoreInstallDialog
 
         _panel.Children.Clear();
         if (ready.Count > 0) _panel.Children.Add(new Border { Style = (Style)Application.Current.Resources["NxCard"], Child = _scroller });
-        foreach (var (item, _) in _items.Zip(details).Where(p => p.Second is null)) _panel.Children.Add(Dialogs.Text(L.T("There are no details of {0} for this PC right now, so it is left out.", item.Name)));
+        if (unanswered > 0) _panel.Children.Add(Dialogs.Text(StoreErrors.Unreachable));
+        else foreach (var (item, _) in _items.Zip(details).Where(p => p.Second is null)) _panel.Children.Add(Dialogs.Text(L.T("There are no details of {0} for this PC right now, so it is left out.", item.Name)));
         if (ready.Count > 0)
         {
             _panel.Children.Add(Dialogs.Text(ready.Count == 1 ? L.T("By installing this app you accept the license terms of its maker.") : L.T("By installing these apps you accept the license terms of their makers.")));
