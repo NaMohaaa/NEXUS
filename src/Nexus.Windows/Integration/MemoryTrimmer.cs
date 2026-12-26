@@ -18,6 +18,13 @@ public static partial class MemoryTrimmer
         K32EmptyWorkingSet(GetCurrentProcess());
     }
 
+    /// <summary>While the window is open: only what .NET holds without using it, and only if that is worth the short stop.</summary>
+    public static void Settle()
+    {
+        if (GC.GetGCMemoryInfo().TotalCommittedBytes - GC.GetTotalMemory(false) < 8 << 20 && GC.CollectionCount(0) > 0) return;
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+    }
+
     [LibraryImport("kernel32.dll")]
     private static partial nint GetCurrentProcess();
 

@@ -17,7 +17,12 @@ public sealed partial class AppTile : UserControl, IAppElement
     public AppTile()
     {
         InitializeComponent();
-        PointerEntered += (_, _) => ScaleIcon(1.08f);
+        PointerEntered += (_, _) =>
+        {
+            // Only now: a tooltip per app would be a hundred objects that nobody looks at.
+            ToolTipService.SetToolTip(Root, Item?.Tooltip);
+            ScaleIcon(1.08f);
+        };
         PointerExited += (_, _) => ScaleIcon(1);
         PointerPressed += (_, _) => ScaleIcon(0.94f);
         PointerReleased += (_, _) => ScaleIcon(1.08f);
@@ -44,10 +49,18 @@ public sealed partial class AppTile : UserControl, IAppElement
         if (size <= 0) return;
         IconHost.Width = IconHost.Height = size;
         IconHost.CenterPoint = new Vector3(size / 2f, size / 2f, 0);
-        Plate.CornerRadius = new CornerRadius(size * 0.24);
-        Letter.FontSize = size * 0.46;
+        SizePlate();
         Label.FontSize = size >= 72 ? 13 : 12;
         Label.LineHeight = size >= 72 ? 17 : 15;
+    }
+
+    private void OnPlateLoaded(object sender, RoutedEventArgs e) => SizePlate();
+
+    private void SizePlate()
+    {
+        if (Plate is null || IconSize <= 0) return;
+        Plate.CornerRadius = new CornerRadius(IconSize * 0.24);
+        Letter.FontSize = IconSize * 0.46;
     }
 
     private void ScaleIcon(float scale)

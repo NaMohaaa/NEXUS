@@ -89,7 +89,7 @@
                       SizeChanged="OnGridSizeChanged"
                       AutomationProperties.Name="{controls:T Text='Applications'}">
                 <GridView.ItemsPanel>
-                    <ItemsPanelTemplate><ItemsWrapGrid Orientation="Horizontal" CacheLength="1.5" /></ItemsPanelTemplate>
+                    <ItemsPanelTemplate><ItemsWrapGrid Orientation="Horizontal" CacheLength="0.5" /></ItemsPanelTemplate>
                 </GridView.ItemsPanel>
                 <GridView.Header>
                     <StackPanel x:Name="HomeHeader" Margin="6,4,6,10" Spacing="26">

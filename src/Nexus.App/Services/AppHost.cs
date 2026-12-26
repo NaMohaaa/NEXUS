@@ -49,6 +49,7 @@ public sealed class AppHost
     private Timer? _followUpTimer;
     private int _followUps;
     private DispatcherQueueTimer? _trimTimer;
+    private DispatcherQueueTimer? _settleTimer;
     private NexusSettings _applied;
     private bool _quitting;
     private bool _startAgain;
@@ -258,6 +259,24 @@ public sealed class AppHost
         _trimTimer?.Stop();
         _main ??= new MainWindow(this);
         _main.ShowAndActivate();
+        SettleSoon();
+    }
+
+    /// <summary>
+    /// Building a page leaves tens of megabytes behind that .NET keeps for later. In a launcher there is hardly a later, so they are
+    /// given back once nothing has been opened for some seconds.
+    /// </summary>
+    public void SettleSoon()
+    {
+        if (_settleTimer is null)
+        {
+            _settleTimer = Ui.CreateTimer();
+            _settleTimer.Interval = TimeSpan.FromSeconds(4);
+            _settleTimer.IsRepeating = false;
+            _settleTimer.Tick += (_, _) => Task.Run(MemoryTrimmer.Settle);
+        }
+        _settleTimer.Stop();
+        _settleTimer.Start();
     }
 
     public void ShowSettings()

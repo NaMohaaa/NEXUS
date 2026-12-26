@@ -53,6 +53,8 @@ public sealed partial class AppItem : Observable
 
     public Visibility FavoriteVisibility => IsFavorite ? Visibility.Visible : Visibility.Collapsed;
     public Visibility NewVisibility => _isNew ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>Asks for the icon first: most are in the cache, and then the letter is never needed.</summary>
+    public bool HasMonogram { get { RequestIcon(); return _icon is null; } }
     public Visibility MonogramVisibility => _icon is null ? Visibility.Visible : Visibility.Collapsed;
     public double Dim => IsHidden ? 0.55 : 1;
     /// <summary>Drives the ring around the icon right after a launch.</summary>
@@ -153,8 +155,8 @@ public sealed partial class AppItem : Observable
         var uri = new Uri(path);
         _icon = new BitmapImage(uri) { DecodePixelType = DecodePixelType.Logical, DecodePixelWidth = _host.TileIconSize };
         _smallIcon = new BitmapImage(uri) { DecodePixelType = DecodePixelType.Logical, DecodePixelWidth = 32 };
-        if (!notify) { _host.Ui.TryEnqueue(() => Raise(nameof(MonogramVisibility))); return; }
-        Raise(nameof(Icon)); Raise(nameof(SmallIcon)); Raise(nameof(MonogramVisibility));
+        if (!notify) { _host.Ui.TryEnqueue(() => { Raise(nameof(MonogramVisibility)); Raise(nameof(HasMonogram)); }); return; }
+        Raise(nameof(Icon)); Raise(nameof(SmallIcon)); Raise(nameof(MonogramVisibility)); Raise(nameof(HasMonogram));
     }
 
     public static string RelativeTime(DateTimeOffset then, DateTimeOffset now)

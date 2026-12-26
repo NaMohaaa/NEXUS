@@ -241,6 +241,7 @@ public sealed partial class MainWindow : Window
         SettingsButton.IsActive = settings;
         SearchBox.PlaceholderText = Page?.SearchHint ?? L.T("Search apps, makers or categories");
         if (SearchBox.Text.Length > 0) ClearSearch();
+        _host.SettleSoon();
     }
 
     /// <summary>The page that fills the window at the moment, if it is not the library or the settings.</summary>
