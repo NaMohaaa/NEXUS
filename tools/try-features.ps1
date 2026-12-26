@@ -1,5 +1,5 @@
 <#
-  Updates NaRa, downloads two apps with it and force uninstalls two sample apps, by clicking through its windows like a user would. Meant for throwaway
+  Updates NaRa, downloads apps with it one by one and as a pack, force uninstalls two sample apps and reads the diary, by clicking through its windows like a user would. Meant for throwaway
   machines (see .github/workflows/build.yml): it stands in for GitHub on this machine, installs a certificate and removes programs.
 #>
 param([Parameter(Mandatory)][string]$Setup, [Parameter(Mandatory)][string]$NextSetup, [string]$Previous, [string]$Out = 'features')
@@ -221,7 +221,7 @@ $tidy = New-SampleApp 'Sample Notes' "$env:ProgramFiles\Sample Notes" 'HKLM' @"
 $broken = New-SampleApp 'Sample Drums' "$env:LOCALAPPDATA\Programs\Sample Drums" 'HKCU'
 $userData = Join-Path $env:APPDATA 'Sample Drums'
 New-Item -ItemType Directory -Force $userData | Out-Null; Set-Content "$userData\songs.txt" 'my songs'
-$neighbour = New-SampleApp 'Sample Drums Editor' "$env:LOCALAPPDATA\Programs\Sample Drums Editor" 'HKCU'
+$script:neighbour = New-SampleApp 'Sample Drums Editor' "$env:LOCALAPPDATA\Programs\Sample Drums Editor" 'HKCU'
 Start-Process $broken.Program
 
 Open-ForceUninstall $tidy
@@ -294,6 +294,7 @@ function Test-GetApps {
         Check 'the way out is offered' ($null -ne (Find-Element 'Set it up' $ct::Button))
         return
     }
+    $script:hasWinget = $true
     Check 'the page is ready' (-not (Find-Element 'No connection' $ct::Text)) (@(Read-Log) -match 'WinGet' -join ' / ')
 
     Search-App 'whatsapp'
@@ -323,7 +324,52 @@ function Test-GetApps {
     Check 'they are really there' (@("$env:ProgramFiles\Notepad++\notepad++.exe", "${env:ProgramFiles(x86)}\Notepad++\notepad++.exe", "$env:ProgramFiles\WinDirStat\WinDirStat.exe" | Where-Object { Test-Path $_ }).Count -eq 2)
 }
 
-foreach ($part in 'Test-Update', 'Test-GetApps', 'Test-ForceUninstall') {
+# ---- Packs ---------------------------------------------------------------------------------------
+
+function Test-Packs {
+    # As a friend would send it, opened from Explorer. The second app is here already if "Get apps" has worked.
+    $file = Join-Path $env:TEMP 'Friday night.narapack'
+    [IO.File]::WriteAllText($file, '{"format":"nara-pack","version":1,"name":"Friday night","description":"For this trial","apps":[{"id":"voidtools.Everything","name":"Something else"},{"id":"WinDirStat.WinDirStat","name":"WinDirStat"}]}')
+    Clear-Way; Start-Process $file
+    Check 'a pack file opens in NaRa' (Test-Text 'Nothing is installed until*' 30)
+    Check 'an app in it has its real name' ($null -ne (Find-Element 'Everything' $ct::Text) -and $null -eq (Find-Element 'Something else' $ct::Text))
+    Save-Screen 'pack-1-open'
+    $started = @((Read-Log) -match 'Installing ').Count
+    Invoke-Element 'Keep it'
+    Check 'the pack is there' ($null -ne (Wait-Element 'Edit, Friday night' $ct::Button))
+    Check 'and installs nothing by itself' (@((Read-Log) -match 'Installing ').Count -eq $started)
+    if (-not $script:hasWinget) { Save-Screen 'pack-2-kept'; return }
+    Check 'it knows what is installed' (Test-Text '1 of 2 installed*' 60)
+    Save-Screen 'pack-2-kept'
+    foreach ($attempt in 1, 2) {
+        Invoke-Element 'Install Friday night'
+        [void](Wait-Until { (Find-Element 'Install' $ct::Button).Current.IsEnabled } 60)
+        Save-Screen "pack-3-ask-$attempt"
+        Invoke-Element 'Install'
+        if (Test-Text '*All installed*' 180) { break }
+        Save-Screen "pack-failed-$attempt"
+    }
+    Check 'the rest of the pack is installed' ($null -ne (Find-Element '*All installed*' $ct::Text)) (@(Read-Log) -match 'Installing' -join ' / ')
+    Check 'and has become a collection' ($null -ne (Wait-Element 'Friday night*' $ct::Button 60))
+    Save-Screen 'pack-4-done'
+}
+
+# ---- PC diary ------------------------------------------------------------------------------------
+
+function Test-Diary {
+    Clear-Way; Start-Process $exe; Start-Sleep 2
+    Invoke-Element 'PC diary'
+    Check 'the diary has the new app' ($null -ne (Wait-Element 'Sample Drums Editor, New on this PC*' $ct::Button 150))
+    if ($script:hasWinget) { Check 'and knows what NaRa has installed' ($null -ne (Find-Element 'Notepad++, Installed with NaRa*' $ct::Button)) }
+    Save-Screen 'diary-1-added'
+    # Removed behind NaRa's back. A second look a good minute later confirms it.
+    Remove-Item $neighbour.Folder -Recurse -Force; Remove-Item $neighbour.Shortcut; Remove-Item $neighbour.Key -Recurse
+    Check 'and the one that went' ($null -ne (Wait-Element 'Get Sample Drums Editor again' $ct::Button 240))
+    Check 'without taking the credit' ($null -ne (Find-Element 'Removed from this PC' $ct::Text))
+    Save-Screen 'diary-2-removed'
+}
+
+foreach ($part in 'Test-Update', 'Test-GetApps', 'Test-Packs', 'Test-ForceUninstall', 'Test-Diary') {
     "---- $part"
     try { & $part }
     catch {

@@ -102,6 +102,7 @@ Copy-Item $log "$Out\nexus.log"
 
 $p = Start-Process (Join-Path $app 'unins000.exe') '/VERYSILENT /SUPPRESSMSGBOXES' -PassThru -Wait
 Check 'uninstall leaves no program files' (Wait-Until { -not (Test-Path $app) } 20)
+Check 'uninstall forgets pack files' (-not (Test-Path HKCU:\Software\Classes\NaRa.Pack))
 Check 'uninstall removes the shortcuts' (-not (Test-Path $startMenu) -and -not (Test-Path $desktop))
 Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
 

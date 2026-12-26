@@ -86,7 +86,7 @@ jobs:
         with:
           name: next-version
           path: next
-      - name: Update, download apps, force uninstall
+      - name: Update, download apps and a pack, force uninstall, diary
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
