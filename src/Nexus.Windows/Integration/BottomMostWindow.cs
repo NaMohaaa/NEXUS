@@ -109,6 +109,8 @@ public sealed class BottomMostWindow : IDisposable
         {
             // Directly above the desktop: below whatever else Windows keeps in front of it, such as the taskbar.
             Insert(GetWindow(desktop, GW_HWNDPREV));
+            // Nobody may stand next to some windows of Windows itself, such as the one of the task switcher.
+            if (!IsAbove(_window, desktop)) Insert((GetWindowLongW(desktop, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0 ? HWND_TOPMOST : HWND_TOP);
             _raised = true;
         }
         else if (_raised && !IsDirectlyAbove(_window, desktop))

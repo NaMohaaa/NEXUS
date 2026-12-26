@@ -10,7 +10,7 @@ internal static unsafe partial class WindowInterop
     internal const uint WM_THEMECHANGED = 0x031A, WM_DWMCOLORIZATIONCOLORCHANGED = 0x0320, WM_USER = 0x0400, WM_APP = 0x8000, WM_NULL = 0;
 
     internal const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010, SWP_NOOWNERZORDER = 0x0200;
-    internal const nint HWND_TOP = 0, HWND_BOTTOM = 1, HWND_NOTOPMOST = -2;
+    internal const nint HWND_TOP = 0, HWND_BOTTOM = 1, HWND_TOPMOST = -1, HWND_NOTOPMOST = -2;
     internal const uint GW_HWNDPREV = 3;
     internal const int GWL_STYLE = -16, GWL_EXSTYLE = -20;
     internal const int WS_VISIBLE = 0x10000000;
