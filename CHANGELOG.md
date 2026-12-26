@@ -6,6 +6,7 @@ NaRa shows the part about a new version before it updates. Write for people who 
 
 - **Uninstall several apps at once.** New in the sidebar, below *PC diary*: tick the apps you no longer need, then *Uninstall* or *Burn* them in one go. NaRa asks once and runs their uninstallers one after the other. *Burn* then shows what all of them left behind, in one list
 - **Real icons.** The apps in *Get apps* and *Packs* have their own icons instead of letters. They come with NaRa, so nothing more goes online
+- **Lighter in long use.** NaRa needed more and more memory the more pages you opened. Now it gives most of that back
 - Fixed: the fire on the desktop could disappear with *Show desktop* (**Win+D**)
 
 ## 1.2.0

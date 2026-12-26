@@ -139,6 +139,18 @@ public sealed class WindowIntegrationTests : IDisposable
                     bottom.PlaceAboveDesktop();
                     Assert.True(Above(app, ours));
 
+                    // Raised over the taskbar: another topmost window in between is no reason to go down again.
+                    SetWindowPos(desktop, HWND_TOPMOST, 0, 0, 0, 0, keep);
+                    bottom.PlaceAboveDesktop();
+                    Assert.True(Above(ours, desktop));
+                    bottom.PlaceAboveDesktop();
+                    Assert.True(Above(ours, desktop), "Stays up at the second look");
+                    SetWindowPos(desktop, HWND_NOTOPMOST, 0, 0, 0, 0, keep);
+                    SetWindowPos(desktop, HWND_BOTTOM, 0, 0, 0, 0, keep);
+                    SetWindowPos(app, HWND_TOP, 0, 0, 0, 0, keep);
+                    bottom.PlaceAboveDesktop();
+                    Assert.True(Above(app, ours), "Down again with the desktop");
+
                     UiThread.SendMessageW(ours, WM_SYSCOMMAND, 0xF020, 0);
                     Assert.False(IsIconic(ours));
                 }

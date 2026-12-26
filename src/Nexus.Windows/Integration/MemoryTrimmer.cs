@@ -18,6 +18,16 @@ public static partial class MemoryTrimmer
         K32EmptyWorkingSet(GetCurrentProcess());
     }
 
+    /// <summary>A page of the window has gone: .NET holds next to nothing of it, but keeps Windows' much larger part alive.</summary>
+    public static void Release()
+    {
+        for (var i = 0; i < 2; i++)
+        {
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true);
+            GC.WaitForPendingFinalizers();
+        }
+    }
+
     /// <summary>While the window is open: only what .NET holds without using it, and only if that is worth the short stop.</summary>
     public static void Settle()
     {

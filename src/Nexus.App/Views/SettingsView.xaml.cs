@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.Reflection;
 using Microsoft.UI.Input;
@@ -44,11 +45,26 @@ public sealed partial class SettingsView : UserControl
         IconsRow.Description = L.T("The same switch as View, Show desktop icons in the desktop's own menu. It hides everything there, files included, and deletes nothing.");
         IntervalRow.Description = L.T("A safety net for changes Windows doesn't announce.");
         if (!Theme.HasMica) BackdropRow.Description = L.T("Mica needs Windows 11, so it looks like Solid on this PC. Acrylic blurs what is behind the window. Solid is plain.");
-        _host.Settings.Changed += (_, s) => _host.OnUi(() => { if (s.WithoutNotes() != _shown) Load(); });
-        _host.Library.Changed += (_, _) => _host.OnUi(() => { if (IsVisible) { LoadRemoved(); LoadTidy(); } });
-        _host.HotkeyStateChanged += () => { if (!_recording) LoadHotkey(); };
-        _host.Apps.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(LibraryViewModel.Status) && IsVisible) LoadScan(); };
+        _host.Settings.Changed += OnSettingsChanged;
+        _host.Library.Changed += OnLibraryChanged;
+        _host.HotkeyStateChanged += OnHotkeyStateChanged;
+        _host.Apps.PropertyChanged += OnAppsChanged;
     }
+
+    /// <summary>The page is not needed any more. Without this, whoever it listens to would keep all of it in memory.</summary>
+    public void Release()
+    {
+        _host.Settings.Changed -= OnSettingsChanged;
+        _host.Library.Changed -= OnLibraryChanged;
+        _host.HotkeyStateChanged -= OnHotkeyStateChanged;
+        _host.Apps.PropertyChanged -= OnAppsChanged;
+        Updates.Release();
+    }
+
+    private void OnSettingsChanged(object? sender, NexusSettings settings) => _host.OnUi(() => { if (settings.WithoutNotes() != _shown) Load(); });
+    private void OnLibraryChanged(object? sender, LibraryData data) => _host.OnUi(() => { if (IsVisible) { LoadRemoved(); LoadTidy(); } });
+    private void OnHotkeyStateChanged() { if (!_recording) LoadHotkey(); }
+    private void OnAppsChanged(object? sender, PropertyChangedEventArgs e) { if (e.PropertyName is nameof(LibraryViewModel.Status) && IsVisible) LoadScan(); }
 
     /// <summary>The page is listening for a new global shortcut, so every key belongs to it.</summary>
     public bool IsRecording => _recording;

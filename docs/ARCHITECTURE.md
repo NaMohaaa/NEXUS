@@ -23,6 +23,11 @@ tray 3 MB. The data of NaRa itself is about 5 MB of that. So what counts is how 
 in reserve, parts that few tiles show are created where they are shown (`x:Load`), and pages exist once somebody opens them. What .NET keeps
 for later is given back a few seconds after a page was opened (`AppHost.SettleSoon`).
 
+Use is another matter: changing pages frees thousands of small pieces, and the old heap of Windows keeps the gaps. After opening every page
+and going back and forth for half a minute, 63 of 204 MB were gaps. With the segment heap (`heapType` in `app.manifest`) it was 22 of 162.
+*Settings* and *Get apps* take 19 and 17 MB, so MainWindow drops them a minute after they were left. Whatever a page listens to
+must be let go in its `Release`, or it stays in memory all the same.
+
 ## Projects
 
 ```

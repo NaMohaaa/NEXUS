@@ -33,6 +33,8 @@ public sealed partial class MainWindow : Window
     private readonly nint _hwnd;
     private SettingsView? _settingsView;
     private readonly Dictionary<ViewKind, IPage> _pages = [];
+    private StoreViewModel? _store;
+    private readonly DispatcherQueueTimer _dropTimer;
     private BottomMostWindow? _bottomMost;
     private DispatcherQueueTimer? _noticeTimer;
     private Action? _noticeAction;
@@ -55,6 +57,10 @@ public sealed partial class MainWindow : Window
         MainNavList.ItemsSource = _vm.MainNav;
         CollectionNavList.ItemsSource = _vm.CollectionNav;
         CategoryNavList.ItemsSource = _vm.CategoryNav;
+        _dropTimer = DispatcherQueue.CreateTimer();
+        _dropTimer.Interval = TimeSpan.FromMinutes(1);
+        _dropTimer.IsRepeating = false;
+        _dropTimer.Tick += (_, _) => DropUnseen();
         _library = new LibraryView(host);
         ContentHost.Children.Add(_library);
 
@@ -246,6 +252,34 @@ public sealed partial class MainWindow : Window
         SearchBox.PlaceholderText = Page?.SearchHint ?? L.T("Search apps, makers or categories");
         if (SearchBox.Text.Length > 0) ClearSearch();
         _host.SettleSoon();
+        _dropTimer.Stop();
+        _dropTimer.Start();
+    }
+
+    /// <summary>
+    /// The two largest pages take almost 40 MB together, and most people open them once in a while. Whoever left them a minute ago does
+    /// not notice that they are built again.
+    /// </summary>
+    private void DropUnseen()
+    {
+        if (Dialogs.IsOpen) { _dropTimer.Start(); return; }
+        var dropped = false;
+        if (_settingsView is { Visibility: Visibility.Collapsed, IsRecording: false } settings)
+        {
+            settings.Release();
+            ContentHost.Children.Remove(settings);
+            _settingsView = null;
+            dropped = true;
+        }
+        if (_pages.GetValueOrDefault(ViewKind.Store) is StoreView { Visibility: Visibility.Collapsed } store)
+        {
+            store.Release();
+            store.BarChanged -= PlaceNotice;
+            ContentHost.Children.Remove(store);
+            _pages.Remove(ViewKind.Store);
+            dropped = true;
+        }
+        if (dropped) Task.Run(MemoryTrimmer.Release);
     }
 
     /// <summary>The page that fills the window at the moment, if it is not the library or the settings.</summary>
@@ -255,7 +289,7 @@ public sealed partial class MainWindow : Window
 
     private IPage? NewPage(ViewKind kind) => kind switch
     {
-        ViewKind.Store => new StoreView(_host),
+        ViewKind.Store => new StoreView(_host, _store ??= new StoreViewModel(_host)),
         ViewKind.Packs => new PacksView(_host),
         ViewKind.Diary => new DiaryView(_host),
         ViewKind.Uninstall => new UninstallView(_host),

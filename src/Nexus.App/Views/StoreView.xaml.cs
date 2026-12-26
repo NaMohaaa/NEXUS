@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -16,16 +17,26 @@ public sealed partial class StoreView : UserControl, IPage
 
     private readonly AppHost _host;
 
-    public StoreView(AppHost host)
+    /// <param name="vm">Outlives the page: it holds what is ticked and what WinGet has said.</param>
+    public StoreView(AppHost host, StoreViewModel vm)
     {
         _host = host;
-        Vm = new StoreViewModel(host);
+        Vm = vm;
         InitializeComponent();
         // Here, because the markup compiler stumbles over an apostrophe inside a text.
         IntroText.Text = L.T("Downloaded from the makers' own servers with the Windows Package Manager.");
         Bar.SizeChanged += (_, _) => BarChanged?.Invoke();
-        Vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Vm.HasChosen)) BarChanged?.Invoke(); };
+        Vm.PropertyChanged += OnVmChanged;
     }
+
+    /// <summary>The page is not needed any more. Without this, its view model would keep all of it in memory.</summary>
+    public void Release()
+    {
+        Vm.PropertyChanged -= OnVmChanged;
+        Bindings.StopTracking();
+    }
+
+    private void OnVmChanged(object? sender, PropertyChangedEventArgs e) { if (e.PropertyName == nameof(Vm.HasChosen)) BarChanged?.Invoke(); }
 
     public StoreViewModel Vm { get; }
     public string? SearchHint => L.T("Search for apps to install");

@@ -19,6 +19,8 @@ public sealed partial class UpdateCard : UserControl
         Load();
     }
 
+    public void Release() => _host.Updates.Changed -= LoadState;
+
     public void Load()
     {
         _loading = true;

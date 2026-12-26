@@ -24,7 +24,7 @@ public sealed class BottomMostWindow : IDisposable
     private readonly WinEventProc _foregroundChanged;
     private nint _hook;
     private nint _insertAfter = HWND_BOTTOM;
-    private bool _raised, _disposed;
+    private bool _raised, _overTaskbar, _disposed;
 
     public BottomMostWindow(nint hwnd) : this(hwnd, FindDesktop) { }
 
@@ -110,14 +110,19 @@ public sealed class BottomMostWindow : IDisposable
             // Directly above the desktop: below whatever else Windows keeps in front of it, such as the taskbar.
             Insert(GetWindow(desktop, GW_HWNDPREV));
             // Nobody may stand next to some windows of Windows itself, such as the one of the task switcher.
-            if (!IsAbove(_window, desktop)) Insert((GetWindowLongW(desktop, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0 ? HWND_TOPMOST : HWND_TOP);
+            _overTaskbar = false;
+            if (!IsAbove(_window, desktop))
+            {
+                _overTaskbar = IsTopmost(desktop);
+                Insert(_overTaskbar ? HWND_TOPMOST : HWND_TOP);
+            }
             _raised = true;
         }
-        else if (_raised && !IsDirectlyAbove(_window, desktop))
+        else if (_raised && (_overTaskbar ? !IsTopmost(desktop) || !IsDirectlyAbove(_window, desktop, IsTopmost) : !IsDirectlyAbove(_window, desktop, _ => false)))
         {
             // The desktop went back down and left us between or over normal windows.
-            _raised = false;
-            if ((GetWindowLongW(_window, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0) Insert(HWND_NOTOPMOST);
+            _raised = _overTaskbar = false;
+            if (IsTopmost(_window)) Insert(HWND_NOTOPMOST);
             Insert(HWND_BOTTOM);
         }
     }
@@ -138,14 +143,16 @@ public sealed class BottomMostWindow : IDisposable
         return false;
     }
 
-    /// <summary>Only invisible windows in between.</summary>
-    private static bool IsDirectlyAbove(nint upper, nint lower)
+    private static bool IsTopmost(nint window) => (GetWindowLongW(window, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+
+    /// <summary>Only invisible windows in between, and those that do not count, such as the taskbar.</summary>
+    private static bool IsDirectlyAbove(nint upper, nint lower, Func<nint, bool> ignore)
     {
         var steps = 0;
         for (var w = GetWindow(lower, GW_HWNDPREV); w != 0 && steps < 5000; w = GetWindow(w, GW_HWNDPREV), steps++)
         {
             if (w == upper) return true;
-            if (IsWindowVisible(w)) return false;
+            if (IsWindowVisible(w) && !ignore(w)) return false;
         }
         return false;
     }

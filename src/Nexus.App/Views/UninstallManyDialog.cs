@@ -170,18 +170,31 @@ public static class UninstallManyDialog
         panel.Children.Add(Card(root, rows));
 
         using var stop = new CancellationTokenSource();
-        TaskCompletionSource? next = null;
+        // "Next app" ends the turn of the one that is running, "Stop" ends all.
+        CancellationTokenSource? turn = null;
+        long turnBegan = 0;
         var done = false;
         var dialog = Dialogs.Create(root, burn ? L.T("Burning your apps") : L.T("Uninstalling your apps"), panel, L.T("Next app"), L.T("Stop"));
+        // "Next app" is never switched off: that would hand the keyboard to the button beside it, and that is "Stop".
         dialog.DefaultButton = ContentDialogButton.None;
-        dialog.IsPrimaryButtonEnabled = false;
         // At once, not when the window is gone: the next uninstaller could start in between.
         dialog.Closing += (_, e) => { if (!done && !e.Cancel) stop.Cancel(); };
-        dialog.PrimaryButtonClick += (_, e) => { e.Cancel = !done; next?.TrySetResult(); };
+        dialog.PrimaryButtonClick += (_, e) => 
+        {
+            e.Cancel = !done;
+            // The second half of a double click was meant for the app before.
+            if (Environment.TickCount64 - turnBegan > 700) turn?.Cancel();
+        };
         var opened = new TaskCompletionSource();
         dialog.Opened += (_, _) => opened.TrySetResult();
         var shown = Dialogs.ShowAsync(dialog);
         await Task.WhenAny(opened.Task, shown);
+        // Another window of NaRa was open, so this one never was: nothing may run that the user can neither see nor stop.
+        if (!opened.Task.IsCompleted)
+        {
+            stop.Cancel();
+            host.Post(new Notice(NoticeKind.Info, L.T("No app was uninstalled")));
+        }
         try
         {
             // Known before anything starts: one of them may take another along.
@@ -193,13 +206,23 @@ public static class UninstallManyDialog
                 now.Text = L.T("{0} of {1}: {2}", i + 1, lines.Count, line.Plan.Name);
                 FrameworkElementAutomationPeer.FromElement(now)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
                 ((FrameworkElement)rows.Children[i]).StartBringIntoView();
-                await UninstallAsync(line, visible[i]);
+                using (turn = CancellationTokenSource.CreateLinkedTokenSource(stop.Token))
+                {
+                    turnBegan = Environment.TickCount64;
+                    try { await UninstallAsync(line, visible[i], turn.Token); }
+                    finally { turn = null; }
+                }
                 line.State.Text = Say(line, burn);
+                // Now, not at the end: the diary looks by itself while the next one is running.
+                if (line.Outcome == Outcome.Gone) Note(line);
             }
             // Some needed longer than the user or NaRa waited, and one may have taken another along.
             for (var i = 0; i < lines.Count; i++)
-                if (visible[i] && lines[i].Outcome is not Outcome.Gone && !await uninstaller.IsStillInstalledAsync(lines[i].Plan)) lines[i].Outcome = Outcome.Gone;
-            foreach (var line in lines.Where(l => l.Outcome == Outcome.Gone)) host.Diary.NoteOwnWork(line.App.App.Entry.Name, DiaryKind.Removed);
+            {
+                if (!visible[i] || lines[i].Outcome == Outcome.Gone || await uninstaller.IsStillInstalledAsync(lines[i].Plan)) continue;
+                lines[i].Outcome = Outcome.Gone;
+                Note(lines[i]);
+            }
         }
         finally
         {
@@ -208,7 +231,9 @@ public static class UninstallManyDialog
             await shown;
         }
 
-        async Task UninstallAsync(Line line, bool visible)
+        void Note(Line line) => host.Diary.NoteOwnWork(line.App.App.Entry.Name, DiaryKind.Removed);
+
+        async Task UninstallAsync(Line line, bool visible, CancellationToken ended)
         {
             var plan = line.Plan;
             line.State.Text = L.T("Uninstalling…");
@@ -223,9 +248,9 @@ public static class UninstallManyDialog
             if (visible && !await uninstaller.IsStillInstalledAsync(plan)) { line.Outcome = Outcome.Gone; return; }
 
             var alone = uninstaller.RunsByItself(plan);
-            try { if (alone) await ForceUninstaller.WaitForWindowsInstallerAsync(stop.Token); }
+            try { if (alone) await ForceUninstaller.WaitForWindowsInstallerAsync(ended); }
             catch (OperationCanceledException) { return; }
-            if (stop.IsCancellationRequested) return;
+            if (ended.IsCancellationRequested) return;
             var started = await uninstaller.StartUninstallerAsync(plan, quiet: true);
             if (!started.Ok)
             {
@@ -233,10 +258,7 @@ public static class UninstallManyDialog
                 return;
             }
             line.State.Text = alone ? L.T("Uninstalling… If nothing happens, choose “Next app”.") : visible ? L.T("Follow the steps in its window.") : L.T("Follow the steps in its window, then choose “Next app”.");
-            next = new TaskCompletionSource();
-            // Stays on from now on: a button that is switched off hands the keyboard to the next one, and that is "Stop".
-            dialog.IsPrimaryButtonEnabled = true;
-            var skipped = Task.WhenAny(next.Task, shown);
+            var skipped = Task.Delay(Timeout.Infinite, ended);
             var gone = false;
             for (var until = Environment.TickCount64 + (long)Patience.TotalMilliseconds; !skipped.IsCompleted && !(alone && Environment.TickCount64 > until);)
             {
@@ -246,7 +268,6 @@ public static class UninstallManyDialog
                 await Task.WhenAny(skipped, Task.Delay(LastFiles));
                 break;
             }
-            next = null;
             line.Outcome = gone ? Outcome.Gone : !visible ? Outcome.Unknown : await uninstaller.IsStillInstalledAsync(plan) ? Outcome.StillThere : Outcome.Gone;
         }
     }

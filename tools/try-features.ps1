@@ -295,7 +295,8 @@ function Test-UninstallMany([string]$hive = 'HKLM', [string]$root = $env:Program
     Invoke-Element 'Burn'
     Check 'the first one is slow' (Test-Text 'Follow the steps in its window.' 40)
     Invoke-Element 'Next app'
-    Check 'the third one waits for the user' (Test-Text '3 of 4: Sample Clock' 40)
+    Check 'the third one waits for the user' ((Test-Text '3 of 4: Sample Clock' 40) -and (Test-Text 'Follow the steps in its window.' 40))
+    Start-Sleep 1
     Check 'the second went by itself' (-not (Test-Path $chess.Program))
     Save-Screen 'many-3-running'
     Check 'the slow one is done meanwhile' (Wait-Until { -not (Test-Path $bells.Key) } 30)
