@@ -48,6 +48,7 @@ becomes NaRa: choose *Update now* in NEXUS.
 | Rename, change icon or arguments | Right-click, **Edit details** (F2) |
 | Color its name | Right-click, **Name color**. Sidebar and headings have their colors in Settings, under *Appearance* |
 | Get rid of an app and what it leaves behind | Right-click, **Force uninstall**. It runs the app's own uninstaller, then lists what is left and removes what you tick. Those files go to the Recycle Bin, registry entries are saved in `Documents\NaRa\Removed apps` first. Windows may ask for administrator rights. Store apps are removed by Windows itself, with their data and for good |
+| See what changed on your PC | **PC diary** in the sidebar: apps added, updated and removed, and what now starts with Windows, day by day |
 | Hide a category or page | Right-click it in the sidebar, **Hide from the sidebar**. **Choose what to show** lists everything, the parts of the home page too |
 | Get rid of an app and what it leaves behind | Right-click, **Burn it (force uninstall)**. It runs the app's own uninstaller, then lists what is left and removes what you tick. Those files go to the Recycle Bin, registry entries are saved in `Documents\NaRa\Removed apps` first. Windows may ask for administrator rights. Store apps are removed by Windows itself, with their data and for good. Once the app is gone, its icon burns to ash and NaRa says how much space that made |
 | Hide an app | Right-click, **Hide**. It moves to *Hidden* in the sidebar and stays installed |
@@ -65,6 +66,7 @@ Closing the window keeps NaRa in the tray, so the shortcut keeps working. Quit f
 |---|---|
 | Alt+Space opens something else | Another app uses it (PowerToys, Copilot and others). On its first start NaRa then picks a free one, usually Win+Alt+N, and names it on the welcome card. You can choose another one in Settings |
 | An app is missing | **F5** scans again. Portable apps: add their folder in Settings, under *Finding apps* |
+| Your PC is slow or odd since a few days | Open **PC diary** and choose since when. You see what was new, updated or removed since then |
 | Anything else | [Open an issue](https://github.com/NaMohaaa/NEXUS/issues) and describe what you did. The log is in `%LOCALAPPDATA%\NaRa\logs`; read it before you attach it, because it can name your apps and folders |
 
 The interface follows the language of Windows if that is Arabic, and is in English otherwise. You can choose it in Settings, under
@@ -109,7 +111,7 @@ running copy does it.
 ## Your data
 
 Everything is in `%LOCALAPPDATA%\NaRa`: favorites, collections, settings, icon cache and daily backups. Settings has
-*Export* and *Import* for moving to another PC. Uninstalling asks whether to delete it. Only desktop shortcuts you tidied away and
+*Export* and *Import* for moving to another PC. The PC diary is only on this PC and keeps two years. Uninstalling asks whether to delete it. Only desktop shortcuts you tidied away and
 saved registry entries are somewhere else, in `Documents\NaRa`, and they stay.
 If you had NEXUS before, these folders and the one of the program keep the name `NEXUS`.
 

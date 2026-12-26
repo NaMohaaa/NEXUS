@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Nexus.Core.Diary;
 using Nexus.Core.Model;
 using Nexus.Core.Packs;
 
@@ -39,4 +40,5 @@ public sealed record ExportFile
 [JsonSerializable(typeof(ExportFile))]
 [JsonSerializable(typeof(PackData))]
 [JsonSerializable(typeof(PackDocument))]
+[JsonSerializable(typeof(DiaryData))]
 public sealed partial class NexusJson : JsonSerializerContext;

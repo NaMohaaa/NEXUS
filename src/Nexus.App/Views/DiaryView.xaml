@@ -2,8 +2,135 @@
     x:Class="Nexus.App.Views.DiaryView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="using:Nexus.App.Controls">
-    <Grid Padding="28,20,24,12">
-        <TextBlock Text="{controls:T Text='PC diary'}" Style="{StaticResource NxTitle}" AutomationProperties.HeadingLevel="Level1" />
+    xmlns:controls="using:Nexus.App.Controls"
+    xmlns:views="using:Nexus.App.Views"
+    xmlns:vm="using:Nexus.App.ViewModels">
+    <UserControl.Resources>
+        <!-- One of them is always chosen, which a radio button says and a toggle button does not. -->
+        <Style x:Key="ChoiceStyle" TargetType="RadioButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Padding" Value="12,4,12,5" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style x:Key="RowButton" TargetType="Button" BasedOn="{StaticResource NxGhostButton}">
+            <Setter Property="Height" Value="Auto" />
+            <Setter Property="MinHeight" Value="52" />
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+
+        <DataTemplate x:Key="DayTemplate" x:DataType="vm:DiaryDay">
+            <TextBlock Text="{x:Bind Name}" Style="{StaticResource NxSection}" FontSize="16" Margin="10,22,0,6" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
+        </DataTemplate>
+        <DataTemplate x:Key="AppTemplate" x:DataType="vm:DiaryRow">
+            <Button Tag="{x:Bind}" Style="{StaticResource RowButton}" Click="OnApp" ContextRequested="OnAppMenu" AutomationProperties.Name="{x:Bind FullName}">
+                <Grid ColumnSpacing="14">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <Grid Width="32" Height="32">
+                        <Border CornerRadius="8" Background="{x:Bind App.MonogramBrush, Mode=OneWay}" Visibility="{x:Bind App.MonogramVisibility, Mode=OneWay}">
+                            <TextBlock Text="{x:Bind App.Monogram, Mode=OneWay}" Foreground="White" FontFamily="{StaticResource NxDisplayFont}" FontWeight="SemiBold" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <Image Source="{x:Bind App.SmallIcon, Mode=OneWay}" Stretch="Uniform" />
+                    </Grid>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{x:Bind Name}" Style="{StaticResource NxBody}" TextTrimming="CharacterEllipsis" />
+                        <Grid ColumnSpacing="6">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="{x:Bind Glyph}" FontSize="11" Foreground="{ThemeResource NxTextFaintBrush}" />
+                            <TextBlock Grid.Column="1" Text="{x:Bind What}" Style="{StaticResource NxCaption}" TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{x:Bind Time}" Style="{StaticResource NxCaption}" VerticalAlignment="Center" />
+                </Grid>
+            </Button>
+        </DataTemplate>
+        <DataTemplate x:Key="PlainTemplate" x:DataType="vm:DiaryRow">
+            <Grid ColumnSpacing="14" Padding="10,6" MinHeight="52">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <Border Width="32" Height="32" CornerRadius="8" Background="{ThemeResource NxHoverBrush}" BorderBrush="{ThemeResource NxPanelStrokeBrush}" BorderThickness="1">
+                    <TextBlock Text="{x:Bind Letter}" Foreground="{ThemeResource NxTextMutedBrush}" FontFamily="{StaticResource NxDisplayFont}" FontWeight="SemiBold" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{x:Bind Name}" Style="{StaticResource NxBody}" TextTrimming="CharacterEllipsis" />
+                    <Grid ColumnSpacing="6">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <FontIcon Glyph="{x:Bind Glyph}" FontSize="11" Foreground="{ThemeResource NxTextFaintBrush}" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind What}" Style="{StaticResource NxCaption}" TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                </StackPanel>
+                <Button Grid.Column="2" Tag="{x:Bind}" Content="{controls:T Text='Get it again'}" CornerRadius="8" VerticalAlignment="Center" Click="OnGetAgain" Visibility="{x:Bind CanGetAgain}" AutomationProperties.Name="{x:Bind GetAgainName}" />
+                <TextBlock Grid.Column="3" Text="{x:Bind Time}" Style="{StaticResource NxCaption}" VerticalAlignment="Center" />
+            </Grid>
+        </DataTemplate>
+        <views:DiaryLineSelector x:Key="LineSelector" Day="{StaticResource DayTemplate}" App="{StaticResource AppTemplate}" Plain="{StaticResource PlainTemplate}" />
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+
+        <StackPanel Padding="28,20,24,12" Spacing="2">
+            <Grid>
+                <TextBlock Text="{controls:T Text='PC diary'}" Style="{StaticResource NxTitle}" AutomationProperties.HeadingLevel="Level1" />
+                <Button Style="{StaticResource NxGhostButton}" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="{x:Bind Vm.HasEntries, Mode=OneWay}"
+                        ToolTipService.ToolTip="{controls:T Text='More'}" AutomationProperties.Name="{controls:T Text='More'}">
+                    <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuFlyoutItem Text="{controls:T Text='Clear the diary…'}" Click="OnClear"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;" /></MenuFlyoutItem.Icon></MenuFlyoutItem>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                    <FontIcon Glyph="&#xE712;" FontSize="16" />
+                </Button>
+            </Grid>
+            <TextBlock Text="{controls:T Text='Which apps came, changed or went on this PC, day by day.'}" Style="{StaticResource NxCaption}" FontSize="13" TextWrapping="Wrap" />
+            <TextBlock Text="{x:Bind Vm.Since, Mode=OneWay}" Style="{StaticResource NxCaption}" FontSize="13" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <ScrollViewer x:Name="Scroller" Grid.Row="1" HorizontalScrollMode="Disabled">
+            <StackPanel x:Name="Body" Margin="28,4,28,28">
+                <Border Style="{StaticResource NxCard}" Padding="16,12,16,14" Visibility="{x:Bind Vm.HasEntries, Mode=OneWay}">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock Text="{controls:T Text='Since when is something wrong?'}" Style="{StaticResource NxBody}" TextWrapping="Wrap" />
+                            <TextBlock Grid.Column="1" Text="{x:Bind Vm.Count, Mode=OneWay}" Style="{StaticResource NxCaption}" FontSize="13" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                        </Grid>
+                        <!-- Scrolls sideways when the text of Windows is set to very large. -->
+                        <ScrollViewer HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="{controls:T Text='Since when is something wrong?'}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <RadioButton Style="{StaticResource ChoiceStyle}" GroupName="DiarySpan" Content="{controls:T Text='Any time'}" Tag="Any" IsChecked="True" Checked="OnSpan" />
+                                <RadioButton Style="{StaticResource ChoiceStyle}" GroupName="DiarySpan" Content="{controls:T Text='Today'}" Tag="Today" Checked="OnSpan" />
+                                <RadioButton Style="{StaticResource ChoiceStyle}" GroupName="DiarySpan" Content="{controls:T Text='3 days'}" Tag="ThreeDays" Checked="OnSpan" />
+                                <RadioButton Style="{StaticResource ChoiceStyle}" GroupName="DiarySpan" Content="{controls:T Text='A week'}" Tag="Week" Checked="OnSpan" />
+                                <RadioButton Style="{StaticResource ChoiceStyle}" GroupName="DiarySpan" Content="{controls:T Text='A month'}" Tag="Month" Checked="OnSpan" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+                <ScrollViewer Margin="0,14,0,0" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" Visibility="{x:Bind Vm.HasEntries, Mode=OneWay}"
+                              AutomationProperties.Name="{controls:T Text='What to show'}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <RadioButton Style="{StaticResource ChoiceStyle}" GroupName="DiaryTopic" Content="{controls:T Text='All'}" Tag="All" IsChecked="True" Checked="OnTopic" />
+                        <RadioButton Style="{StaticResource ChoiceStyle}" GroupName="DiaryTopic" Content="{controls:T Text='Added'}" Tag="Added" Checked="OnTopic" />
+                        <RadioButton Style="{StaticResource ChoiceStyle}" GroupName="DiaryTopic" Content="{controls:T Text='Updated'}" Tag="Updated" Checked="OnTopic" />
+                        <RadioButton Style="{StaticResource ChoiceStyle}" GroupName="DiaryTopic" Content="{controls:T Text='Removed'}" Tag="Removed" Checked="OnTopic" />
+                        <RadioButton Style="{StaticResource ChoiceStyle}" GroupName="DiaryTopic" Content="{controls:T Text='Startup'}" Tag="Startup" Checked="OnTopic" />
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- A flat list with the days in between: a repeater only makes what is on screen. -->
+                <ItemsRepeater ItemsSource="{x:Bind Vm.Lines, Mode=OneWay}" ItemTemplate="{StaticResource LineSelector}" AutomationProperties.Name="{controls:T Text='PC diary'}">
+                    <ItemsRepeater.Layout><StackLayout Spacing="2" /></ItemsRepeater.Layout>
+                </ItemsRepeater>
+
+                <StackPanel HorizontalAlignment="Center" MaxWidth="380" Spacing="8" Margin="24,70,24,40" Visibility="{x:Bind Vm.IsEmpty, Mode=OneWay}">
+                    <FontIcon Glyph="&#xE787;" FontSize="34" Foreground="{ThemeResource NxTextFaintBrush}" Margin="0,0,0,6" />
+                    <TextBlock Text="{x:Bind Vm.EmptyTitle, Mode=OneWay}" Style="{StaticResource NxSection}" FontSize="16" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock Text="{x:Bind Vm.EmptyText, Mode=OneWay}" Style="{StaticResource NxBody}" FontSize="13" Foreground="{ThemeResource NxTextMutedBrush}" TextAlignment="Center" TextWrapping="Wrap" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </UserControl>

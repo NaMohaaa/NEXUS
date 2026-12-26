@@ -49,6 +49,7 @@ public static class ForceUninstallDialog
             var show = new Show(new BurningIcon(item, root.RasterizationScale), measuring.IsCompleted ? await measuring : null);
             tooLate.Cancel();
             changed = true;
+            host.Diary.NoteOwnWork(plan.Name);
             if (plan.PackageFamily is not null) await RemoveStoreAppAsync(root, plan, show);
             else if (await RunUninstallerAsync(root, uninstaller, plan)) await RemoveLeftoversAsync(host, root, uninstaller, plan, show);
         }
