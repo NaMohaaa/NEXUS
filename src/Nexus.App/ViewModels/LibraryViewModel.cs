@@ -78,8 +78,8 @@ public sealed partial class LibraryViewModel : Observable
     public ObservableCollection<CollectionTile> CollectionTiles { get; } = [];
 
     public ViewKey View => _view;
-    /// <summary>Settings and "Get apps" are pages of their own, with nothing of the library on them.</summary>
-    public bool ShowsLibrary => _view.Kind is not (ViewKind.Settings or ViewKind.Store);
+    /// <summary>Settings, "Get apps" and the like are pages of their own, with nothing of the library on them.</summary>
+    public bool ShowsLibrary => _view.Kind != ViewKind.Settings && !IsPage(_view.Kind);
     public string Title { get => _title; private set => Set(ref _title, value); }
     public string Subtitle { get => _subtitle; private set => Set(ref _subtitle, value); }
     public string Status { get => _status; private set => Set(ref _status, value); }

@@ -75,6 +75,7 @@ Everything is in `%LOCALAPPDATA%\NaRa`, as JSON you can open.
 | `settings.json` | Settings | Back to defaults |
 | `catalog.json`, `scan-cache.json` | What was found | Rebuilt by the next scan |
 | `icons` | Icon cache | Rebuilt as needed |
+| `diary.json` | What changed on this PC in the last two years, and the apps the next scan is compared with | The diary starts again |
 | `updates` | What the last update check found, and a downloaded setup until it was used | Fetched again |
 
 Files are written to a temporary file and then swapped in, with the previous version kept as `.bak`. A crash or power cut
@@ -118,6 +119,22 @@ refuses a file whose SHA-256 is not the one in the list.
 
 Before an app goes on the shelf: its setup in WinGet must run without questions, and it must not carry agreements. Look at
 `winget show <id>`. What exists only in the Microsoft Store gets a `StorePage` and is opened there.
+
+## PC diary
+
+`Nexus.Core/Diary/DiaryRules` compares every scan with the apps that `diary.json` knows and decides what is written down;
+`Services/DiaryKeeper` hands it the scan. It does not use the differences the catalog reports: those say what NaRa sees, and
+the diary has to say what happened.
+
+- An app is **new** when a second scan, about a minute later, still finds it, and nothing says it was there before: a source or folder
+  that is searched for the first time, a new version of NaRa, or files that are older than the last scan.
+- It is **removed** when its program or its game manifest is gone from a drive that is there. A Store app has no such file; for it the
+  app list of Windows has to answer twice. If it is back within an hour, it was updated.
+- It is **updated** when the number from the same place (Windows' list, or the program) has changed. "2.1" and "2.1.0.0" are the same.
+- What is **older than NaRa** comes from the dates in Windows, on the first scan. Many setups move that date with every update, so
+  the page says "Installed or updated".
+- `StartupPrograms` reads the Run keys and the Startup folders, and what Task Manager has switched off. Store apps that start with
+  Windows keep that elsewhere and are not covered.
 
 ## Updates
 

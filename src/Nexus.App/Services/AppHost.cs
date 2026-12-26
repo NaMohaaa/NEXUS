@@ -7,6 +7,7 @@ using Nexus.App.ViewModels;
 using Nexus.App.Views;
 using Nexus.Core;
 using Nexus.Core.Categorization;
+using Nexus.Core.Diary;
 using Nexus.Core.Discovery;
 using Nexus.Core.Library;
 using Nexus.Core.Model;
@@ -72,6 +73,7 @@ public sealed class AppHost
         Catalog = new CatalogService(paths, WindowsDiscovery.CreateSources(), new RuleBasedCategorizer());
         Backup = new BackupService(paths, _settings, _library);
         Icons = new IconService(paths);
+        Diary = new PcDiary(paths);
         Downloads = new StoreQueue(Store);
         Apps = new LibraryViewModel(this);
         Updates = new UpdateController(this);
@@ -91,6 +93,8 @@ public sealed class AppHost
     /// <summary>Connects only when the page "Get apps" asks for it.</summary>
     public IAppStore Store { get; } = new WingetStore();
     public StoreQueue Downloads { get; }
+    /// <summary>What changed on this PC.</summary>
+    public PcDiary Diary { get; }
     public LibraryViewModel Apps { get; }
     public UpdateController Updates { get; }
     public MainWindow? MainWindow => _main;
@@ -127,6 +131,7 @@ public sealed class AppHost
         _library.Changed += (_, _) => OnUi(() => Apps.ScheduleRefresh());
         _settings.Changed += (_, s) => OnUi(() => ApplySettings(s));
         Downloads.Finished += jobs => _ = OnDownloadsFinishedAsync(jobs);
+        Downloads.Changed += job => { if (job.State == StoreJobState.Done || job.Progress.Phase == StorePhase.Installing) Diary.NoteOwnWork(job.Name); };
         _instance.ArgumentsReceived += args => OnUi(() => Handle(StartupOptions.Parse(args)));
 
         var hidden = options.Minimized || (options.Autostart && _settings.Current.StartMinimized && _settings.Current.DesktopMode == DesktopMode.Supplement);
@@ -249,6 +254,7 @@ public sealed class AppHost
     {
         _settings.Flush();
         _library.Flush();
+        Diary.Flush();
     }
 
     // ---- Windows -----------------------------------------------------------------------------
@@ -501,6 +507,12 @@ public sealed class AppHost
             if (change.Removed.Count + change.Updated.Count > 0)
                 Icons.Prune(change.Catalog.Entries, _library.Data.Apps.Values.Select(a => a.IconPath).OfType<string>().ToList());
             Log.Info($"Scan {change.DurationMs:F0} ms: +{change.Added.Count} -{change.Removed.Count} ~{change.Updated.Count}, total {change.Catalog.Entries.Count}");
+        }
+        // What it noticed needs a second look, and nobody else has asked for one.
+        if (DiaryKeeper.Record(this, change) && Volatile.Read(ref _followUps) <= 0 && !_quitting)
+        {
+            Volatile.Write(ref _followUps, 1);
+            _followUpTimer?.Change(TimeSpan.FromSeconds(75), Timeout.InfiniteTimeSpan);
         }
         OnUi(() =>
         {

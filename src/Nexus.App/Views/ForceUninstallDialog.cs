@@ -39,6 +39,7 @@ public static class ForceUninstallDialog
             }
             if (!await ConfirmAsync(root, plan)) return;
             changed = true;
+            host.Diary.NoteOwnWork(plan.Name);
             if (plan.PackageFamily is not null) await RemoveStoreAppAsync(host, root, plan);
             else if (await RunUninstallerAsync(root, uninstaller, plan)) await RemoveLeftoversAsync(host, root, uninstaller, plan);
         }
