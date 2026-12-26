@@ -100,7 +100,8 @@ public sealed partial class LibraryView : UserControl
         var searching = _vm.IsSearching;
 
         TitleText.Text = searching ? L.T("Search") : _vm.Title;
-        SubtitleText.Text = searching ? "" : _vm.Subtitle;
+        var hasGrid = !IsHome || Wants(ShownParts.HomeApps);
+        SubtitleText.Text = searching || !hasGrid ? "" : _vm.Subtitle;
 
         var list = ListMode;
         AppGrid.Visibility = !searching && !list ? Visibility.Visible : Visibility.Collapsed;
@@ -121,7 +122,7 @@ public sealed partial class LibraryView : UserControl
         SyncCards();
         if (_welcome) SyncWelcome();
 
-        SortButton.Visibility = Show(!_vm.HasOwnOrder && !searching);
+        SortButton.Visibility = Show(!_vm.HasOwnOrder && !searching && hasGrid);
         var order = L.T(SortNames.First(n => n.Mode == s.Sort).Text);
         SortButton.Content = order;
         AutomationProperties.SetName(SortButton, L.T("Sort by {0}", order));
