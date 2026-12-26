@@ -69,7 +69,7 @@ internal sealed class MergeItem
 
     private static int RankName(AppCandidate c, bool extra) => c.Source switch
     {
-        // The plain file name was suggested by NEXUS, not chosen by the user: "7zFM" must not replace "7-Zip File Manager".
+        // The plain file name was suggested by NaRa, not chosen by the user: "7zFM" must not replace "7-Zip File Manager".
         AppSources.Manual when string.Equals(c.Name.Trim(), Path.GetFileNameWithoutExtension(c.Launch?.Target), StringComparison.OrdinalIgnoreCase) => 8,
         AppSources.Manual => 0,
         AppSources.Games => 1,

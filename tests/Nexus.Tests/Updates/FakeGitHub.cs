@@ -28,7 +28,7 @@ internal sealed class FakeGitHub : HttpMessageHandler
 
     public static byte[] Setup { get; } = [.. Enumerable.Range(0, 300_000).Select(i => (byte)(i * 7 % 251))];
 
-    public static string AddressOf(string version) => $"https://github.com/NaMohaaa/NEXUS/releases/download/v{version}/NEXUS-Setup-{version}.exe";
+    public static string AddressOf(string version) => $"https://github.com/NaMohaaa/NEXUS/releases/download/v{version}/NaRa-Setup-{version}.exe";
 
     /// <summary>A release the way GitHub describes it, with one thing changed at a time by the tests.</summary>
     public static string Release(string version = "1.2.0", string? tag = null, bool draft = false, bool prerelease = false, string? name = null, string? address = null,
@@ -36,7 +36,7 @@ internal sealed class FakeGitHub : HttpMessageHandler
     {
         var asset = new Dictionary<string, object?>
         {
-            ["name"] = name ?? $"NEXUS-Setup-{version}.exe",
+            ["name"] = name ?? $"NaRa-Setup-{version}.exe",
             ["size"] = size ?? Setup.Length,
             ["browser_download_url"] = address ?? AddressOf(version),
             ["digest"] = digest ?? "sha256:" + Convert.ToHexStringLower(SHA256.HashData(Setup)),

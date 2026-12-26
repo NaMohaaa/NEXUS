@@ -1,6 +1,6 @@
 #!/bin/sh
 # usage: publish.sh <folder with the installer>; run by .github/workflows/build.yml after everything was tried.
-# Publishes <Version> of Directory.Build.props, unless it already is. Every NEXUS offers the result, so in doubt it stops.
+# Publishes <Version> of Directory.Build.props, unless it already is. Every NaRa offers the result, so in doubt it stops.
 set -eu
 stop() { echo "::error::$1"; exit 1; }
 version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
@@ -20,7 +20,10 @@ tag=$(git ls-remote origin "refs/tags/v$version")
 newest=$(echo "$published" | sed -En 's/^v([0-9.]+)$/\1/p' | sort -V | tail -n 1)
 [ "$(printf '%s\n' "$newest" "$version" | sort -V | tail -n 1)" = "$version" ] || stop "$version is lower than $newest, which is already published"
 
-setup="$1/NEXUS-Setup-$version.exe"
+setup="$1/NaRa-Setup-$version.exe"
 sh tools/release-notes.sh "$version" "$setup" > notes.md
-# gh keeps the release a draft until the installer is there, so NEXUS never sees one without it.
-gh release create "v$version" "$setup" --target "$GITHUB_SHA" --title "NEXUS $version" --notes-file notes.md --latest
+# NaRa was called NEXUS up to version 1.1.0, and that version only takes a file with its own name. The same bytes, so the same SHA-256.
+former="$1/NEXUS-Setup-$version.exe"
+cp "$setup" "$former"
+# gh keeps the release a draft until the installer is there, so NaRa never sees one without it.
+gh release create "v$version" "$setup" "$former" --target "$GITHUB_SHA" --title "NaRa $version" --notes-file notes.md --latest

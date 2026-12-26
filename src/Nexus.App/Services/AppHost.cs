@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Nexus.App.Theming;
 using Nexus.App.ViewModels;
 using Nexus.App.Views;
@@ -11,10 +12,12 @@ using Nexus.Core.Library;
 using Nexus.Core.Model;
 using Nexus.Core.Search;
 using Nexus.Core.Storage;
+using Nexus.Core.Store;
 using Nexus.Windows.Discovery;
 using Nexus.Windows.Icons;
 using Nexus.Windows.Integration;
 using Nexus.Windows.Launching;
+using Nexus.Windows.Store;
 
 namespace Nexus.App.Services;
 
@@ -28,6 +31,9 @@ public sealed record Notice(NoticeKind Kind, string Text, string? ActionText = n
 /// </summary>
 public sealed class AppHost
 {
+    /// <summary>NaRa looks again twice after a change, the last time more than a minute later.</summary>
+    private const int QuietAfterDownloadsMs = 120_000;
+
     private readonly SettingsService _settings;
     private readonly LibraryService _library;
     private readonly ChangeWatcher _watcher = new();
@@ -45,6 +51,9 @@ public sealed class AppHost
     private DispatcherQueueTimer? _trimTimer;
     private NexusSettings _applied;
     private bool _quitting;
+    private bool _startAgain;
+    private bool _asking;
+    private long _downloadsEnded = -QuietAfterDownloadsMs;
     private bool _highContrast = SystemAppearance.IsHighContrast();
     /// <summary>The catalog as of the last scan, for recording how to recognise apps before a new one replaces it.</summary>
     private IReadOnlyList<AppEntry> _knownEntries = [];
@@ -56,12 +65,14 @@ public sealed class AppHost
         Ui = ui;
         _instance = instance;
         _settings = new SettingsService(paths);
+        L.Use(_settings.Current.Language);
         _library = new LibraryService(paths);
         _applied = _settings.Current;
         IsFirstRun = !_settings.Current.FirstRunDone;
         Catalog = new CatalogService(paths, WindowsDiscovery.CreateSources(), new RuleBasedCategorizer());
         Backup = new BackupService(paths, _settings, _library);
         Icons = new IconService(paths);
+        Downloads = new StoreQueue(Store);
         Apps = new LibraryViewModel(this);
         Updates = new UpdateController(this);
     }
@@ -77,6 +88,9 @@ public sealed class AppHost
     public IIconService Icons { get; }
     public IAppLauncher Launcher { get; } = new AppLauncher();
     public IBackupService Backup { get; }
+    /// <summary>Connects only when the page "Get apps" asks for it.</summary>
+    public IAppStore Store { get; } = new WingetStore();
+    public StoreQueue Downloads { get; }
     public LibraryViewModel Apps { get; }
     public UpdateController Updates { get; }
     public MainWindow? MainWindow => _main;
@@ -89,8 +103,10 @@ public sealed class AppHost
 
     public event Action<Notice>? Noticed;
     public event Action? HotkeyStateChanged;
+    /// <summary>Colours, contrast or animations of Windows are different now.</summary>
+    public event Action? AppearanceChanged;
 
-    /// <summary>Off when either NEXUS or Windows says so.</summary>
+    /// <summary>Off when either NaRa or Windows says so.</summary>
     public bool Animate => _settings.Current.Animations && SystemAppearance.AnimationsEnabled();
 
     public int TileIconSize => _settings.Current.IconScale switch { IconScale.Small => 36, IconScale.Large => 72, _ => 48 };
@@ -110,6 +126,7 @@ public sealed class AppHost
         Catalog.ScanStateChanged += (_, _) => OnUi(Apps.UpdateStatus);
         _library.Changed += (_, _) => OnUi(() => Apps.ScheduleRefresh());
         _settings.Changed += (_, s) => OnUi(() => ApplySettings(s));
+        Downloads.Finished += jobs => _ = OnDownloadsFinishedAsync(jobs);
         _instance.ArgumentsReceived += args => OnUi(() => Handle(StartupOptions.Parse(args)));
 
         var hidden = options.Minimized || (options.Autostart && _settings.Current.StartMinimized && _settings.Current.DesktopMode == DesktopMode.Supplement);
@@ -140,8 +157,8 @@ public sealed class AppHost
         };
         _messages.CloseRequested += () => OnUi(Quit);
 
-        var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "nexus.ico");
-        _tray = new TrayIcon(_messages, icon, "NEXUS") { MenuProvider = BuildTrayMenu };
+        var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "nara.ico");
+        _tray = new TrayIcon(_messages, icon, "NaRa") { MenuProvider = BuildTrayMenu };
         _tray.Activated += ToggleMain;
         _tray.MenuInvoked += OnTrayCommand;
         _tray.NotificationClicked += () => (_notificationAction ?? ShowMain)();
@@ -162,7 +179,7 @@ public sealed class AppHost
         if (_main is null) TrimSoon();
     }
 
-    /// <summary>Handles a second start of NEXUS (or a command from the installer) in this instance.</summary>
+    /// <summary>Handles a second start of NaRa (or a command from the installer) in this instance.</summary>
     public void Handle(StartupOptions options)
     {
         if (options.Quit) { Quit(); return; }
@@ -171,6 +188,27 @@ public sealed class AppHost
         if (options.Settings) { ShowSettings(); return; }
         if (options.Updated) { ShowMain(); Updates.ReportResult(); return; }
         if (!options.Autostart && !options.Minimized && !options.Rescan) ShowMain();
+    }
+
+    /// <summary>When the user wants it: while apps are being installed, only after a question. Windows and the setup do not wait for an answer.</summary>
+    public async Task AskToQuitAsync(bool startAgain = false)
+    {
+        if (_asking) return;
+        if (Downloads.IsBusy)
+        {
+            _asking = true;
+            try
+            {
+                ShowMain();
+                var text = L.T("NaRa is still installing apps. If it quits now, the one it is working on may stay incomplete, and the ones after it are not installed.");
+                var dialog = Dialogs.Create(_main!.Content.XamlRoot, L.T("Quit NaRa now?"), Dialogs.Text(text), L.T("Quit NaRa"), L.T("Keep installing"));
+                dialog.DefaultButton = ContentDialogButton.Close;
+                if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary) return;
+            }
+            finally { _asking = false; }
+        }
+        _startAgain = startAgain;
+        Quit();
     }
 
     public void Quit()
@@ -193,7 +231,18 @@ public sealed class AppHost
         catch (Exception ex) { Log.Warn("Shutdown", ex); }
         Flush();
         Log.Info("Quit");
+        if (_startAgain) StartAgain();
         Application.Current.Exit();
+    }
+
+    /// <summary>Closes NaRa and opens it on the settings page, for what only counts from the start.</summary>
+    public void Restart() => _ = AskToQuitAsync(startAgain: true);
+
+    /// <summary>Only after everything is saved and the place of the single instance is free again.</summary>
+    private static void StartAgain()
+    {
+        try { using var _ = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--settings") { UseShellExecute = false }); }
+        catch (Exception ex) { Log.Error("NaRa couldn't start itself again", ex); }
     }
 
     private void Flush()
@@ -217,6 +266,13 @@ public sealed class AppHost
         Apps.Navigate(new ViewKey(ViewKind.Settings));
     }
 
+    /// <summary>Opens the page "Get apps", with a search if there is something to look for.</summary>
+    public void ShowStore(string query = "")
+    {
+        ShowMain();
+        _main!.ShowStore(query);
+    }
+
     public void ToggleMain()
     {
         if (_main is { IsShowing: true, IsForeground: true } && _settings.Current.DesktopMode == DesktopMode.Supplement) _main.HideToTray();
@@ -236,7 +292,7 @@ public sealed class AppHost
         TrimSoon();
     }
 
-    /// <summary>Gives memory back once NEXUS has been out of sight for a while; not at once, so quick reopening stays instant.</summary>
+    /// <summary>Gives memory back once NaRa has been out of sight for a while; not at once, so quick reopening stays instant.</summary>
     private void TrimSoon()
     {
         if (_trimTimer is null)
@@ -266,8 +322,8 @@ public sealed class AppHost
     {
         var items = new List<TrayMenuItem>
         {
-            new("open", "Open NEXUS", IsDefault: true),
-            new("search", HotkeyError is null && _settings.Current.HotkeyEnabled ? $"Quick search\t{_settings.Current.Hotkey}" : "Quick search"),
+            new("open", L.T("Open NaRa"), IsDefault: true),
+            new("search", L.T("Quick search") + (HotkeyError is null && _settings.Current.HotkeyEnabled ? "\t" + _settings.Current.Hotkey : "")),
         };
         var favorites = Apps.Favorites.Take(8).ToList();
         if (favorites.Count > 0)
@@ -276,11 +332,11 @@ public sealed class AppHost
             items.AddRange(favorites.Select(f => new TrayMenuItem("app:" + f.Id, f.Name.Replace("&", "&&"))));
         }
         items.Add(new("", "", IsSeparator: true));
-        items.Add(new("rescan", Catalog.IsScanning ? "Scanning…" : "Rescan now", Enabled: !Catalog.IsScanning));
-        items.Add(new("icons", "Show desktop icons", Checked: DesktopIcons.AreVisible()));
-        items.Add(new("settings", "Settings"));
+        items.Add(new("rescan", Catalog.IsScanning ? L.T("Scanning…") : L.T("Rescan now"), Enabled: !Catalog.IsScanning));
+        items.Add(new("icons", L.T("Show desktop icons"), Checked: DesktopIcons.AreVisible()));
+        items.Add(new("settings", L.T("Settings")));
         items.Add(new("", "", IsSeparator: true));
-        items.Add(new("quit", "Quit NEXUS"));
+        items.Add(new("quit", L.T("Quit NaRa")));
         return items;
     }
 
@@ -293,7 +349,7 @@ public sealed class AppHost
             case "rescan": _ = RescanAsync(force: true); break;
             case "icons": DesktopIcons.SetVisible(!DesktopIcons.AreVisible()); break;
             case "settings": ShowSettings(); break;
-            case "quit": Quit(); break;
+            case "quit": _ = AskToQuitAsync(); break;
             default:
                 if (id.StartsWith("app:", StringComparison.Ordinal) && Apps.Find(id[4..]) is { } item) _ = LaunchAsync(item);
                 break;
@@ -335,6 +391,7 @@ public sealed class AppHost
         // A contrast theme replaces our colours too; also when one follows another, and when it goes away again.
         if (s.Theme == ThemeMode.System || contrast || _highContrast) { _main?.ApplyAppearance(s); _quick?.ApplyAppearance(s); _tray?.SetDarkMenu(Theme.ToElementTheme(s.Theme) == ElementTheme.Dark); }
         _highContrast = contrast;
+        AppearanceChanged?.Invoke();
     }
 
     private void ApplyHotkey(NexusSettings s)
@@ -342,10 +399,10 @@ public sealed class AppHost
         if (_hotkey is null) return;
         HotkeyError = null;
         if (!s.HotkeyEnabled) _hotkey.TrySet(null, out _);
-        else if (!HotkeyGesture.TryParse(s.Hotkey, out var gesture)) HotkeyError = "That shortcut can't be used.";
+        else if (!HotkeyGesture.TryParse(s.Hotkey, out var gesture)) HotkeyError = L.T("That shortcut can't be used.");
         else if (!_hotkey.TrySet(gesture, out var error))
         {
-            HotkeyError = error ?? "Another app already uses this shortcut.";
+            HotkeyError = error ?? L.T("Another app already uses this shortcut.");
             // On the very first start pick one that is free, rather than starting with a broken shortcut.
             if (!s.FirstRunDone && FreeHotkey() is { } free)
             {
@@ -399,12 +456,12 @@ public sealed class AppHost
         {
             var change = await Catalog.RescanAsync(ScanOptions(force)).ConfigureAwait(false);
             if (force && !_quitting)
-                Post(new Notice(NoticeKind.Success, change.HasChanges ? Describe(change) : "Everything is up to date."));
+                Post(new Notice(NoticeKind.Success, change.HasChanges ? Describe(change) : L.T("Everything is up to date.")));
         }
         catch (Exception ex)
         {
             Log.Error("Rescan failed", ex);
-            if (force) Post(new Notice(NoticeKind.Error, "The scan didn't finish. Your apps are unchanged."));
+            if (force) Post(new Notice(NoticeKind.Error, L.T("The scan didn't finish. Your apps are unchanged.")));
         }
     }
 
@@ -453,27 +510,49 @@ public sealed class AppHost
 
     private void AnnounceNewApps(CatalogChange change)
     {
+        // What "Get apps" installs gets one notice of its own, when all of it is done.
+        if (Downloads.IsBusy || Environment.TickCount64 - Interlocked.Read(ref _downloadsEnded) < QuietAfterDownloadsMs) return;
         // An app that was used before and comes back, or that the user keeps out of sight, is not news.
         var fresh = change.Added.Where(a => !a.IsHelper && !LibraryQuery.IsNexus(a) && !a.Sources.HasFlag(AppSources.Manual)
                                             && _library.Get(a.Id) is { Hidden: false, Removed: false, LaunchCount: 0 }).ToList();
         if (fresh.Count == 0 || !_settings.Current.NotifyNewApps) return;
         var text = fresh.Count switch
         {
-            1 => $"{fresh[0].Name} is ready to launch.",
-            2 => $"{fresh[0].Name} and {fresh[1].Name} are ready to launch.",
-            _ => $"{fresh[0].Name} and {fresh.Count - 1} more are ready to launch.",
+            1 => L.T("{0} is ready to launch.", fresh[0].Name),
+            2 => L.T("{0} and {1} are ready to launch.", fresh[0].Name, fresh[1].Name),
+            _ => L.N(fresh.Count - 1, "{1} and {0} more are ready to launch.", "{1} and {0} more are ready to launch.", fresh[0].Name),
         };
-        if (_main is { IsShowing: true }) Post(new Notice(NoticeKind.Info, text, "Show", () => Apps.Navigate(new ViewKey(ViewKind.New))));
-        else Notify(fresh.Count == 1 ? "New app found" : "New apps found", text, () => { ShowMain(); Apps.Navigate(new ViewKey(ViewKind.New)); });
+        if (_main is { IsShowing: true }) Post(new Notice(NoticeKind.Info, text, L.T("Show"), () => Apps.Navigate(new ViewKey(ViewKind.New))));
+        else Notify(fresh.Count == 1 ? L.T("New app found") : L.T("New apps found"), text, () => { ShowMain(); Apps.Navigate(new ViewKey(ViewKind.New)); });
+    }
+
+    private async Task OnDownloadsFinishedAsync(IReadOnlyList<StoreJob> jobs)
+    {
+        Interlocked.Exchange(ref _downloadsEnded, Environment.TickCount64);
+        var done = jobs.Where(j => j.State == StoreJobState.Done).ToList();
+        var failed = jobs.Where(j => j.State == StoreJobState.Failed).ToList();
+        if (done.Count > 0) await RescanAsync(force: false).ConfigureAwait(false);
+        if (done.Count + failed.Count == 0 || _quitting) return;
+
+        var parts = new List<string>(3);
+        if (done.Count > 0) parts.Add(done.Count == 1 ? L.T("{0} is installed.", done[0].Name) : L.N(done.Count, "{0} app is installed.", "{0} apps are installed."));
+        if (failed.Count > 0) parts.Add(failed.Count == 1 ? L.T("{0} could not be installed.", failed[0].Name) : L.N(failed.Count, "{0} app could not be installed.", "{0} apps could not be installed."));
+        if (done.Any(j => j.Result is { NeedsRestart: true })) parts.Add(L.T("Restart Windows to finish."));
+        var text = string.Join(' ', parts);
+        OnUi(() =>
+        {
+            if (_main is { IsShowing: true }) Post(new Notice(failed.Count > 0 ? NoticeKind.Error : NoticeKind.Success, text, L.T("Show"), () => ShowStore()));
+            else Notify(L.T("Get apps"), text, () => ShowStore());
+        });
     }
 
     private static string Describe(CatalogChange c)
     {
         var parts = new List<string>(3);
-        if (c.Added.Count > 0) parts.Add($"{c.Added.Count} added");
-        if (c.Removed.Count > 0) parts.Add($"{c.Removed.Count} removed");
-        if (c.Updated.Count > 0) parts.Add($"{c.Updated.Count} updated");
-        return $"Scan finished: {string.Join(", ", parts)}.";
+        if (c.Added.Count > 0) parts.Add(L.N(c.Added.Count, "{0} added", "{0} added"));
+        if (c.Removed.Count > 0) parts.Add(L.N(c.Removed.Count, "{0} removed", "{0} removed"));
+        if (c.Updated.Count > 0) parts.Add(L.N(c.Updated.Count, "{0} updated", "{0} updated"));
+        return L.T("Scan finished: {0}.", string.Join(L.T(", "), parts));
     }
 
     // ---- App commands ------------------------------------------------------------------------
@@ -491,21 +570,21 @@ public sealed class AppHost
         }
         else if (!result.Cancelled)
         {
-            Post(new Notice(NoticeKind.Error, result.Error ?? $"{item.Name} didn't start.", "Rescan", () => _ = RescanAsync(force: true)));
+            Post(new Notice(NoticeKind.Error, result.Error ?? L.T("{0} didn't start.", item.Name), L.T("Rescan"), () => _ = RescanAsync(force: true)));
         }
     }
 
     public async Task OpenLocationAsync(AppItem item) => Report(await Launcher.OpenLocationAsync(item.App.Entry), null);
 
     public async Task CreateShortcutAsync(AppItem item) =>
-        Report(await Launcher.CreateDesktopShortcutAsync(item.App.Entry, item.Name, item.App.EffectiveLaunch), $"Shortcut to {item.Name} is on your desktop.");
+        Report(await Launcher.CreateDesktopShortcutAsync(item.App.Entry, item.Name, item.App.EffectiveLaunch), L.T("Shortcut to {0} is on your desktop.", item.Name));
 
     /// <summary>Hide and remove are both reversible, and the notice offers the way back at once.</summary>
     public void SetHidden(IReadOnlyList<AppItem> items, bool hidden)
     {
         foreach (var item in items) _library.SetHidden(item.Id, hidden);
         if (hidden)
-            Post(new Notice(NoticeKind.Info, items.Count == 1 ? $"{items[0].Name} is hidden." : $"{items.Count} apps are hidden.", "Undo", () => SetHidden(items, false)));
+            Post(new Notice(NoticeKind.Info, items.Count == 1 ? L.T("{0} is hidden.", items[0].Name) : L.N(items.Count, "{0} apps are hidden.", "{0} apps are hidden."), L.T("Undo"), () => SetHidden(items, false)));
     }
 
     public void Remove(IReadOnlyList<AppItem> items)
@@ -521,7 +600,7 @@ public sealed class AppHost
         }
         var manualChanged = !ReferenceEquals(data.ManualApps, _library.Data.ManualApps);
         if (manualChanged) _ = RescanAsync(force: false);
-        Post(new Notice(NoticeKind.Info, items.Count == 1 ? $"{items[0].Name} was removed from NEXUS. The app itself is untouched." : $"{items.Count} apps were removed from NEXUS.", "Undo", () =>
+        Post(new Notice(NoticeKind.Info, items.Count == 1 ? L.T("{0} was removed from NaRa. The app itself is untouched.", items[0].Name) : L.N(items.Count, "{0} apps were removed from NaRa.", "{0} apps were removed from NaRa."), L.T("Undo"), () =>
         {
             foreach (var item in items) _library.SetRemoved(item.Id, false);
             foreach (var m in data.ManualApps.Where(m => _library.Data.ManualApps.All(x => x.Id != m.Id))) _library.UpdateManual(m);
@@ -532,10 +611,10 @@ public sealed class AppHost
     public void AddManual(string name, string target, string? arguments, string? workingDirectory)
     {
         _ = ShowAddedAsync(_library.AddManual(name, target, arguments, workingDirectory));
-        Post(new Notice(NoticeKind.Success, $"{name} was added."));
+        Post(new Notice(NoticeKind.Success, L.T("{0} was added.", name)));
     }
 
-    /// <summary>NEXUS may know the program already, as one that was hidden or removed. Whoever adds it by hand wants to see it.</summary>
+    /// <summary>NaRa may know the program already, as one that was hidden or removed. Whoever adds it by hand wants to see it.</summary>
     private async Task ShowAddedAsync(ManualApp app)
     {
         await RescanAsync(force: false).ConfigureAwait(false);
@@ -548,8 +627,15 @@ public sealed class AppHost
     public void Post(Notice notice) => OnUi(() =>
     {
         if (_main is { IsShowing: true }) Noticed?.Invoke(notice);
-        else if (notice.Kind == NoticeKind.Error) Notify("NEXUS", notice.Text, ShowMain);
+        else if (notice.Kind == NoticeKind.Error) Notify("NaRa", notice.Text, ShowMain);
     });
+
+    /// <summary>Opens an address in the browser, or in the app that handles it.</summary>
+    public async Task OpenLinkAsync(string url)
+    {
+        var result = await Launcher.LaunchAsync(new LaunchSpec(LaunchKind.Uri, url));
+        if (result is { Ok: false, Cancelled: false }) Post(new Notice(NoticeKind.Error, L.T("Your browser didn't open. The address is {0}", url)));
+    }
 
     /// <summary>A message next to the clock. Windows shows one at a time, so a click always belongs to the latest.</summary>
     public void Notify(string title, string text, Action clicked)
@@ -567,6 +653,6 @@ public sealed class AppHost
     private void Report(LaunchResult result, string? success)
     {
         if (result.Ok) { if (success is not null) Post(new Notice(NoticeKind.Success, success)); }
-        else if (!result.Cancelled) Post(new Notice(NoticeKind.Error, result.Error ?? "That didn't work."));
+        else if (!result.Cancelled) Post(new Notice(NoticeKind.Error, result.Error ?? L.T("That didn't work.")));
     }
 }

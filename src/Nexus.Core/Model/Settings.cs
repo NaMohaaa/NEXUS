@@ -1,5 +1,7 @@
 namespace Nexus.Core.Model;
 
+/// <summary>System is the language Windows has, if NaRa speaks it.</summary>
+public enum UiLanguage { System, English, Arabic }
 public enum ThemeMode { Dark, Light, System }
 public enum BackdropMode { Mica, Acrylic, Solid }
 public enum IconScale { Small, Medium, Large }
@@ -19,6 +21,7 @@ public sealed record NexusSettings
     public int Schema { get; init; } = CurrentSchema;
 
     // Appearance
+    public UiLanguage Language { get; init; } = UiLanguage.System;
     public ThemeMode Theme { get; init; } = ThemeMode.Dark;
     /// <summary>"system" or #RRGGBB.</summary>
     public string Accent { get; init; } = "#5B8CFF";
@@ -64,6 +67,6 @@ public sealed record NexusSettings
     /// <summary>The version the tray told about, so that it does so once.</summary>
     public string? AnnouncedUpdate { get; init; }
 
-    /// <summary>For comparing: what NEXUS notes down for itself changes nothing the user sees.</summary>
+    /// <summary>For comparing: what NaRa notes down for itself changes nothing the user sees.</summary>
     public NexusSettings WithoutNotes() => this with { Placement = null, LastUpdateCheck = null, AnnouncedUpdate = null };
 }

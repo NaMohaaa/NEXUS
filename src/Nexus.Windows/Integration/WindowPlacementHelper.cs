@@ -8,6 +8,9 @@ public static class WindowPlacementHelper
 {
     private const uint WPF_RESTORETOMAXIMIZED = 0x0002;
 
+    /// <summary>Moves the buttons for closing and minimizing to the left, where they are in Arabic.</summary>
+    public static void MirrorFrame(nint hwnd) => SetWindowLongW(hwnd, GWL_EXSTYLE, GetWindowLongW(hwnd, GWL_EXSTYLE) | WS_EX_LAYOUTRTL);
+
     /// <summary>The window's normal position, also while it is maximised or minimised. Null when it cannot be read.</summary>
     public static unsafe WindowPlacement? Capture(nint hwnd)
     {

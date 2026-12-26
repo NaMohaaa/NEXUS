@@ -26,7 +26,7 @@ public static partial class ExeRules
     public const double ProgramFilesThreshold = 6;
     /// <summary>AppData is full of caches and updaters, so the bar is higher and the program must carry the folder's name.</summary>
     public const double AppDataThreshold = 8;
-    /// <summary>A folder the user asked NEXUS to look into: any windowed program with an icon will do.</summary>
+    /// <summary>A folder the user asked NaRa to look into: any windowed program with an icon will do.</summary>
     public const double ExtraFolderThreshold = 0;
 
     public static bool IsInstaller(string fileName) => InstallerFile().IsMatch(fileName);

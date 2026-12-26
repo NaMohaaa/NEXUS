@@ -37,7 +37,7 @@ internal static class UninstallWorld
         ProgramRoots = [Files, Files86, Local + @"\Programs"],
         DataRoots = [Roaming, Local, Me + @"\AppData\LocalLow", @"C:\ProgramData"],
         Shared = [Files + @"\Common Files", @"D:\Games", @"D:\SteamLibrary\steamapps", @"D:\SteamLibrary\steamapps\common"],
-        Sealed = [@"C:\Windows", Local + @"\Microsoft", Roaming + @"\Microsoft", Local + @"\Packages", Local + @"\Temp", Local + @"\NEXUS", Local + @"\Programs\NEXUS", Me + @"\Documents\NEXUS"],
+        Sealed = [@"C:\Windows", Local + @"\Microsoft", Roaming + @"\Microsoft", Local + @"\Packages", Local + @"\Temp", Local + @"\NaRa", Local + @"\Programs\NaRa", Me + @"\Documents\NaRa"],
         Personal = [Me + @"\Desktop", Me + @"\Documents", Me + @"\OneDrive", @"D:\My Pictures"],
         Users = @"C:\Users", Profile = Me, AppData = Me + @"\AppData",
     };
@@ -83,7 +83,7 @@ public sealed class PathGuardTests
     [InlineData(@"C:\Users\me\AppData\Local\Microsoft"), InlineData(@"C:\Users\me\AppData\Local\Microsoft\App"), InlineData(@"C:\Users\me\AppData\Roaming\Microsoft\Windows"), InlineData(@"C:\Users\me\AppData\Local\Packages\App"), InlineData(@"C:\Users\me\AppData\Local\Temp\App")]
     [InlineData(@"C:\Users\other\AppData\Local\App"), InlineData(@"C:\Users\Public\App"), InlineData(@"C:\Users\me\App"), InlineData(@"C:\Users\me\source\App")]
     [InlineData(@"C:\Users\me\Documents"), InlineData(@"C:\Users\me\Documents\App"), InlineData(@"C:\Users\me\Desktop\App"), InlineData(@"C:\Users\me\OneDrive\Tools\App"), InlineData(@"D:\My Pictures\App"), InlineData(@"D:\My Pictures")]
-    [InlineData(@"C:\Users\me\AppData\Local\NEXUS"), InlineData(@"C:\Users\me\AppData\Local\Programs\NEXUS"), InlineData(@"C:\Users\me\AppData\Local\Programs\NEXUS\sub")]
+    [InlineData(@"C:\Users\me\AppData\Local\NaRa"), InlineData(@"C:\Users\me\AppData\Local\Programs\NaRa"), InlineData(@"C:\Users\me\AppData\Local\Programs\NaRa\sub")]
     [InlineData(@"D:\Games"), InlineData(@"D:\SteamLibrary"), InlineData(@"D:\SteamLibrary\steamapps"), InlineData(@"D:\SteamLibrary\steamapps\common"), InlineData(@"C:\Other\steamapps\common"), InlineData(@"C:\Other\steamapps")]
     [InlineData(@"D:\App"), InlineData(@"C:\PCSX2"), InlineData(@"E:\Stick\App"), InlineData(@"Z:\Net\App")]
     public void Protected_folders_are_never_offered(string path)
@@ -152,7 +152,7 @@ public sealed class RegistryGuardTests
     [InlineData(LeftoverKind.RunEntry, Run, null), InlineData(LeftoverKind.RunEntry, Run, ""), InlineData(LeftoverKind.RunEntry, Run, " "), InlineData(LeftoverKind.RunEntry, Run + @"\App", "App"), InlineData(LeftoverKind.RunEntry, Run, "a\nb"), InlineData(LeftoverKind.RunEntry, Uninstall, "App")]
     [InlineData(LeftoverKind.SoftwareKey, @"HKEY_CURRENT_USER\Software", null), InlineData(LeftoverKind.SoftwareKey, @"HKEY_CURRENT_USER\Software\", null), InlineData(LeftoverKind.SoftwareKey, @"HKEY_CURRENT_USER\Software\Microsoft", null), InlineData(LeftoverKind.SoftwareKey, @"HKEY_CURRENT_USER\Software\microsoft\App", null)]
     [InlineData(LeftoverKind.SoftwareKey, @"HKEY_CURRENT_USER\Software\Classes\App", null), InlineData(LeftoverKind.SoftwareKey, @"HKEY_CURRENT_USER\Software\App\Policies", null), InlineData(LeftoverKind.SoftwareKey, @"HKEY_CURRENT_USER\Software\A\B\C", null), InlineData(LeftoverKind.SoftwareKey, @"HKEY_LOCAL_MACHINE\SOFTWARE\App", null)]
-    [InlineData(LeftoverKind.SoftwareKey, @"HKEY_CURRENT_USER\Software\NEXUS", null), InlineData(LeftoverKind.SoftwareKey, @"HKEY_CURRENT_USER\Environment", null), InlineData(LeftoverKind.SoftwareKey, @"HKEY_CURRENT_USER\Software\\App", null)]
+    [InlineData(LeftoverKind.SoftwareKey, @"HKEY_CURRENT_USER\Software\NaRa", null), InlineData(LeftoverKind.SoftwareKey, @"HKEY_CURRENT_USER\Environment", null), InlineData(LeftoverKind.SoftwareKey, @"HKEY_CURRENT_USER\Software\\App", null)]
     [InlineData(LeftoverKind.InstallFolder, Uninstall + @"\App", null)]
     public void Everything_else_is_not(LeftoverKind kind, string path, string? value) => Assert.False(RegistryGuard.Allows(new Leftover(kind, path, value), UninstallWorld.Registry));
 

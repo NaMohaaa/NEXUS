@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Nexus.Core;
 
 namespace Nexus.App.Views;
 
@@ -24,15 +25,17 @@ public static class Dialogs
     /// <summary>Keys pressed in a dialog also pass through the window behind it, which must then keep its shortcuts to itself.</summary>
     public static bool IsOpen => _open is not null;
 
-    public static ContentDialog Create(XamlRoot root, string title, object content, string? primary, string close = "Cancel") => new()
+    public static ContentDialog Create(XamlRoot root, string title, object content, string? primary, string? close = null) => new()
     {
         XamlRoot = root,
         Title = title,
         Content = content,
         PrimaryButtonText = primary ?? "",
-        CloseButtonText = close,
+        CloseButtonText = close ?? L.T("Cancel"),
         DefaultButton = primary is null ? ContentDialogButton.Close : ContentDialogButton.Primary,
         CornerRadius = new CornerRadius(14),
+        // A dialog lies beside the page, so it does not take this over from it.
+        FlowDirection = Theming.Direction.Flow,
         RequestedTheme = (root.Content as FrameworkElement)?.ActualTheme ?? ElementTheme.Default,
     };
 
@@ -47,4 +50,13 @@ public static class Dialogs
 
     public static TextBlock Text(string text, string style = "NxBody") =>
         new() { Text = text, Style = (Style)Application.Current.Resources[style], TextWrapping = TextWrapping.Wrap };
+
+    /// <summary>A path: it reads from left to right in Arabic as well, from the side where the page begins.</summary>
+    public static TextBlock PathText(string path, string style = "NxCaption")
+    {
+        var text = Text(path, style);
+        text.FlowDirection = FlowDirection.LeftToRight;
+        text.HorizontalAlignment = HorizontalAlignment.Left;
+        return text;
+    }
 }

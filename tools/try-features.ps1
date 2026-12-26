@@ -1,5 +1,5 @@
 <#
-  Updates NEXUS and force uninstalls two sample apps, by clicking through its windows like a user would. Meant for throwaway
+  Updates NaRa, downloads two apps with it and force uninstalls two sample apps, by clicking through its windows like a user would. Meant for throwaway
   machines (see .github/workflows/build.yml): it stands in for GitHub on this machine, installs a certificate and removes programs.
 #>
 param([Parameter(Mandatory)][string]$Setup, [Parameter(Mandatory)][string]$NextSetup, [string]$Previous, [string]$Out = 'features')
@@ -7,15 +7,15 @@ $ErrorActionPreference = 'Stop'
 if (-not $env:CI) { throw 'This is for throwaway machines only.' }
 . "$PSScriptRoot\trial.ps1"
 
-$next = [regex]::Match($NextSetup, 'NEXUS-Setup-(.+)\.exe$').Groups[1].Value
+$next = [regex]::Match($NextSetup, 'NaRa-Setup-(.+)\.exe$').Groups[1].Value
 $ct = [System.Windows.Automation.ControlType]
 $ae = [System.Windows.Automation.AutomationElement]
 
 # ---- Clicking ------------------------------------------------------------------------------------
 
-# Menus are windows of their own, so everything that belongs to NEXUS is searched. A trailing * matches the rest.
+# Menus are windows of their own, so everything that belongs to NaRa is searched. A trailing * matches the rest.
 function Find-Element([string]$name, $type) {
-    $ids = @(Get-Process NEXUS -ErrorAction SilentlyContinue | ForEach-Object Id)
+    $ids = @(Get-Process NaRa -ErrorAction SilentlyContinue | ForEach-Object Id)
     foreach ($id in $ids) {
         $own = New-Object System.Windows.Automation.PropertyCondition $ae::ProcessIdProperty, $id
         $kind = New-Object System.Windows.Automation.PropertyCondition $ae::ControlTypeProperty, $type
@@ -42,19 +42,37 @@ function Test-Text([string]$text, [int]$seconds = 20) { $null -ne (Wait-Element 
 function Get-AppVersion { (Get-Item $exe).VersionInfo.ProductVersion -replace '\+.*' }
 function Get-Settings { Get-Content (Join-Path $data 'settings.json') -Raw -Encoding UTF8 | ConvertFrom-Json }
 
+# Not everybody's desktop folder has a name in Latin letters. This one is in Arabic.
+Set-Desktop (Join-Path $env:USERPROFILE (-join [char[]](0x633, 0x637, 0x62D, 0x20, 0x627, 0x644, 0x645, 0x643, 0x62A, 0x628)))
+
 Clear-Way
 if ($Previous) {
-    # What everybody who already has NEXUS will do. Their setup is asked by the old version, exactly like this.
+    # What everybody who already has NaRa will do. Their setup is asked by the old version, exactly like this.
     "---- From $(Split-Path $Previous -Leaf)"
+    $former = if ((Split-Path $Previous -Leaf) -like 'NEXUS-*') { 'NEXUS' } else { 'NaRa' }
+    Use-Name $former
     Invoke-Setup 'previous' $Previous
+    # Starts with Windows, but was switched off in Task Manager: the setup may change neither.
+    $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; $approved = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+    foreach ($key in $run, $approved) { if (-not (Test-Path $key)) { New-Item $key -Force | Out-Null } }
+    Set-ItemProperty $run $former "`"$exe`" --autostart"
+    Set-ItemProperty $approved $former ([byte[]](3, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8)) -Type Binary
+    $formerLinks = $startMenu, $desktop
     Start-Process $exe
     Check 'the published version runs' (Wait-Until { (Read-Log) -match 'Scan .*total [1-9]' } 90)
     $starts = @((Read-Log) -match 'Started in').Count
     $p = Start-Process $Setup "/SILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1 `"/DIR=$app`"" -PassThru
-    $null = $p.Handle # or there is no exit code later. Not -Wait: that would wait for the new NEXUS too.
+    Use-Name $former 'NaRa'
+    $null = $p.Handle # or there is no exit code later. Not -Wait: that would wait for the new NaRa too.
     Check 'it can be updated to this one' ($p.WaitForExit(120000) -and $p.ExitCode -eq 0) "exit $($p.ExitCode)"
     Check 'which opens by itself' (Wait-Until { @((Read-Log) -match 'Started in').Count -gt $starts } 60)
-    Check 'and is complete' ((Get-AppVersion) -eq [regex]::Match($Setup, 'NEXUS-Setup-(.+)\.exe$').Groups[1].Value -and -not (Test-Path (Join-Path $app 'nexus-previous'))) (Get-AppVersion)
+    Check 'and is complete' ((Get-AppVersion) -eq [regex]::Match($Setup, 'NaRa-Setup-(.+)\.exe$').Groups[1].Value -and -not (Test-Path (Join-Path $app 'nexus-previous'))) (Get-AppVersion)
+    Check 'the shortcuts lead to it' ((Test-Path $startMenu) -and (Test-Path $desktop))
+    if ($former -ne 'NaRa') { Check 'and the old ones are gone' (-not ($formerLinks | Where-Object { Test-Path $_ }) -and -not (Test-Path (Join-Path $app 'NEXUS.exe'))) }
+    Check 'it still starts with Windows' ((Get-ItemProperty $run).NaRa -eq "`"$exe`" --autostart") (Get-ItemProperty $run).NaRa
+    Check 'unless Task Manager says no' (@((Get-ItemProperty $approved).NaRa)[0] -eq 3)
+    if ($former -ne 'NaRa') { Check 'and only once' ($null -eq (Get-ItemProperty $run).NEXUS) }
+    Remove-ItemProperty $run, $approved NaRa -ErrorAction SilentlyContinue
     Save-Screen 'from-previous'
     # What the published version wrote until it was closed cannot be changed any more. Shown, but not held against this one.
     $lines = @(Read-Log)
@@ -78,10 +96,10 @@ $store = New-Object System.Security.Cryptography.X509Certificates.X509Store 'Roo
 $store.Open('ReadWrite'); $store.Add($certificate); $store.Close()
 netsh http add sslcert ipport=0.0.0.0:443 "certhash=$($certificate.Thumbprint)" 'appid={6E7B1C52-3B0E-4C57-9D0B-2F0A6C1E9A42}' | Out-Null
 $served = Join-Path $env:TEMP 'served.exe'; Copy-Item $NextSetup $served
-$address = "https://github.com/NaMohaaa/NEXUS/releases/download/v$next/NEXUS-Setup-$next.exe"
+$address = "https://github.com/NaMohaaa/NEXUS/releases/download/v$next/NaRa-Setup-$next.exe"
 $release = @{
     tag_name = "v$next"; draft = $false; prerelease = $false; body = "- **Something new.** Only for this trial`n`n## Install`n`nNot for this window"
-    assets = @(@{ name = "NEXUS-Setup-$next.exe"; browser_download_url = $address; size = (Get-Item $served).Length; digest = 'sha256:' + (Get-FileHash $served).Hash.ToLower() })
+    assets = @(@{ name = "NaRa-Setup-$next.exe"; browser_download_url = $address; size = (Get-Item $served).Length; digest = 'sha256:' + (Get-FileHash $served).Hash.ToLower() })
 } | ConvertTo-Json -Depth 5
 $server = Start-Job -ArgumentList $release, $served {
     param($release, $served)
@@ -105,7 +123,7 @@ try {
 
     # First with something in the way of a file, so that the setup fails in the middle: this must end with the old version, not with none.
     $blocker = Start-Job -ArgumentList $app { param($app)
-        $file = Join-Path $app 'NEXUS.exe'; $aside = Join-Path $app 'nexus-previous'
+        $file = Join-Path $app 'NaRa.exe'; $aside = Join-Path $app 'nexus-previous'
         $firstFile = Join-Path $aside (Get-Content (Join-Path $app 'nexus-files.txt') -TotalCount 1)
         'ready'
         while (-not (Test-Path "$aside\nexus-files.txt")) { Start-Sleep -Milliseconds 5 }
@@ -124,14 +142,14 @@ try {
     Check 'a failed update brings the old version back' (Wait-Until { @((Read-Log) -match 'Started in').Count -gt $starts } 120) ((Receive-Job $blocker -Keep) -join ', ')
     Check 'and it is the old one' ((Get-AppVersion) -eq $first) (Get-AppVersion)
     Check 'with nothing left lying around' (-not (Test-Path (Join-Path $app 'nexus-previous')))
-    Check 'and NEXUS says so' (Test-Text "The update didn't finish*")
+    Check 'and NaRa says so' (Test-Text "The update didn't finish*")
     Save-Screen 'update-3-failed'
 
     $starts = @((Read-Log) -match 'Started in').Count
     Invoke-Element "Update to $next"
     Invoke-Element 'Update now'
-    Check 'the update installs and opens NEXUS again' (Wait-Until { @((Read-Log) -match 'Started in').Count -gt $starts } 120)
-    Check 'it says that it was updated' (Test-Text "NEXUS was updated to version $next*")
+    Check 'the update installs and opens NaRa again' (Wait-Until { @((Read-Log) -match 'Started in').Count -gt $starts } 120)
+    Check 'it says that it was updated' (Test-Text "NaRa was updated to version $next*")
     Save-Screen 'update-4-done'
     Check 'the new version is there' ((Get-AppVersion) -eq $next) (Get-AppVersion)
     Check 'the old one is gone' (-not (Test-Path (Join-Path $app 'nexus-previous')))
@@ -217,7 +235,7 @@ Invoke-Element 'Remove * item*'
 Check 'it reports what it did' (Test-Text '* of Sample Notes removed' 60)
 Save-Screen 'uninstall-SampleNotes-4-report'
 Test-Gone $tidy
-$backup = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'NEXUS\Removed apps'
+$backup = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'NaRa\Removed apps'
 $saved = @(Get-ChildItem $backup -Recurse -Filter *.reg -ErrorAction SilentlyContinue)
 Check 'the registry entries are saved' ($saved.Count -gt 0) ($saved.FullName -join ', ')
 [System.Windows.Forms.SendKeys]::SendWait('{ESC}') # closes the report
@@ -238,21 +256,80 @@ Test-Gone $broken
 Check 'its data was left alone' (Test-Path "$userData\songs.txt")
 Check 'so was its neighbour' ((Test-Path $neighbour.Program) -and (Test-Path $neighbour.Shortcut) -and (Test-Path $neighbour.Key))
 
-# What NEXUS saved must bring the entries back.
+# What NaRa saved must bring the entries back.
 $saved = @(Get-ChildItem $backup -Recurse -Filter *.reg)
 foreach ($file in $saved) { Start-Process reg.exe "import `"$($file.FullName)`"" -WindowStyle Hidden -Wait }
 Check 'the saved entries can be put back' ((Test-Path $broken.Key) -and (Get-ItemProperty $broken.Key).DisplayName -eq 'Sample Drums')
 
 }
 
-foreach ($part in 'Test-Update', 'Test-ForceUninstall') {
+# ---- Get apps ------------------------------------------------------------------------------------
+
+function Search-App([string]$text) {
+    [System.Windows.Forms.SendKeys]::SendWait('^f'); Start-Sleep 1
+    [System.Windows.Forms.SendKeys]::SendWait('^a{DEL}'); [System.Windows.Forms.SendKeys]::SendWait($text); Start-Sleep 1
+}
+# Downloads can fail for reasons that have nothing to do with NaRa, so each gets a second chance, on its own button.
+function Wait-Installed([string]$name) {
+    foreach ($attempt in 1, 2) {
+        if (Wait-Until { (Find-Element "Open, $name" $ct::Button) -or (Find-Element "Try again, $name" $ct::Button) } 240) {
+            if (Find-Element "Open, $name" $ct::Button) { return $true }
+        }
+        Save-Screen "store-failed-$attempt"
+        if ($attempt -eq 1 -and (Find-Element "Try again, $name" $ct::Button)) { Invoke-Element "Try again, $name"; Invoke-Element 'Install' $ct::Button 60 }
+    }
+    $false
+}
+function Test-GetApps {
+    Clear-Way; Start-Process $exe; Start-Sleep 2
+    Check 'nothing goes online before the page is opened' (-not ((Read-Log) -match 'WinGet'))
+    Invoke-Element 'Get apps'
+    [void](Wait-Until { (Find-Element 'Install *' $ct::Button) -and -not (Find-Element 'One moment' $ct::ProgressBar) } 90)
+    Start-Sleep 5; Save-Screen 'store-1-page'
+    if (Find-Element 'This PC needs one more part from Microsoft' $ct::Text) {
+        # Windows Server 2022 comes without WinGet, like a Windows 10 on its first day.
+        "note  this Windows has no WinGet: the page explains it"
+        Check 'nothing can be installed then' (-not (Find-Element 'Install *' $ct::Button).Current.IsEnabled)
+        Check 'the way out is offered' ($null -ne (Find-Element 'Set it up' $ct::Button))
+        return
+    }
+    Check 'the page is ready' (-not (Find-Element 'No connection' $ct::Text)) (@(Read-Log) -match 'WinGet' -join ' / ')
+
+    Search-App 'whatsapp'
+    Check 'what is only in the Store leads there' ($null -ne (Wait-Element 'Open the Store, WhatsApp' $ct::Button))
+    Save-Screen 'store-2-search'
+
+    Search-App 'notepad'
+    Invoke-Element 'Install Notepad++' $ct::Button 30
+    Check 'it asks first, with the maker' (Test-Text 'Install Notepad++[?]')
+    Check 'nothing was started yet' (-not ((Read-Log) -match 'Installing '))
+    Check 'the details arrive' (Wait-Until { (Find-Element 'Install' $ct::Button).Current.IsEnabled } 60)
+    Save-Screen 'store-3-ask'
+    Invoke-Element 'Install'
+    # The second one while the first is on its way: it waits for its turn.
+    Search-App 'windirstat'
+    $box = Wait-Element 'Choose WinDirStat' $ct::CheckBox 30
+    Check 'the second app is found' ($null -ne $box)
+    $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+    Invoke-Element 'Install 1 app'
+    [void](Wait-Until { (Find-Element 'Install' $ct::Button).Current.IsEnabled } 60)
+    Invoke-Element 'Install'; Start-Sleep 2; Save-Screen 'store-4-working'
+    Check 'WinDirStat is installed' (Wait-Installed 'WinDirStat') (@(Read-Log) -match 'Installing' -join ' / ')
+    Save-Screen 'store-5-done'
+    Search-App 'notepad'
+    Check 'Notepad++ is installed' (Wait-Installed 'Notepad++')
+    Save-Screen 'store-6-done'
+    Check 'they are really there' (@("$env:ProgramFiles\Notepad++\notepad++.exe", "${env:ProgramFiles(x86)}\Notepad++\notepad++.exe", "$env:ProgramFiles\WinDirStat\WinDirStat.exe" | Where-Object { Test-Path $_ }).Count -eq 2)
+}
+
+foreach ($part in 'Test-Update', 'Test-GetApps', 'Test-ForceUninstall') {
     "---- $part"
     try { & $part }
     catch {
         $script:failed++
         Write-Host "FAIL  $part stopped: $_ $($_.InvocationInfo.PositionMessage)"
         Save-Screen "stopped-$part"
-        Start-Sleep 5; Get-Process NEXUS -ErrorAction SilentlyContinue | Stop-Process -Force
+        Start-Sleep 5; Get-Process NaRa -ErrorAction SilentlyContinue | Stop-Process -Force
     }
 }
 $errors = @(@(Read-Log) -match ' ERR ' | Select-Object -Skip ([int]$oldErrors))

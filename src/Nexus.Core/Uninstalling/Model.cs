@@ -66,7 +66,7 @@ public sealed record UninstallPlan
 {
     public required string Name { get; init; }
     public required AppEntry Entry { get; init; }
-    /// <summary>Why this app is not NEXUS' to remove. Everything else is empty then.</summary>
+    /// <summary>Why this app is not NaRa's to remove. Everything else is empty then.</summary>
     public string? Refusal { get; init; }
     public string? Program { get; init; }
     /// <summary>Its uninstall records. Several only when they all run the same command.</summary>

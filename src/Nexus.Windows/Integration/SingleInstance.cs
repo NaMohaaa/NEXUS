@@ -9,12 +9,12 @@ using static Nexus.Windows.Integration.WindowInterop;
 namespace Nexus.Windows.Integration;
 
 /// <summary>
-/// Makes sure one NEXUS runs per user and session, and passes the command line of later starts to it.
+/// Makes sure one NaRa runs per user and session, and passes the command line of later starts to it.
 /// </summary>
 /// <example>
 /// <code>
-/// var instance = SingleInstance.TryAcquire("NEXUS");
-/// if (instance is null) { if (SingleInstance.Signal("NEXUS", args, 3000)) return; instance = SingleInstance.TryAcquire("NEXUS"); }
+/// var instance = SingleInstance.TryAcquire("NaRa");
+/// if (instance is null) { if (SingleInstance.Signal("NaRa", args, 3000)) return; instance = SingleInstance.TryAcquire("NaRa"); }
 /// </code>
 /// </example>
 public sealed partial class SingleInstance : IDisposable

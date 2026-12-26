@@ -13,144 +13,151 @@
         <Grid>
         <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="860" /></Grid.ColumnDefinitions>
         <StackPanel Spacing="8" Margin="0,0,0,40">
-            <TextBlock Text="Settings" Style="{StaticResource NxTitle}" Margin="0,0,0,10" AutomationProperties.HeadingLevel="Level1" />
+            <TextBlock Text="{controls:T Text='Settings'}" Style="{StaticResource NxTitle}" Margin="0,0,0,10" AutomationProperties.HeadingLevel="Level1" />
 
-            <TextBlock Text="Appearance" Style="{StaticResource NxSection}" Margin="2,8,0,2" />
+            <TextBlock Text="{controls:T Text='Appearance'}" Style="{StaticResource NxSection}" Margin="2,8,0,2" />
             <Border Style="{StaticResource NxCard}">
                 <StackPanel>
-                    <controls:SettingRow Glyph="&#xE793;" Header="Theme">
+                    <controls:SettingRow Glyph="&#xE774;" Header="{controls:T Text='Language (اللغة)'}" x:Name="LanguageRow">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="LanguageButton" Content="{controls:T Text='Restart now'}" Style="{StaticResource AccentButtonStyle}" CornerRadius="8" Click="OnRestart" Visibility="Collapsed" />
+                            <ComboBox x:Name="LanguageBox" MinWidth="150" SelectionChanged="OnLanguage" />
+                        </StackPanel>
+                    </controls:SettingRow>
+                    <Border Style="{StaticResource NxDivider}" />
+                    <controls:SettingRow Glyph="&#xE793;" Header="{controls:T Text='Theme'}">
                         <ComboBox x:Name="ThemeBox" MinWidth="150" SelectionChanged="OnTheme">
-                            <x:String>Dark</x:String><x:String>Light</x:String><x:String>Follow Windows</x:String>
+                            <ComboBoxItem Content="{controls:T Text='Dark'}" /><ComboBoxItem Content="{controls:T Text='Light'}" /><ComboBoxItem Content="{controls:T Text='Follow Windows'}" />
                         </ComboBox>
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
-                    <controls:SettingRow Glyph="&#xE790;" Header="Accent color" Description="Used for selection, highlights and switches.">
+                    <controls:SettingRow Glyph="&#xE790;" Header="{controls:T Text='Accent color'}" Description="{controls:T Text='Used for selection, highlights and switches.'}">
                         <StackPanel Orientation="Horizontal" Spacing="2" x:Name="AccentRow" />
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
-                    <controls:SettingRow Glyph="&#xE8A0;" Header="Sidebar color" Description="Home, Favorites, collections and categories on the left.">
+                    <controls:SettingRow Glyph="&#xE8A0;" Header="{controls:T Text='Sidebar color'}" Description="{controls:T Text='Home, Favorites, collections and categories on the left.'}">
                         <StackPanel Orientation="Horizontal" Spacing="2" x:Name="SidebarColorRow" />
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
-                    <controls:SettingRow Glyph="&#xE8D2;" Header="Heading color" Description="Page and section titles. To color a single app's name, right-click the app.">
+                    <controls:SettingRow x:Name="HeadingRow" Glyph="&#xE8D2;" Header="{controls:T Text='Heading color'}">
                         <StackPanel Orientation="Horizontal" Spacing="2" x:Name="HeadingColorRow" />
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
-                    <controls:SettingRow x:Name="BackdropRow" Glyph="&#xEF1F;" Header="Window material" Description="Mica picks up your wallpaper once and costs nothing. Acrylic blurs what is behind the window. Solid is plain.">
+                    <controls:SettingRow x:Name="BackdropRow" Glyph="&#xEF1F;" Header="{controls:T Text='Window material'}" Description="{controls:T Text='Mica picks up your wallpaper once and costs nothing. Acrylic blurs what is behind the window. Solid is plain.'}">
                         <ComboBox x:Name="BackdropBox" MinWidth="150" SelectionChanged="OnBackdrop">
-                            <x:String>Mica</x:String><x:String>Acrylic blur</x:String><x:String>Solid</x:String>
+                            <ComboBoxItem Content="{controls:T Text='Mica'}" /><ComboBoxItem Content="{controls:T Text='Acrylic blur'}" /><ComboBoxItem Content="{controls:T Text='Solid'}" />
                         </ComboBox>
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
-                    <controls:SettingRow Glyph="&#xE91B;" Header="Icon size">
+                    <controls:SettingRow Glyph="&#xE91B;" Header="{controls:T Text='Icon size'}">
                         <ComboBox x:Name="ScaleBox" MinWidth="150" SelectionChanged="OnScale">
-                            <x:String>Small</x:String><x:String>Medium</x:String><x:String>Large</x:String>
+                            <ComboBoxItem Content="{controls:T Text='Small'}" /><ComboBoxItem Content="{controls:T Text='Medium'}" /><ComboBoxItem Content="{controls:T Text='Large'}" />
                         </ComboBox>
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
-                    <controls:SettingRow Glyph="&#xE945;" Header="Animations" Description="Stays off while animation effects are off in Windows.">
+                    <controls:SettingRow Glyph="&#xE945;" Header="{controls:T Text='Animations'}" Description="{controls:T Text='Stays off while animation effects are off in Windows.'}">
                         <ToggleSwitch x:Name="AnimationsSwitch" Toggled="OnToggled" OnContent="" OffContent="" MinWidth="0" />
                     </controls:SettingRow>
                 </StackPanel>
             </Border>
 
-            <TextBlock Text="Opening apps" Style="{StaticResource NxSection}" Margin="2,18,0,2" />
+            <TextBlock Text="{controls:T Text='Opening apps'}" Style="{StaticResource NxSection}" Margin="2,18,0,2" />
             <Border Style="{StaticResource NxCard}">
                 <StackPanel>
-                    <controls:SettingRow Glyph="&#xE765;" Header="Global shortcut" x:Name="HotkeyRow">
+                    <controls:SettingRow Glyph="&#xE765;" Header="{controls:T Text='Global shortcut'}" x:Name="HotkeyRow">
                         <StackPanel Orientation="Horizontal" Spacing="12">
-                            <Button x:Name="HotkeyButton" MinWidth="150" CornerRadius="8" Click="OnRecordHotkey" PreviewKeyDown="OnHotkeyKeyDown" PreviewKeyUp="OnHotkeyKeyUp" LostFocus="OnHotkeyLostFocus" />
-                            <ToggleSwitch x:Name="HotkeySwitch" Toggled="OnToggled" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="Global shortcut on" />
+                            <Button x:Name="HotkeyButton" FlowDirection="LeftToRight" MinWidth="150" CornerRadius="8" Click="OnRecordHotkey" PreviewKeyDown="OnHotkeyKeyDown" PreviewKeyUp="OnHotkeyKeyUp" LostFocus="OnHotkeyLostFocus" />
+                            <ToggleSwitch x:Name="HotkeySwitch" Toggled="OnToggled" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="{controls:T Text='Global shortcut on'}" />
                         </StackPanel>
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
-                    <controls:SettingRow Glyph="&#xE721;" Header="The shortcut opens">
+                    <controls:SettingRow Glyph="&#xE721;" Header="{controls:T Text='The shortcut opens'}">
                         <ComboBox x:Name="HotkeyActionBox" MinWidth="150" SelectionChanged="OnHotkeyAction">
-                            <x:String>Quick search</x:String><x:String>The dashboard</x:String>
+                            <ComboBoxItem Content="{controls:T Text='Quick search'}" /><ComboBoxItem Content="{controls:T Text='The dashboard'}" />
                         </ComboBox>
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
-                    <controls:SettingRow Glyph="&#xE8B0;" Header="Open apps in the grid with" Description="Favorites, recent apps, lists and search results always open with one click.">
+                    <controls:SettingRow Glyph="&#xE8B0;" Header="{controls:T Text='Open apps in the grid with'}" Description="{controls:T Text='Favorites, recent apps, lists and search results always open with one click.'}">
                         <ComboBox x:Name="ClickBox" MinWidth="150" SelectionChanged="OnClickMode">
-                            <x:String>One click</x:String><x:String>Double-click</x:String>
+                            <ComboBoxItem Content="{controls:T Text='One click'}" /><ComboBoxItem Content="{controls:T Text='Double-click'}" />
                         </ComboBox>
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
-                    <controls:SettingRow Glyph="&#xE8A7;" Header="Hide NEXUS after opening an app">
+                    <controls:SettingRow Glyph="&#xE8A7;" Header="{controls:T Text='Hide NaRa after opening an app'}">
                         <ToggleSwitch x:Name="HideAfterSwitch" Toggled="OnToggled" OnContent="" OffContent="" MinWidth="0" />
                     </controls:SettingRow>
                 </StackPanel>
             </Border>
 
-            <TextBlock Text="Startup and tray" Style="{StaticResource NxSection}" Margin="2,18,0,2" />
+            <TextBlock Text="{controls:T Text='Startup and tray'}" Style="{StaticResource NxSection}" Margin="2,18,0,2" />
             <Border Style="{StaticResource NxCard}">
                 <StackPanel>
-                    <controls:SettingRow Glyph="&#xE7E8;" Header="Start with Windows" x:Name="StartupRow">
+                    <controls:SettingRow Glyph="&#xE7E8;" Header="{controls:T Text='Start with Windows'}" x:Name="StartupRow">
                         <ToggleSwitch x:Name="StartupSwitch" Toggled="OnStartup" OnContent="" OffContent="" MinWidth="0" />
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
-                    <controls:SettingRow Glyph="&#xE921;" Header="Start minimized" Description="At sign-in, wait in the tray instead of opening the window.">
+                    <controls:SettingRow Glyph="&#xE921;" Header="{controls:T Text='Start minimized'}" Description="{controls:T Text='At sign-in, wait in the tray instead of opening the window.'}">
                         <ToggleSwitch x:Name="MinimizedSwitch" Toggled="OnToggled" OnContent="" OffContent="" MinWidth="0" />
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
-                    <controls:SettingRow Glyph="&#xE8BB;" Header="Closing keeps NEXUS in the tray" Description="Off means the close button quits, and the global shortcut stops working.">
+                    <controls:SettingRow Glyph="&#xE8BB;" Header="{controls:T Text='Closing keeps NaRa in the tray'}" Description="{controls:T Text='Off means the close button quits, and the global shortcut stops working.'}">
                         <ToggleSwitch x:Name="CloseSwitch" Toggled="OnToggled" OnContent="" OffContent="" MinWidth="0" />
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
-                    <controls:SettingRow Glyph="&#xE73F;" Header="Minimizing goes to the tray">
+                    <controls:SettingRow Glyph="&#xE73F;" Header="{controls:T Text='Minimizing goes to the tray'}">
                         <ToggleSwitch x:Name="MinimizeSwitch" Toggled="OnToggled" OnContent="" OffContent="" MinWidth="0" />
                     </controls:SettingRow>
                 </StackPanel>
             </Border>
 
-            <TextBlock Text="Desktop" Style="{StaticResource NxSection}" Margin="2,18,0,2" />
+            <TextBlock Text="{controls:T Text='Desktop'}" Style="{StaticResource NxSection}" Margin="2,18,0,2" />
             <Border Style="{StaticResource NxCard}">
                 <StackPanel>
-                    <controls:SettingRow Glyph="&#xE74C;" Header="Tidy desktop shortcuts" x:Name="TidyRow">
+                    <controls:SettingRow Glyph="&#xE74C;" Header="{controls:T Text='Tidy desktop shortcuts'}" x:Name="TidyRow">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button x:Name="RestoreButton" Content="Put back" CornerRadius="8" Click="OnRestore" />
-                            <Button Content="Tidy…" CornerRadius="8" Click="OnTidy" />
+                            <Button x:Name="RestoreButton" Content="{controls:T Text='Put back'}" CornerRadius="8" Click="OnRestore" />
+                            <Button Content="{controls:T Text='Tidy…'}" CornerRadius="8" Click="OnTidy" />
                         </StackPanel>
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
-                    <controls:SettingRow Glyph="&#xE7F4;" Header="Show desktop icons" Description="The same switch as View, Show desktop icons in the desktop's own menu. It hides everything there, files included, and deletes nothing.">
+                    <controls:SettingRow x:Name="IconsRow" Glyph="&#xE7F4;" Header="{controls:T Text='Show desktop icons'}">
                         <ToggleSwitch x:Name="IconsSwitch" Toggled="OnDesktopIcons" OnContent="" OffContent="" MinWidth="0" />
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
-                    <controls:SettingRow Glyph="&#xE737;" Header="Use NEXUS as" Description="As a launcher it opens when you call it. As the desktop it fills the screen behind your other windows and opens at sign-in.">
+                    <controls:SettingRow Glyph="&#xE737;" Header="{controls:T Text='Use NaRa as'}" Description="{controls:T Text='As a launcher it opens when you call it. As the desktop it fills the screen behind your other windows and opens at sign-in.'}">
                         <ComboBox x:Name="DesktopModeBox" MinWidth="150" SelectionChanged="OnDesktopMode">
-                            <x:String>A launcher</x:String><x:String>My desktop</x:String>
+                            <ComboBoxItem Content="{controls:T Text='A launcher'}" /><ComboBoxItem Content="{controls:T Text='My desktop'}" />
                         </ComboBox>
                     </controls:SettingRow>
                 </StackPanel>
             </Border>
 
-            <TextBlock Text="Finding apps" Style="{StaticResource NxSection}" Margin="2,18,0,2" />
+            <TextBlock Text="{controls:T Text='Finding apps'}" Style="{StaticResource NxSection}" Margin="2,18,0,2" />
             <Border Style="{StaticResource NxCard}">
                 <StackPanel>
-                    <controls:SettingRow Glyph="&#xE72C;" Header="Rescan" x:Name="ScanRow">
-                        <Button x:Name="ScanButton" Content="Rescan now" CornerRadius="8" Click="OnRescan" />
+                    <controls:SettingRow Glyph="&#xE72C;" Header="{controls:T Text='Rescan'}" x:Name="ScanRow">
+                        <Button x:Name="ScanButton" Content="{controls:T Text='Rescan now'}" CornerRadius="8" Click="OnRescan" />
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
-                    <controls:SettingRow Glyph="&#xE896;" Header="Notice installs right away" Description="Windows tells NEXUS when something is installed or removed, so this uses no CPU while idle.">
+                    <controls:SettingRow Glyph="&#xE896;" Header="{controls:T Text='Notice installs right away'}" Description="{controls:T Text='Windows tells NaRa when something is installed or removed, so this uses no CPU while idle.'}">
                         <ToggleSwitch x:Name="WatchSwitch" Toggled="OnToggled" OnContent="" OffContent="" MinWidth="0" />
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
-                    <controls:SettingRow Glyph="&#xE823;" Header="Also check every" Description="A safety net for changes Windows doesn't announce.">
+                    <controls:SettingRow x:Name="IntervalRow" Glyph="&#xE823;" Header="{controls:T Text='Also check every'}">
                         <ComboBox x:Name="IntervalBox" MinWidth="150" SelectionChanged="OnInterval">
-                            <x:String>15 minutes</x:String><x:String>Hour</x:String><x:String>6 hours</x:String><x:String>Never</x:String>
+                            <ComboBoxItem Content="{controls:T Text='15 minutes'}" /><ComboBoxItem Content="{controls:T Text='Hour'}" /><ComboBoxItem Content="{controls:T Text='6 hours'}" /><ComboBoxItem Content="{controls:T Text='Never'}" />
                         </ComboBox>
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
-                    <controls:SettingRow Glyph="&#xEA8F;" Header="Tell me about new apps">
+                    <controls:SettingRow Glyph="&#xEA8F;" Header="{controls:T Text='Tell me about new apps'}">
                         <ToggleSwitch x:Name="NotifySwitch" Toggled="OnToggled" OnContent="" OffContent="" MinWidth="0" />
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
-                    <controls:SettingRow Glyph="&#xE770;" Header="Show Windows tools" Description="Character Map, Event Viewer and the like. Search finds them either way.">
+                    <controls:SettingRow Glyph="&#xE770;" Header="{controls:T Text='Show Windows tools'}" Description="{controls:T Text='Character Map, Event Viewer and the like. Search finds them either way.'}">
                         <ToggleSwitch x:Name="ToolsSwitch" Toggled="OnToggled" OnContent="" OffContent="" MinWidth="0" />
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
-                    <controls:SettingRow Glyph="&#xE8A5;" Header="Show manuals, web links and uninstallers" x:Name="HelpersRow">
+                    <controls:SettingRow Glyph="&#xE8A5;" Header="{controls:T Text='Show manuals, web links and uninstallers'}" x:Name="HelpersRow">
                         <ToggleSwitch x:Name="HelpersSwitch" Toggled="OnToggled" OnContent="" OffContent="" MinWidth="0" />
                     </controls:SettingRow>
                     <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Background="Transparent" BorderThickness="0,1,0,0" CornerRadius="0,0,12,12">
@@ -158,16 +165,16 @@
                             <Grid ColumnSpacing="16">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /></Grid.ColumnDefinitions>
                                 <FontIcon Glyph="&#xE8FD;" FontSize="17" Width="20" Foreground="{ThemeResource NxTextMutedBrush}" />
-                                <TextBlock Grid.Column="1" Text="Where to look, and extra folders" Style="{StaticResource NxBody}" />
+                                <TextBlock Grid.Column="1" Text="{controls:T Text='Where to look, and extra folders'}" Style="{StaticResource NxBody}" />
                             </Grid>
                         </Expander.Header>
                         <StackPanel Spacing="16">
                             <StackPanel x:Name="SourcesPanel" Spacing="2" />
                             <StackPanel Spacing="8">
-                                <TextBlock Text="Extra folders" Style="{StaticResource NxSection}" FontSize="13" />
-                                <TextBlock Text="Point NEXUS at folders with portable apps. It looks a few levels deep, never through the whole drive." Style="{StaticResource NxCaption}" TextWrapping="Wrap" />
+                                <TextBlock Text="{controls:T Text='Extra folders'}" Style="{StaticResource NxSection}" FontSize="13" />
+                                <TextBlock Text="{controls:T Text='Point NaRa at folders with portable apps. It looks a few levels deep, never through the whole drive.'}" Style="{StaticResource NxCaption}" TextWrapping="Wrap" />
                                 <StackPanel x:Name="FoldersPanel" Spacing="4" />
-                                <Button Content="Add folder…" CornerRadius="8" Click="OnAddFolder" />
+                                <Button Content="{controls:T Text='Add folder…'}" CornerRadius="8" Click="OnAddFolder" />
                             </StackPanel>
                         </StackPanel>
                     </Expander>
@@ -176,22 +183,22 @@
 
             <controls:UpdateCard x:Name="Updates" />
 
-            <TextBlock Text="Your data" Style="{StaticResource NxSection}" Margin="2,18,0,2" />
+            <TextBlock Text="{controls:T Text='Your data'}" Style="{StaticResource NxSection}" Margin="2,18,0,2" />
             <Border Style="{StaticResource NxCard}">
                 <StackPanel>
-                    <controls:SettingRow Glyph="&#xE74E;" Header="Backup and transfer" x:Name="BackupRow">
+                    <controls:SettingRow Glyph="&#xE74E;" Header="{controls:T Text='Backup and transfer'}" x:Name="BackupRow">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Content="Import…" CornerRadius="8" Click="OnImport" />
-                            <Button Content="Export…" CornerRadius="8" Click="OnExport" />
+                            <Button Content="{controls:T Text='Import…'}" CornerRadius="8" Click="OnImport" />
+                            <Button Content="{controls:T Text='Export…'}" CornerRadius="8" Click="OnExport" />
                         </StackPanel>
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
-                    <controls:SettingRow Glyph="&#xE81C;" Header="Launch history" Description="Recent and Most used are built from it. It never leaves this PC.">
-                        <Button Content="Clear" CornerRadius="8" Click="OnClearHistory" />
+                    <controls:SettingRow Glyph="&#xE81C;" Header="{controls:T Text='Launch history'}" Description="{controls:T Text='Recent and Most used are built from it. It never leaves this PC.'}">
+                        <Button Content="{controls:T Text='Clear'}" CornerRadius="8" Click="OnClearHistory" />
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
-                    <controls:SettingRow Glyph="&#xE8B7;" Header="Data folder" x:Name="DataRow">
-                        <Button Content="Open" CornerRadius="8" Click="OnOpenData" />
+                    <controls:SettingRow Glyph="&#xE8B7;" Header="{controls:T Text='Data folder'}" x:Name="DataRow">
+                        <Button Content="{controls:T Text='Open'}" CornerRadius="8" Click="OnOpenData" />
                     </controls:SettingRow>
                     <Expander x:Name="RemovedExpander" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Background="Transparent" BorderThickness="0,1,0,0" CornerRadius="0,0,12,12">
                         <Expander.Header>
@@ -207,8 +214,11 @@
             </Border>
 
             <Grid Margin="4,18,4,0">
-                <TextBlock x:Name="AboutText" Style="{StaticResource NxCaption}" VerticalAlignment="Center" />
-                <Button Content="Quit NEXUS" CornerRadius="8" HorizontalAlignment="Right" Click="OnQuit" />
+                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <controls:Flame Width="40" Height="40" />
+                    <TextBlock x:Name="AboutText" Style="{StaticResource NxCaption}" VerticalAlignment="Center" />
+                </StackPanel>
+                <Button Content="{controls:T Text='Quit NaRa'}" CornerRadius="8" HorizontalAlignment="Right" Click="OnQuit" />
             </Grid>
         </StackPanel>
         </Grid>

@@ -12,7 +12,7 @@ public sealed class ReleaseNotesTests
 
             ## Install
 
-            1. Download **NEXUS-Setup-1.1.0.exe** below and run it.
+            1. Download **NaRa-Setup-1.1.0.exe** below and run it.
 
             ### In detail
             More about it.

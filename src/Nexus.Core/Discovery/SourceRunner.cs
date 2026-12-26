@@ -43,7 +43,7 @@ internal sealed class SourceRunner(IAppSource source)
         {
             IsBackground = true,
             Priority = ThreadPriority.BelowNormal,
-            Name = "NEXUS scan " + source.Kind,
+            Name = "NaRa scan " + source.Kind,
         };
         if (OperatingSystem.IsWindows()) thread.SetApartmentState(ApartmentState.STA); // shell COM objects need it
         _previous = ended.Task;
@@ -124,7 +124,7 @@ internal sealed class SourceRunner(IAppSource source)
         return all ?? found;
     }
 
-    // A new build of NEXUS may read the same files differently, so its first scan must not reuse old results.
+    // A new build of NaRa may read the same files differently, so its first scan must not reuse old results.
     private string BuildStamp { get; } =
         $"{typeof(SourceRunner).Module.ModuleVersionId:N}{source.GetType().Module.ModuleVersionId:N}:";
 }

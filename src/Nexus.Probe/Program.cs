@@ -30,12 +30,13 @@ switch (command)
     case "dupes": return await DupesAsync();
     case "why" when args.Length > 1: return await WhyAsync(args[1]);
     case "watch": return Watch();
+    case "store" when args.Length > 1: return await StoreAsync(args[1], flags.Contains("--install"));
     case "uninstall-plan" when args.Length > 1: return await UninstallCommands.PlanAsync((await RunAsync()).Catalog.Entries, flags.Contains("--all") ? null : args[1], new NexusPaths());
     case "uninstall" when args.Length > 1: return await UninstallCommands.RemoveAsync((await RunAsync()).Catalog.Entries, args[1], flags.Contains("--yes"), new NexusPaths());
     default:
         Console.WriteLine("""
             nexus-probe scan [--force] [--all] [--json] [--extra=<folder>]
-                               what NEXUS finds on this PC (--all includes uninstallers, manuals, links)
+                               what NaRa finds on this PC (--all includes uninstallers, manuals, links)
             nexus-probe dupes  pairs that look alike and deserve a second look
             nexus-probe why <text>
                                every raw finding and the merged entry behind a name
@@ -139,4 +140,29 @@ static void Table(string[] header, IEnumerable<string[]> rows)
     var all = rows.Prepend(header).ToList();
     var widths = header.Select((_, i) => all.Max(r => r[i].Length)).ToArray();
     foreach (var row in all) Console.WriteLine(string.Join("  ", row.Select((cell, i) => i == row.Length - 1 ? cell : cell.PadRight(widths[i]))));
+}
+
+// What "Get apps" finds. With --install it installs the app with exactly this id, for trying it on a throwaway machine.
+static async Task<int> StoreAsync(string text, bool install)
+{
+    var store = new Nexus.Windows.Store.WingetStore();
+    var clock = Stopwatch.StartNew();
+    Console.WriteLine($"{await store.OpenAsync()} after {clock.ElapsedMilliseconds} ms");
+    if (!install)
+    {
+        foreach (var app in await store.SearchAsync(text)) Console.WriteLine($"  {app.Name,-40} {app.Id,-45} {(app.Installed is null ? "" : "here: " + app.Installed)}");
+        Console.WriteLine($"{clock.ElapsedMilliseconds} ms");
+    }
+    var details = await store.GetDetailsAsync(text);
+    if (details is null) return install ? 1 : 0;
+    Console.WriteLine($"{details}\n{clock.ElapsedMilliseconds} ms");
+    if (!install) return 0;
+    var result = await store.InstallAsync(text, details.Terms.Count == 0, new Printer());
+    Console.WriteLine($"{result}\n{clock.ElapsedMilliseconds} ms");
+    return result.Ok ? 0 : 1;
+}
+
+file sealed class Printer : IProgress<Nexus.Core.Store.StoreProgress>
+{
+    public void Report(Nexus.Core.Store.StoreProgress value) => Console.WriteLine($"  {value}");
 }

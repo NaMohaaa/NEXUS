@@ -1,5 +1,5 @@
 #!/bin/sh
-# usage: release-notes.sh <version> <installer>; prints the text of the GitHub release. NEXUS itself shows only what is above "## Install".
+# usage: release-notes.sh <version> <installer>; prints the text of the GitHub release. NaRa itself shows only what is above "## Install".
 set -eu
 changes=$(awk -v v="## $1" '$0 == v { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md)
 [ -n "$(echo "$changes" | tr -d '[:space:]')" ] || { echo "CHANGELOG.md has nothing about $1" >&2; exit 1; }
@@ -10,11 +10,13 @@ $changes
 
 ## Install
 
-1. Download **NEXUS-Setup-$1.exe** below and run it.
-2. If Windows says "Windows protected your PC", choose **More info**, then **Run anyway**. NEXUS is not code-signed.
+1. Download **NaRa-Setup-$1.exe** below and run it.
+2. If Windows says "Windows protected your PC", choose **More info**, then **Run anyway**. NaRa is not code-signed.
 3. Press **Alt+Space** and type the name of an app.
 
-It needs 64-bit Windows 10 (version 2004 or newer) or Windows 11; PCs with an ARM processor need Windows 11. PCs with *Smart App Control* switched on block unsigned apps, so NEXUS cannot run there for now.
+It needs 64-bit Windows 10 (version 2004 or newer) or Windows 11; PCs with an ARM processor need Windows 11. PCs with *Smart App Control* switched on block unsigned apps, so NaRa cannot run there for now.
+
+\`NEXUS-Setup-$1.exe\` is the same file. NEXUS, as NaRa was called before, needs it under that name to update itself.
 
 SHA-256 of the installer: \`$hash\`
 TEXT

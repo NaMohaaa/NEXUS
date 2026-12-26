@@ -1,4 +1,4 @@
-# How NEXUS is built
+# How NaRa is built
 
 ## Why C# and WinUI 3
 
@@ -10,9 +10,10 @@
 | Smooth lists with hundreds of icons | Good | Good, virtualized natively | Good |
 | Tools needed to build | Rust, C++ build tools, Node | The .NET SDK | Node, plus C++ tools for add-ons |
 
-Nearly everything NEXUS does is Windows integration, and it lives in the tray all day. That makes native API access
+Nearly everything NaRa does is Windows integration, and it lives in the tray all day. That makes native API access
 and low idle cost matter most, so it uses **C# on .NET 10 with WinUI 3** (Windows App SDK). It is published
-self-contained: nothing has to be installed first, and nothing is downloaded at run time except an update the user asked for.
+self-contained: nothing has to be installed first, and nothing is downloaded at run time except what the user asked for: an
+update, or an app from the page "Get apps".
 
 The trade-off is size on disk, because the .NET and Windows App SDK runtimes ship with the app.
 
@@ -25,6 +26,11 @@ src/Nexus.App       The WinUI 3 interface. AppHost.cs wires everything together.
 src/Nexus.Probe     Command line tool that runs discovery on this PC and prints what it finds.
 tests/Nexus.Tests   Unit and integration tests (xUnit).
 ```
+
+NaRa was called NEXUS up to version 1.1.0. The code still is, and so are things that old copies look for: the repository, the
+id of the setup, `nexus-files.txt`, the variables that start with `NEXUS_`, the name of the single instance and the word
+`nexus-export` in exports. `OwnName.cs` knows both names. Whoever comes from NEXUS keeps the folders with that name
+(`NexusPaths.OwnFolder`), and the setup turns its shortcuts and startup entry into ones of NaRa (`CarryOver` in `nara.iss`).
 
 `Nexus.Core/Abstractions.cs` holds the interface of every module. The app only uses those, so a module can be replaced
 without touching the others.
@@ -61,7 +67,7 @@ Store packages. While nothing changes it uses no CPU. A slow periodic rescan is 
 
 ## What is stored, and where
 
-Everything is in `%LOCALAPPDATA%\NEXUS`, as JSON you can open.
+Everything is in `%LOCALAPPDATA%\NaRa`, as JSON you can open.
 
 | File | Contents | If deleted |
 |---|---|---|
@@ -96,17 +102,35 @@ finds it again by its identity keys, so it stays a favorite.
 All places are injected (`UninstallPlaces`), so tests never see real ones. `nexus-probe uninstall-plan --all` prints what would be
 offered for every app on a PC and changes nothing. Run it after any change to the rules.
 
+## Get apps
+
+`Nexus.Core/Store` holds the list of recommended apps (`StoreShelf`), its search words (`StoreSearch`) and the queue;
+`Nexus.Windows/Store/WingetStore` talks to the Windows Package Manager through its COM interface, which runs in a process of its own.
+NaRa hosts no files and knows no download addresses: they come from Microsoft's public list, the file from the maker, and WinGet
+refuses a file whose SHA-256 is not the one in the list.
+
+- Nothing connects before the page is opened.
+- Nothing is installed without `StoreInstallDialog`, which shows maker, version and license first. Agreements of an app are only
+  accepted if their text was in that dialog. An app that is not on the shelf gets a warning, because names can be imitated.
+- One at a time, silent, never with administrator rights of NaRa's own. If a setup needs them, Windows asks.
+- Without WinGet (some first days of a new PC, Windows Server) the page says what is missing and offers to register it.
+- `nexus-probe store <text>` prints what the page would find.
+
+Before an app goes on the shelf: its setup in WinGet must run without questions, and it must not carry agreements. Look at
+`winget show <id>`. What exists only in the Microsoft Store gets a `StorePage` and is opened there.
+
 ## Updates
 
-Once a day `UpdateMonitor` asks GitHub for the latest release of this repository. The request carries the name NEXUS and its
+Once a day `UpdateMonitor` asks GitHub for the latest release of this repository. The request carries the name NaRa and its
 version, nothing else. A release counts only if its version is higher, it is not a draft or preview, and it has a file
-`NEXUS-Setup-<version>.exe` with a SHA-256 from GitHub at the expected address; `ReleaseFeed` holds these rules.
+`NaRa-Setup-<version>.exe` with a SHA-256 from GitHub at the expected address; `ReleaseFeed` holds these rules. The same file is
+published as `NEXUS-Setup-<version>.exe` too, because NEXUS 1.1.0 takes no other name.
 
 A click on "Update now" downloads that file, following redirects only within GitHub, and compares size and SHA-256. The file
 is checked again right before it is started and stays locked against changes from then on. An update that an earlier session found
 is confirmed by GitHub first, because other programs can write to the data folder.
 
-The setup runs with `/UPDATE=1`, asks NEXUS to quit, replaces it and starts `NEXUS.exe --updated`. It keeps the old version in
+The setup runs with `/UPDATE=1`, asks NaRa to quit, replaces it and starts `NaRa.exe --updated`. It keeps the old version in
 `nexus-previous` until the new one is complete, and puts it back if that fails. After a power cut, the next setup does that first.
 A copy without `unins000.exe` next to it was not
 installed by the setup; there the button opens the download page instead.
@@ -116,18 +140,32 @@ can publish releases in this repository.
 
 The window shows the text of the release without the parts below the headings `Install`, `Is it the real file?` and `SHA-256`.
 
-## What NEXUS never does
+## Languages
+
+The English text in the code is the key: `L.T("Settings")`, or `{controls:T Text='Settings'}` in XAML. `L.N(count, "{0} app", "{0} apps")`
+is for numbers of things, because Arabic has five forms where English has two. The translations are in
+`Nexus.Core/Localization/Arabic.json`; `TranslationTests` reads the sources and names every text that is missing there or no longer used.
+
+The language is set once at the start, so a change restarts NaRa. In Arabic every window runs from right to left (`Theming/Direction.cs`),
+and names and paths inside a sentence are isolated so that they keep their own direction. Logs stay English.
+
+## The picture
+
+`tools/make-fire.cs` draws the fire and writes the icon and both GIFs: `dotnet run tools/make-fire.cs`. `Controls/Flame.cs` shows it and
+stops it when nobody can see it. Windows itself has no moving icons, so on the taskbar and the desktop it stands still.
+
+## What NaRa never does
 
 - It never downloads or installs an update without a click on "Update now".
-- It never uninstalls, updates or changes another program by itself. *Hide* and *Remove* only affect NEXUS. The one exception is
+- It never uninstalls, updates or changes another program by itself. *Hide* and *Remove* only affect NaRa. The one exception is
   *Force uninstall*, and only for the app the user chose: it starts that app's own uninstaller, then removes the leftovers the
   user ticked. Files go to the Recycle Bin, past it only if Windows asks first because something is too big for it. Registry
-  entries are saved in `Documents\NEXUS\Removed apps` first. (Windows itself removes Store apps, for good.)
+  entries are saved in `Documents\NaRa\Removed apps` first. (Windows itself removes Store apps, for good.)
 - It opens no connection of its own apart from the update check, which can be switched off. All networking code is in
   `Core/Updates/UpdateService.cs`. A path that a shortcut names on a server (`\\server\...`) is not followed to draw a tile
   either, because that alone would sign in to the server. Pictures and programs the user picked are.
 - It never deletes shortcuts, except those of an app being force uninstalled, which go to the Recycle Bin too. "Tidy desktop"
-  asks first, moves them to `Documents\NEXUS\Desktop shortcuts`, and can put them back.
+  asks first, moves them to `Documents\NaRa\Desktop shortcuts`, and can put them back.
 - Its installer only removes its own files. `build.ps1` lists them in `nexus-files.txt`; an upgrade deletes the files the
   previous version listed there and leaves everything else in the folder alone.
 
@@ -137,4 +175,5 @@ The window shows the text of the release without the parts below the headings `I
 - **Smarter categories:** implement `ICategorizer` (the current one is a rule table in `CategoryRules.cs`).
 - **Other words for an app in search** (what it does, Arabic spellings): the table in `SearchAliases.cs`.
 - **Another theme:** colors are in `Theming/Tokens.xaml`; everything else refers to those names.
+- **Another language:** a table like `Arabic.json` and a value in `UiLanguage`; `L.cs` chooses between them.
 - **Another setting:** add a property to `NexusSettings`, then a row in `SettingsView.xaml`. Old files keep working.

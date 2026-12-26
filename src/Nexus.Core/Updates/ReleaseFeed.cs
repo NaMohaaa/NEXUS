@@ -7,6 +7,7 @@ namespace Nexus.Core.Updates;
 /// <summary>Where updates come from, and which answers from there count.</summary>
 public static partial class ReleaseFeed
 {
+    /// <summary>Still under the old name: copies of NEXUS 1.1.0 look for their updates here, and only here.</summary>
     public const string Repository = "NaMohaaa/NEXUS";
     public const string DownloadPage = $"https://github.com/{Repository}/releases/latest";
     public const long LargestSetup = 500L * 1024 * 1024;
@@ -20,19 +21,20 @@ public static partial class ReleaseFeed
     [GeneratedRegex(@"^sha256:([0-9a-fA-F]{64})\z", RegexOptions.CultureInvariant)]
     private static partial Regex Digest();
 
-    [GeneratedRegex(@"^NEXUS-Setup-(.+)\.exe\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:NaRa|NEXUS)-Setup-(.+)\.exe\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SetupName();
 
     /// <summary>"v1.2.0" or "1.2.0". Anything else, such as "v1.2.0-beta", is not a version for everybody.</summary>
     public static Version? ParseVersion(string? tag) =>
         tag is not null && VersionTag().Match(tag) is { Success: true } match ? Version.Parse(match.Groups[1].Value) : null;
 
-    internal static string FileNameOf(Version version) => $"NEXUS-Setup-{version.ToString(3)}.exe";
+    /// <summary>A release also carries the same file as NEXUS-Setup-….exe, for whoever still has NEXUS.</summary>
+    internal static string FileNameOf(Version version) => $"NaRa-Setup-{version.ToString(3)}.exe";
 
     internal static Version? VersionOfFile(string fileName) =>
         SetupName().Match(fileName) is { Success: true } match ? ParseVersion(match.Groups[1].Value) : null;
 
-    /// <summary>The release in GitHub's answer if this NEXUS can use it. Throws JsonException when the answer is not a release at all.</summary>
+    /// <summary>The release in GitHub's answer if this NaRa can use it. Throws JsonException when the answer is not a release at all.</summary>
     internal static UpdateInfo? Parse(ReadOnlyMemory<byte> json, Version current)
     {
         using var document = JsonDocument.Parse(json);

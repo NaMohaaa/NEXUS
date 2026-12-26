@@ -300,7 +300,7 @@ public sealed class CatalogServiceTests : IDisposable
         change = await service.RescanAsync(Options);
         Assert.Equal(installed.Id, Assert.Single(change.Updated).Id);
 
-        // Another app arrives; the first keeps its id across a restart of NEXUS.
+        // Another app arrives; the first keeps its id across a restart of NaRa.
         _folder.Link(@"menu\Other", _folder.File(@"Other\other.exe"));
         service = new CatalogService(_paths, [source], new Categorizer(_ => BuiltInCategories.Other));
         Assert.True(service.LoadCache());

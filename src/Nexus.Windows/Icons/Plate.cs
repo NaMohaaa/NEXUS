@@ -2,7 +2,7 @@ namespace Nexus.Windows.Icons;
 
 /// <summary>
 /// A neutral tile behind icons that are only white or only black. Such glyphs are drawn for one Windows theme and
-/// disappear on the other, while NEXUS can be switched between light and dark at any time.
+/// disappear on the other, while NaRa can be switched between light and dark at any time.
 /// </summary>
 internal sealed class Plate
 {

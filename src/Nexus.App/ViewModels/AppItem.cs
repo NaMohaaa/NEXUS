@@ -1,8 +1,8 @@
-using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Nexus.App.Services;
+using Nexus.Core;
 using Nexus.Core.Library;
 using Nexus.Core.Model;
 using Windows.UI;
@@ -12,7 +12,7 @@ namespace Nexus.App.ViewModels;
 /// <summary>One app as the UI shows it. One instance per app id for the life of the process, so bindings and icons are reused everywhere.</summary>
 public sealed partial class AppItem : Observable
 {
-    public const string DragFormat = "NEXUS.AppIds";
+    public const string DragFormat = "NaRa.AppIds";
     private const int LaunchRingMs = 900;
 
     private readonly AppHost _host;
@@ -46,7 +46,7 @@ public sealed partial class AppItem : Observable
     public string Publisher => App.Entry.Publisher ?? "";
 
     /// <summary>"Blackmagic Design · Creative": the line under a name in lists.</summary>
-    public string Subtitle => Publisher.Length > 0 && !Publisher.Equals(Name, StringComparison.OrdinalIgnoreCase) ? $"{Publisher} · {_categoryName}" : _categoryName;
+    public string Subtitle => Publisher.Length > 0 && !Publisher.Equals(Name, StringComparison.OrdinalIgnoreCase) ? L.T("{0} · {1}", Publisher, _categoryName) : _categoryName;
 
     public string LastUsed => App.User.LastLaunched is { } t ? RelativeTime(t, DateTimeOffset.Now) : "";
     public string Tooltip => App.Entry.Description is { Length: > 0 } d && !d.Equals(Name, StringComparison.OrdinalIgnoreCase) ? $"{Name}\n{d}" : Name;
@@ -58,14 +58,13 @@ public sealed partial class AppItem : Observable
     /// <summary>Drives the ring around the icon right after a launch.</summary>
     public double LaunchOpacity { get => _launchOpacity; private set => Set(ref _launchOpacity, value); }
 
-    public string Monogram
+    public string Monogram => FirstLetter(Name);
+
+    public static string FirstLetter(string name)
     {
-        get
-        {
-            foreach (var c in Name)
-                if (char.IsLetterOrDigit(c)) return char.ToUpperInvariant(c).ToString();
-            return "?";
-        }
+        foreach (var c in name)
+            if (char.IsLetterOrDigit(c)) return char.ToUpperInvariant(c).ToString();
+        return "?";
     }
 
     public Brush MonogramBrush
@@ -144,7 +143,7 @@ public sealed partial class AppItem : Observable
             var path = await _host.Icons.GetOrCreateAsync(entry, custom);
             if (path is not null) _host.OnUi(() => { if (generation == _iconGeneration && !_host.IsQuitting) SetIcon(path, notify: true); });
         }
-        catch (Exception ex) { Core.Log.Warn($"Icon for {entry.Name}", ex); }
+        catch (Exception ex) { Log.Warn($"Icon for {entry.Name}", ex); }
     }
 
     private void SetIcon(string path, bool notify)
@@ -161,12 +160,12 @@ public sealed partial class AppItem : Observable
     public static string RelativeTime(DateTimeOffset then, DateTimeOffset now)
     {
         var span = now - then;
-        if (span.TotalMinutes < 1) return "Just now";
-        if (span.TotalMinutes < 60) return $"{(int)span.TotalMinutes} min ago";
-        if (then.LocalDateTime.Date == now.LocalDateTime.Date) return $"Today, {then.LocalDateTime:t}";
-        if (then.LocalDateTime.Date == now.LocalDateTime.Date.AddDays(-1)) return $"Yesterday, {then.LocalDateTime:t}";
-        // The clock is the user's, 12 or 24 hours. Words stay English like the rest, in the calendar that goes with them.
-        return then.LocalDateTime.ToString(span.TotalDays < 7 ? "dddd" : "d MMM yyyy", CultureInfo.InvariantCulture);
+        if (span.TotalMinutes < 1) return L.T("Just now");
+        if (span.TotalMinutes < 60) return L.N((int)span.TotalMinutes, "{0} min ago", "{0} min ago");
+        if (then.LocalDateTime.Date == now.LocalDateTime.Date) return L.T("Today, {0}", then.LocalDateTime.ToString("t"));
+        if (then.LocalDateTime.Date == now.LocalDateTime.Date.AddDays(-1)) return L.T("Yesterday, {0}", then.LocalDateTime.ToString("t"));
+        // The clock is the user's, 12 or 24 hours. Words are in the language of NaRa, in the calendar that goes with it.
+        return then.LocalDateTime.ToString(span.TotalDays < 7 ? "dddd" : "d MMM yyyy", L.Culture);
     }
 
     private static Color FromHue(uint hue)

@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Nexus.App.Controls"
     xmlns:vm="using:Nexus.App.ViewModels"
-    Title="NEXUS">
+    Title="NaRa">
     <Grid x:Name="Root" PreviewKeyDown="OnPreviewKeyDown" CharacterReceived="OnCharacterReceived" AllowDrop="True" DragOver="OnFileDragOver" Drop="OnFileDrop">
         <Grid.Resources>
             <DataTemplate x:Key="NavTemplate" x:DataType="vm:NavItem">
@@ -36,18 +36,18 @@
 
         <!-- Title bar: the whole strip drags the window except the search box. -->
         <Grid x:Name="TitleBarArea" Grid.ColumnSpan="2" Background="Transparent">
-            <StackPanel Orientation="Horizontal" Spacing="11" Margin="17,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
-                <Image Source="ms-appx:///Assets/nexus-256.png" Width="22" Height="22" />
-                <TextBlock x:Name="WordMark" Text="NEXUS" FontFamily="{StaticResource NxDisplayFont}" FontSize="13" FontWeight="SemiBold" CharacterSpacing="120" Foreground="{ThemeResource NxTextBrush}" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" Spacing="10" Margin="15,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                <controls:Flame Width="26" Height="26" />
+                <TextBlock x:Name="WordMark" Text="NaRa" FontFamily="{StaticResource NxDisplayFont}" FontSize="13" FontWeight="SemiBold" CharacterSpacing="120" Foreground="{ThemeResource NxTextBrush}" VerticalAlignment="Center" />
             </StackPanel>
         </Grid>
         <Grid x:Name="SearchHost" Grid.Column="1" Margin="24,0,170,0" MaxWidth="560" VerticalAlignment="Center">
-            <TextBox x:Name="SearchBox" PlaceholderText="Search apps, makers or categories" Height="36" Padding="38,7,60,6" CornerRadius="9" FontSize="13.5"
+            <TextBox x:Name="SearchBox" PlaceholderText="{controls:T Text='Search apps, makers or categories'}" Height="36" Padding="38,7,60,6" CornerRadius="9" FontSize="13.5"
                      Background="{ThemeResource NxFieldBrush}" BorderBrush="{ThemeResource NxFieldStrokeBrush}" TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKeyDown"
-                     IsSpellCheckEnabled="False" AutomationProperties.Name="Search apps" />
+                     IsSpellCheckEnabled="False" AutomationProperties.Name="{controls:T Text='Search apps'}" />
             <FontIcon Glyph="&#xE721;" FontSize="14" HorizontalAlignment="Left" Margin="14,0,0,0" Foreground="{ThemeResource NxTextFaintBrush}" IsHitTestVisible="False" />
             <Border x:Name="SearchHint" Style="{StaticResource NxKey}" HorizontalAlignment="Right" Margin="0,0,9,0" IsHitTestVisible="False">
-                <TextBlock Text="Ctrl F" FontSize="11" Foreground="{ThemeResource NxTextFaintBrush}" />
+                <TextBlock Text="Ctrl F" FlowDirection="LeftToRight" FontSize="11" Foreground="{ThemeResource NxTextFaintBrush}" />
             </Border>
         </Grid>
 
@@ -61,15 +61,15 @@
                 <StackPanel Padding="0,6,0,12">
                     <ItemsRepeater x:Name="MainNavList" ItemTemplate="{StaticResource NavTemplate}" />
                     <Grid x:Name="CollectionsHeader" Margin="20,18,12,4" Height="28">
-                        <TextBlock Text="Collections" Style="{StaticResource NxCaption}" Foreground="{ThemeResource NxSidebarBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        <Button Style="{StaticResource NxGhostButton}" Width="28" Height="28" MinWidth="28" Padding="0" HorizontalAlignment="Right" Click="OnNewCollection" ToolTipService.ToolTip="New collection" AutomationProperties.Name="New collection">
+                        <TextBlock Text="{controls:T Text='Collections'}" Style="{StaticResource NxCaption}" Foreground="{ThemeResource NxSidebarBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Button Style="{StaticResource NxGhostButton}" Width="28" Height="28" MinWidth="28" Padding="0" HorizontalAlignment="Right" Click="OnNewCollection" ToolTipService.ToolTip="{controls:T Text='New collection'}" AutomationProperties.Name="{controls:T Text='New collection'}">
                             <FontIcon Glyph="&#xE710;" FontSize="12" />
                         </Button>
                     </Grid>
                     <ItemsRepeater x:Name="CollectionNavList" ItemTemplate="{StaticResource NavTemplate}" />
                     <Grid x:Name="CategoriesHeader" Margin="20,14,12,4" Height="28">
-                        <TextBlock Text="Categories" Style="{StaticResource NxCaption}" Foreground="{ThemeResource NxSidebarBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        <Button Style="{StaticResource NxGhostButton}" Width="28" Height="28" MinWidth="28" Padding="0" HorizontalAlignment="Right" Click="OnNewCategory" ToolTipService.ToolTip="New category" AutomationProperties.Name="New category">
+                        <TextBlock Text="{controls:T Text='Categories'}" Style="{StaticResource NxCaption}" Foreground="{ThemeResource NxSidebarBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Button Style="{StaticResource NxGhostButton}" Width="28" Height="28" MinWidth="28" Padding="0" HorizontalAlignment="Right" Click="OnNewCategory" ToolTipService.ToolTip="{controls:T Text='New category'}" AutomationProperties.Name="{controls:T Text='New category'}">
                             <FontIcon Glyph="&#xE710;" FontSize="12" />
                         </Button>
                     </Grid>
@@ -78,11 +78,11 @@
             </ScrollViewer>
             <StackPanel Grid.Row="1" Padding="0,6,0,10" Spacing="2">
                 <controls:UpdateHint />
-                <controls:NavButton x:Name="SettingsButton" Click="OnSettings" AutomationProperties.Name="Settings" ToolTipService.ToolTip="Settings" ToolTipService.Placement="Right">
+                <controls:NavButton x:Name="SettingsButton" Click="OnSettings" AutomationProperties.Name="{controls:T Text='Settings'}" ToolTipService.ToolTip="{controls:T Text='Settings'}" ToolTipService.Placement="Right">
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="40" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                         <FontIcon Glyph="&#xE713;" FontSize="15" />
-                        <TextBlock Grid.Column="1" Text="Settings" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{controls:T Text='Settings'}" VerticalAlignment="Center" />
                     </Grid>
                 </controls:NavButton>
                 <Grid x:Name="StatusRow" Margin="20,4,14,0" Height="22" ColumnSpacing="8">
@@ -111,7 +111,7 @@
                 <FontIcon x:Name="NoticeIcon" FontSize="15" />
                 <TextBlock x:Name="NoticeText" Grid.Column="1" Style="{StaticResource NxBody}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,10" AutomationProperties.LiveSetting="Polite" />
                 <Button x:Name="NoticeAction" Grid.Column="2" IsTabStop="False" Style="{StaticResource NxGhostButton}" Height="30" Foreground="{ThemeResource NxAccentTextBrush}" FontWeight="SemiBold" FontSize="13" Click="OnNoticeAction" />
-                <Button x:Name="NoticeClose" Grid.Column="3" IsTabStop="False" Style="{StaticResource NxGhostButton}" Width="30" Height="30" MinWidth="30" Padding="0" Click="OnNoticeClose" AutomationProperties.Name="Dismiss"><FontIcon Glyph="&#xE711;" FontSize="11" /></Button>
+                <Button x:Name="NoticeClose" Grid.Column="3" IsTabStop="False" Style="{StaticResource NxGhostButton}" Width="30" Height="30" MinWidth="30" Padding="0" Click="OnNoticeClose" AutomationProperties.Name="{controls:T Text='Dismiss'}"><FontIcon Glyph="&#xE711;" FontSize="11" /></Button>
             </Grid>
         </Border>
     </Grid>

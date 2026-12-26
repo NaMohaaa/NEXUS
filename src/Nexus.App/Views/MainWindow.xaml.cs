@@ -10,6 +10,7 @@ using Nexus.App.Controls;
 using Nexus.App.Services;
 using Nexus.App.Theming;
 using Nexus.App.ViewModels;
+using Nexus.Core;
 using Nexus.Core.Model;
 using Nexus.Windows.Integration;
 using Windows.ApplicationModel.DataTransfer;
@@ -30,6 +31,7 @@ public sealed partial class MainWindow : Window
     private readonly LibraryView _library;
     private readonly nint _hwnd;
     private SettingsView? _settingsView;
+    private StoreView? _storeView;
     private BottomMostWindow? _bottomMost;
     private DispatcherQueueTimer? _noticeTimer;
     private Action? _noticeAction;
@@ -42,11 +44,12 @@ public sealed partial class MainWindow : Window
         _vm = host.Apps;
         InitializeComponent();
         _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        Direction.Apply(Root, _hwnd);
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleBarArea);
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
-        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "nexus.ico"));
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "nara.ico"));
 
         MainNavList.ItemsSource = _vm.MainNav;
         CollectionNavList.ItemsSource = _vm.CollectionNav;
@@ -116,7 +119,7 @@ public sealed partial class MainWindow : Window
         args.Cancel = true;
         if (_host.Settings.Current.DesktopMode == DesktopMode.Replace) return; // it is the desktop: there is nothing to close to
         if (_host.Settings.Current.CloseToTray) HideToTray();
-        else _host.Quit();
+        else _ = _host.AskToQuitAsync();
     }
 
     private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
@@ -195,7 +198,9 @@ public sealed partial class MainWindow : Window
         if (Content?.XamlRoot is not { } root || SearchHost.ActualWidth <= 0) return;
         var scale = root.RasterizationScale;
         var bounds = SearchHost.TransformToVisual(null).TransformBounds(new global::Windows.Foundation.Rect(0, 0, SearchHost.ActualWidth, SearchHost.ActualHeight));
-        var rect = new RectInt32((int)(bounds.X * scale), (int)(bounds.Y * scale), (int)(bounds.Width * scale), (int)(bounds.Height * scale));
+        // In Arabic the page is mirrored, but these rectangles count from the other side.
+        var left = L.IsArabic ? root.Size.Width - bounds.Right : bounds.X;
+        var rect = new RectInt32((int)(left * scale), (int)(bounds.Y * scale), (int)(bounds.Width * scale), (int)(bounds.Height * scale));
         InputNonClientPointerSource.GetForWindowId(AppWindow.Id).SetRegionRects(NonClientRegionKind.Passthrough, [rect]);
     }
 
@@ -210,13 +215,29 @@ public sealed partial class MainWindow : Window
 
     private void OnViewChanged()
     {
-        var settings = _vm.View.Kind == ViewKind.Settings;
+        var (settings, store) = (_vm.View.Kind == ViewKind.Settings, IsStore);
         if (settings && _settingsView is null) ContentHost.Children.Add(_settingsView = new SettingsView(_host));
         if (_settingsView is not null) _settingsView.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
         if (settings) _settingsView!.OnShown();
-        _library.Visibility = settings ? Visibility.Collapsed : Visibility.Visible;
+        if (store && _storeView is null) ContentHost.Children.Add(_storeView = new StoreView(_host));
+        if (_storeView is not null) _storeView.Visibility = store ? Visibility.Visible : Visibility.Collapsed;
+        if (store) _storeView!.OnShown();
+        _library.Visibility = _vm.ShowsLibrary ? Visibility.Visible : Visibility.Collapsed;
         SettingsButton.IsActive = settings;
+        SearchBox.PlaceholderText = store ? L.T("Search for apps to install") : L.T("Search apps, makers or categories");
         if (SearchBox.Text.Length > 0) ClearSearch();
+    }
+
+    private bool IsStore => _vm.View.Kind == ViewKind.Store;
+
+    public void ShowStore(string query)
+    {
+        if (IsStore) _storeView!.OnShown();
+        else _vm.Navigate(new ViewKey(ViewKind.Store));
+        // Navigating clears the box, so the text comes afterwards.
+        SearchBox.Text = query;
+        SearchBox.SelectionStart = query.Length;
+        Search();
     }
 
     private void OnNavClick(object sender, RoutedEventArgs e)
@@ -246,7 +267,7 @@ public sealed partial class MainWindow : Window
 
     private async void OnNewCategory(object sender, RoutedEventArgs e)
     {
-        if (await NameDialog.AskAsync(Root.XamlRoot, "New category", "Name", "", "Create") is not { } name) return;
+        if (await NameDialog.AskAsync(Root.XamlRoot, L.T("New category"), L.T("Name"), "", L.T("Create")) is not { } name) return;
         var category = _host.Library.CreateCategory(name);
         _vm.Refresh();
         _vm.Navigate(new ViewKey(ViewKind.Category, category.Id));
@@ -271,9 +292,9 @@ public sealed partial class MainWindow : Window
         e.AcceptedOperation = DataPackageOperation.Link;
         e.DragUIOverride.Caption = nav.Key.Kind switch
         {
-            ViewKind.Category => $"Move to {nav.Name}",
-            ViewKind.Hidden => "Hide",
-            _ => $"Add to {nav.Name}",
+            ViewKind.Category => L.T("Move to {0}", nav.Name),
+            ViewKind.Hidden => L.T("Hide"),
+            _ => L.T("Add to {0}", nav.Name),
         };
         e.Handled = true;
         ((NavButton)sender).IsDropTarget = true;
@@ -296,7 +317,7 @@ public sealed partial class MainWindow : Window
             case ViewKind.Hidden: _host.SetHidden(ids.Select(_vm.Find).OfType<AppItem>().ToList(), true); break;
         }
         if (nav.Key.Kind != ViewKind.Hidden)
-            ShowNotice(new Notice(NoticeKind.Success, ids.Length == 1 ? $"{_vm.Find(ids[0])?.Name} is now in {nav.Name}." : $"{ids.Length} apps are now in {nav.Name}."));
+            ShowNotice(new Notice(NoticeKind.Success, ids.Length == 1 ? L.T("{0} is now in {1}.", _vm.Find(ids[0])?.Name, nav.Name) : L.N(ids.Length, "{0} app is now in {1}.", "{0} apps are now in {1}.", nav.Name)));
     }
 
     // ---- Programs dropped from Explorer --------------------------------------------------------
@@ -305,7 +326,7 @@ public sealed partial class MainWindow : Window
     {
         if (e.Handled || _library.IsDraggingApps || !e.DataView.Contains(StandardDataFormats.StorageItems)) return;
         e.AcceptedOperation = DataPackageOperation.Link;
-        e.DragUIOverride.Caption = "Add to NEXUS";
+        e.DragUIOverride.Caption = L.T("Add to NaRa");
         e.Handled = true;
     }
 
@@ -315,7 +336,7 @@ public sealed partial class MainWindow : Window
         e.Handled = true;
         var files = (await e.DataView.GetStorageItemsAsync()).OfType<StorageFile>().Where(f => f.Path.Length > 0).ToList();
         foreach (var file in files) _host.AddManual(Path.GetFileNameWithoutExtension(file.Path), file.Path, null, null);
-        if (files.Count == 0) ShowNotice(new Notice(NoticeKind.Info, "Drop programs, shortcuts or files here. A folder with portable apps can be added in Settings, under Finding apps."));
+        if (files.Count == 0) ShowNotice(new Notice(NoticeKind.Info, L.T("Drop programs, shortcuts or files here. A folder with portable apps can be added in Settings, under Finding apps.")));
     }
 
     // ---- Search and keyboard -----------------------------------------------------------------
@@ -345,13 +366,17 @@ public sealed partial class MainWindow : Window
             SearchBox.SelectionStart = query.Length;
         }
         _vm.Query = query;
-        _library.ShowResults(_vm.IsSearching ? _vm.Search(query) : []);
+        if (IsStore) _storeView!.Search(query);
+        else _library.ShowResults(_vm.IsSearching ? _vm.Search(query) : []);
     }
 
     private void OnSearchKeyDown(object sender, KeyRoutedEventArgs e)
     {
         switch (e.Key)
         {
+            // Nothing is selected or started from here in "Get apps".
+            case VirtualKey.Up or VirtualKey.PageDown or VirtualKey.PageUp or VirtualKey.Enter when IsStore: break;
+            case VirtualKey.Down when IsStore: FocusContent(); break;
             case VirtualKey.Down: if (_vm.IsSearching) _library.MoveResult(1); else _library.FocusContent(); break;
             case VirtualKey.Up: _library.MoveResult(-1); break;
             case VirtualKey.PageDown: _library.MoveResult(6); break;
@@ -364,11 +389,17 @@ public sealed partial class MainWindow : Window
                 break;
             case VirtualKey.Escape:
                 if (SearchBox.Text.Length > 0) ClearSearch();
-                else _library.FocusContent();
+                else FocusContent();
                 break;
             default: return;
         }
         e.Handled = true;
+    }
+
+    private void FocusContent()
+    {
+        if (IsStore) _storeView!.FocusContent();
+        else _library.FocusContent();
     }
 
     private void OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
@@ -382,7 +413,7 @@ public sealed partial class MainWindow : Window
             case (VirtualKey)0xBC when ctrl && !alt: _vm.Navigate(new ViewKey(ViewKind.Settings)); break; // Ctrl+, but AltGr+, types a letter
             case VirtualKey.F5: _ = _host.RescanAsync(force: true); break;
             case VirtualKey.Left when alt: _vm.GoBack(); break;
-            case VirtualKey.Escape when _vm.View.Kind == ViewKind.Settings && FocusManager.GetFocusedElement(Root.XamlRoot) is not TextBox:
+            case VirtualKey.Escape when !_vm.ShowsLibrary && !_vm.IsSearching && FocusManager.GetFocusedElement(Root.XamlRoot) is not TextBox:
                 if (!_vm.GoBack()) _vm.Navigate(new ViewKey(ViewKind.Home));
                 break;
             case VirtualKey.Escape when _vm.IsSearching && SearchBox.FocusState == FocusState.Unfocused:
@@ -427,6 +458,7 @@ public sealed partial class MainWindow : Window
         NoticeAction.Content = notice.ActionText;
         NoticeAction.Visibility = notice.ActionText is null ? Visibility.Collapsed : Visibility.Visible;
         _noticeAction = notice.Action;
+        NoticeBar.Margin = new Thickness(24, 24, 24, 24 + (IsStore ? _storeView!.BarHeight : 0));
         NoticeBar.Opacity = 1;
         NoticeBar.Translation = new Vector3(0, 0, 32);
         NoticeBar.IsHitTestVisible = NoticeAction.IsTabStop = NoticeClose.IsTabStop = true;

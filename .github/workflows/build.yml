@@ -1,5 +1,5 @@
-# Builds NEXUS, then installs, uses and removes it on Windows machines that have never seen it.
-# If all of that works and <Version> in Directory.Build.props is new, it is published. NEXUS offers it to everybody from then on.
+# Builds NaRa, then installs, uses and removes it on Windows machines that have never seen it.
+# If all of that works and <Version> in Directory.Build.props is new, it is published. NaRa offers it to everybody from then on.
 name: Build
 on:
   push:
@@ -41,9 +41,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: installer
-          path: dist/NEXUS-Setup-*.exe
+          path: dist/NaRa-Setup-*.exe
 
-  # The same NEXUS with a higher number, so that there is something to update to. It is never published.
+  # The same NaRa with a higher number, so that there is something to update to. It is never published.
   build-next:
     runs-on: windows-2025
     timeout-minutes: 30
@@ -62,7 +62,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: next-version
-          path: dist/NEXUS-Setup-*.exe
+          path: dist/NaRa-Setup-*.exe
           retention-days: 1 # nobody should install this one
 
   features:
@@ -70,9 +70,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, windows-2025, windows-11-arm]
+        include:
+          - { os: windows-2022, from: v1.1.0 } # the last one called NEXUS: whoever skipped versions comes straight from there
+          - { os: windows-2025 }               # from the latest version, like these
+          - { os: windows-11-arm }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
@@ -83,14 +86,14 @@ jobs:
         with:
           name: next-version
           path: next
-      - name: Update, force uninstall
+      - name: Update, download apps, force uninstall
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           # The version people have now, once there is one.
-          if (gh release list --exclude-drafts --limit 1) { gh release download --pattern 'NEXUS-Setup-*.exe' --dir previous }
-          $previous = Get-Item previous\*.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+          if (gh release list --exclude-drafts --limit 1) { gh release download ${{ matrix.from }} --pattern '*-Setup-*.exe' --dir previous }
+          $previous = Get-Item previous\NaRa-*.exe, previous\NEXUS-*.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
           .\tools\try-features.ps1 -Setup (Get-Item setup\*.exe).FullName -NextSetup (Get-Item next\*.exe).FullName -Previous "$previous" -Out features
       - uses: actions/upload-artifact@v4
         if: always()

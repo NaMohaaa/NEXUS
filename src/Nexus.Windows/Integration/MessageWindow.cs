@@ -20,7 +20,7 @@ public sealed class MessageWindow : IDisposable
 
     // Windows holds only a raw pointer to it.
     private readonly WindowProc _procedure;
-    private readonly string _className = $"NEXUS.MessageWindow.{Environment.ProcessId}.{Interlocked.Increment(ref _count)}";
+    private readonly string _className = $"NaRa.MessageWindow.{Environment.ProcessId}.{Interlocked.Increment(ref _count)}";
     private readonly uint _taskbarCreated;
     private readonly Dictionary<nuint, Action> _timers = [];
     private bool _ending;
@@ -35,9 +35,9 @@ public sealed class MessageWindow : IDisposable
         };
         if (RegisterClassExW(ref windowClass) == 0) throw new Win32Exception(Marshal.GetLastPInvokeError(), "Could not register the message window");
         _taskbarCreated = RegisterWindowMessageW("TaskbarCreated");
-        Handle = CreateWindowExW(WS_EX_TOOLWINDOW, _className, "NEXUS", WS_POPUP, 0, 0, 0, 0, 0, 0, instance, 0);
+        Handle = CreateWindowExW(WS_EX_TOOLWINDOW, _className, "NaRa", WS_POPUP, 0, 0, 0, 0, 0, 0, instance, 0);
         if (Handle == 0) throw new Win32Exception(Marshal.GetLastPInvokeError(), "Could not create the message window");
-        // When NEXUS runs as administrator, Explorer is not allowed to send it this message otherwise.
+        // When NaRa runs as administrator, Explorer is not allowed to send it this message otherwise.
         const uint allow = 1;
         ChangeWindowMessageFilterEx(Handle, _taskbarCreated, allow, 0);
         ChangeWindowMessageFilterEx(Handle, TrayMessage, allow, 0);
@@ -49,9 +49,9 @@ public sealed class MessageWindow : IDisposable
     public event Action? SettingChanged;
     /// <summary>Resolution, monitors or scaling changed. A burst of changes arrives as one event.</summary>
     public event Action? DisplayChanged;
-    /// <summary>Windows is signing out, shutting down, or an installer asks NEXUS to close. Save now; the process ends within seconds.</summary>
+    /// <summary>Windows is signing out, shutting down, or an installer asks NaRa to close. Save now; the process ends within seconds.</summary>
     public event Action? SessionEnding;
-    /// <summary>Another program (Task Manager, taskkill) asked NEXUS to exit politely.</summary>
+    /// <summary>Another program (Task Manager, taskkill) asked NaRa to exit politely.</summary>
     public event Action? CloseRequested;
 
     internal event Action<int>? Hotkey;
@@ -126,7 +126,7 @@ public sealed class MessageWindow : IDisposable
                 }
                 return 0;
             case WM_CLOSE:
-                // The default would destroy this window and leave NEXUS running without hotkey and tray icon.
+                // The default would destroy this window and leave NaRa running without hotkey and tray icon.
                 CloseRequested?.Invoke();
                 return 0;
         }

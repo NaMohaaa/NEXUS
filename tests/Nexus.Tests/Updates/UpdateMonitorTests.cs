@@ -178,7 +178,7 @@ public sealed class UpdateMonitorTests : IDisposable
         Assert.Equal(Update, _monitor.Found);
     }
 
-    /// <summary>Otherwise "Check now" seems to do nothing while NEXUS happens to ask by itself.</summary>
+    /// <summary>Otherwise "Check now" seems to do nothing while NaRa happens to ask by itself.</summary>
     [Fact]
     public async Task An_automatic_check_is_visible_while_it_runs()
     {
@@ -238,7 +238,7 @@ public sealed class UpdateMonitorTests : IDisposable
 
     [Theory]
     [InlineData(true, true, true)]
-    [InlineData(false, true, false)] // an import never makes NEXUS go online again
+    [InlineData(false, true, false)] // an import never makes NaRa go online again
     [InlineData(true, false, false)]
     public void Import_keeps_the_notes_of_this_pc(bool here, bool inFile, bool after)
     {

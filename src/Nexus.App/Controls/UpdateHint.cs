@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Nexus.App.Services;
+using Nexus.Core;
 
 namespace Nexus.App.Controls;
 
@@ -39,7 +40,7 @@ public sealed partial class UpdateHint : Button
     {
         Visibility = _updates.Monitor.Found is null ? Visibility.Collapsed : Visibility.Visible;
         if (_updates.Monitor.Found is not { } update) return;
-        _text.Text = $"Update to {update.Name}";
+        _text.Text = L.T("Update to {0}", update.Name);
         AutomationProperties.SetName(this, _text.Text);
         ToolTipService.SetToolTip(this, _text.Text);
     }

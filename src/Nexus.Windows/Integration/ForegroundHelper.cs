@@ -34,7 +34,7 @@ public static unsafe partial class ForegroundHelper
             SetForegroundWindow(hwnd);
             if (attached) AttachThreadInput(own, other, false);
         }
-        if (GetForegroundWindow() != hwnd) Log.Warn("Windows did not let NEXUS come to the front");
+        if (GetForegroundWindow() != hwnd) Log.Warn("Windows did not let NaRa come to the front");
     }
 
     /// <summary>INPUT with its largest member, MOUSEINPUT. All zeros is a mouse event without movement or buttons.</summary>

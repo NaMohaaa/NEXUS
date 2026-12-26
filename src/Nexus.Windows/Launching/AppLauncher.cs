@@ -34,7 +34,7 @@ public sealed partial class AppLauncher(string? shortcutFolder = null) : IAppLau
     private LaunchResult LaunchFile(LaunchSpec spec, bool asAdmin)
     {
         var target = CleanPath(spec.Target);
-        if (target.Length == 0) return LaunchResult.Fail("This entry has no program to start.");
+        if (target.Length == 0) return LaunchResult.Fail(L.T("This entry has no program to start."));
 
         // A bare name such as "notepad.exe" is looked up by Windows (PATH, App Paths), so only full paths can be checked here.
         if (IsGone(target)) return LaunchResult.Fail(LaunchErrors.Missing(target));
@@ -56,7 +56,7 @@ public sealed partial class AppLauncher(string? shortcutFolder = null) : IAppLau
             Log.Warn($"Direct activation of {id} failed with 0x{hr:X8}, trying the shell");
         }
         if (!LaunchInterop.TryParse(AppsFolder + id, out var pidl))
-            return LaunchResult.Fail("This app is no longer installed, or Windows has not finished registering it.");
+            return LaunchResult.Fail(L.T("This app is no longer installed, or Windows has not finished registering it."));
         try
         {
             // Same as for shortcuts: Windows would search for a while and then report "cancelled".
@@ -80,10 +80,10 @@ public sealed partial class AppLauncher(string? shortcutFolder = null) : IAppLau
         var uri = spec.Target.Trim();
         // People type these into the edit dialog, where they look like any other address.
         if (uri.StartsWith(AppsFolder, StringComparison.OrdinalIgnoreCase)) return LaunchAppsFolderItem(spec with { Target = uri }, asAdmin: false);
-        if (!IsLaunchableUri(uri)) return LaunchResult.Fail($"\"{uri}\" is not an address Windows can open.");
+        if (!IsLaunchableUri(uri)) return LaunchResult.Fail(L.T("\"{0}\" is not an address Windows can open.", uri));
         var scheme = uri[..uri.IndexOf(':')];
         // Without this check Windows answers an unknown protocol with a "find an app in the Store" dialog.
-        if (!scheme.Equals("shell", StringComparison.OrdinalIgnoreCase) && !HasHandler(scheme)) return LaunchResult.Fail($"No installed app handles {scheme}: links. The program this entry belongs to may have been removed.");
+        if (!scheme.Equals("shell", StringComparison.OrdinalIgnoreCase) && !HasHandler(scheme)) return LaunchResult.Fail(L.T("No installed app handles {0}: links. The program this entry belongs to may have been removed.", scheme));
         var error = ShellExecutor.Execute(uri, 0, spec.Arguments, null, asAdmin: false, WindowState);
         return error == 0 ? LaunchResult.Success : LaunchErrors.From(error, uri);
     }
@@ -171,9 +171,9 @@ public sealed partial class AppLauncher(string? shortcutFolder = null) : IAppLau
             finally { Marshal.FreeCoTaskMem(pidl); }
         }
         if (!entry.IsPackaged)
-            return LaunchResult.Fail(entry.TargetPath is { } gone ? LaunchErrors.Missing(gone) : $"NEXUS does not know where {entry.Name} is stored.");
-        if (!LaunchInterop.TryParse("shell:AppsFolder", out var apps)) return LaunchResult.Fail("Windows could not open the Apps folder.");
-        try { return OpenFolder(apps) is var error and not 0 ? LaunchErrors.From(error, "Applications") : LaunchResult.Success; }
+            return LaunchResult.Fail(entry.TargetPath is { } gone ? LaunchErrors.Missing(gone) : L.T("NaRa does not know where {0} is stored.", entry.Name));
+        if (!LaunchInterop.TryParse("shell:AppsFolder", out var apps)) return LaunchResult.Fail(L.T("Windows could not open the Apps folder."));
+        try { return OpenFolder(apps) is var error and not 0 ? LaunchErrors.From(error, L.T("Applications")) : LaunchResult.Success; }
         finally { Marshal.FreeCoTaskMem(apps); }
     });
 
@@ -220,7 +220,7 @@ public sealed partial class AppLauncher(string? shortcutFolder = null) : IAppLau
     {
         try
         {
-            var result = await StaThread.Run("NEXUS shell", work).ConfigureAwait(false);
+            var result = await StaThread.Run("NaRa shell", work).ConfigureAwait(false);
             if (result is { Ok: false, Cancelled: false }) Log.Warn($"Could not {what} {subject}: {result.Error}");
             return result;
         }

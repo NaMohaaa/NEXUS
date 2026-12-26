@@ -139,7 +139,7 @@ public sealed class ChangeWatcherTests : IDisposable
     [Fact]
     public async Task Registry_changes_are_noticed_again_and_again()
     {
-        var name = @"Software\NEXUS-Test-" + Guid.NewGuid().ToString("N");
+        var name = @"Software\NaRa-Test-" + Guid.NewGuid().ToString("N");
         using var writer = Registry.CurrentUser.CreateSubKey(name);
         try
         {

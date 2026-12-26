@@ -6,20 +6,20 @@ using System.Text.Json;
 
 namespace Nexus.Core.Updates;
 
-/// <summary>The only part of NEXUS that goes online. It talks to GitHub, and says nothing there but its own name and version.</summary>
+/// <summary>The only part of NaRa that goes online by itself. It talks to GitHub, and says nothing there but its own name and version.</summary>
 /// <param name="handler">For tests. It must not follow redirects by itself.</param>
 public sealed class UpdateService(NexusPaths paths, Version current, HttpMessageHandler? handler = null) : IUpdateService, IDisposable
 {
     private const int LargestAnswer = 2 * 1024 * 1024;
     private const int MostRedirects = 5;
 
-    private const string NoConnection = "NEXUS can't reach GitHub. Check your internet connection, then try again.";
-    private const string NotGitHub = "The answer didn't come from GitHub. If this network has a sign-in page, sign in there first, then try again.";
-    private const string Refused = "GitHub isn't answering this network right now. Try again in an hour.";
-    private const string OutOfOrder = "GitHub has a problem right now. Try again later.";
-    private const string Interrupted = "The download stopped before it was complete. Check your internet connection, then try again.";
-    private const string Changed = "The file on GitHub is not the one that was announced, so NEXUS didn't use it. Check for updates again in Settings.";
-    private const string Replaced = "This update was changed or replaced on GitHub in the meantime. Check for updates again in Settings.";
+    private static string NoConnection => L.T("NaRa can't reach GitHub. Check your internet connection, then try again.");
+    private static string NotGitHub => L.T("The answer didn't come from GitHub. If this network has a sign-in page, sign in there first, then try again.");
+    private static string Refused => L.T("GitHub isn't answering this network right now. Try again in an hour.");
+    private static string OutOfOrder => L.T("GitHub has a problem right now. Try again later.");
+    private static string Interrupted => L.T("The download stopped before it was complete. Check your internet connection, then try again.");
+    private static string Changed => L.T("The file on GitHub is not the one that was announced, so NaRa didn't use it. Check for updates again in Settings.");
+    private static string Replaced => L.T("This update was changed or replaced on GitHub in the meantime. Check for updates again in Settings.");
 
     // One at a time: the clean-up must not take away what a download is just finishing.
     private readonly SemaphoreSlim _files = new(1, 1);
@@ -44,7 +44,7 @@ public sealed class UpdateService(NexusPaths paths, Version current, HttpMessage
                 Timeout = Patience,
                 MaxResponseContentBufferSize = LargestAnswer,
             };
-            http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("NEXUS", Current.ToString(3)));
+            http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("NaRa", Current.ToString(3)));
             return _http = http;
         }
     }
@@ -145,13 +145,13 @@ public sealed class UpdateService(NexusPaths paths, Version current, HttpMessage
             // Sharing only reading: from here on the file can be started, but not written, renamed or deleted.
             file = new FileStream(SetupPath(update), FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.Asynchronous | FileOptions.SequentialScan);
             if (await MatchesAsync(file, update, ct).ConfigureAwait(false)) return file;
-            throw new UpdateException("The downloaded file was changed on this PC, so NEXUS didn't open it. Try again to download it anew.");
+            throw new UpdateException(L.T("The downloaded file was changed on this PC, so NaRa didn't open it. Try again to download it anew."));
         }
         catch (Exception ex)
         {
             if (file is not null) await file.DisposeAsync().ConfigureAwait(false);
             if (ex is IOException or UnauthorizedAccessException)
-                throw new UpdateException("The downloaded file can't be opened. A virus scanner may have taken it. Try again to download it anew.", ex);
+                throw new UpdateException(L.T("The downloaded file can't be opened. A virus scanner may have taken it. Try again to download it anew."), ex);
             throw;
         }
     }
@@ -180,10 +180,10 @@ public sealed class UpdateService(NexusPaths paths, Version current, HttpMessage
 
     private bool IsNewerSetup(string file) => ReleaseFeed.VersionOfFile(Path.GetFileName(file)) is { } version && version > Current;
 
-    /// <summary>Only files that NEXUS puts there itself, whatever else the folder holds.</summary>
+    /// <summary>Only files that NaRa puts there itself, whatever else the folder holds.</summary>
     private void DeleteFiles(Func<string, bool> unwanted)
     {
-        foreach (var file in Directory.GetFiles(paths.Updates, "NEXUS-Setup-*"))
+        foreach (var file in (string[])[.. Directory.GetFiles(paths.Updates, OwnName.Now + "-Setup-*"), .. Directory.GetFiles(paths.Updates, OwnName.Before + "-Setup-*")])
             if (Path.GetExtension(file).ToLowerInvariant() is ".exe" or ".part" && unwanted(file)) TryDelete(file);
     }
 
@@ -277,7 +277,7 @@ public sealed class UpdateService(NexusPaths paths, Version current, HttpMessage
     {
         200 => null,
         403 or 429 => Refused,
-        404 or 410 => "This version is no longer on GitHub. Check for updates again in Settings.",
+        404 or 410 => L.T("This version is no longer on GitHub. Check for updates again in Settings."),
         >= 500 => OutOfOrder,
         _ => NotGitHub,
     };
@@ -289,7 +289,7 @@ public sealed class UpdateService(NexusPaths paths, Version current, HttpMessage
     private static UpdateException? ToUpdateException(Exception ex, string whenSilent, CancellationToken ct) => ex switch
     {
         OperationCanceledException when !ct.IsCancellationRequested => new UpdateException(whenSilent, ex),
-        // An answer without end, or a network that puts itself between NEXUS and GitHub.
+        // An answer without end, or a network that puts itself between NaRa and GitHub.
         HttpRequestException { HttpRequestError: HttpRequestError.ConfigurationLimitExceeded or HttpRequestError.SecureConnectionError } => new UpdateException(NotGitHub, ex),
         HttpRequestException => new UpdateException(NoConnection, ex),
         JsonException => new UpdateException(NotGitHub, ex),
@@ -301,8 +301,8 @@ public sealed class UpdateService(NexusPaths paths, Version current, HttpMessage
         const int diskFull = unchecked((int)0x80070070), handleDiskFull = unchecked((int)0x80070027);
         // The setup unpacks itself next to that, so ask for more than the file alone needs.
         return ex.HResult is diskFull or handleDiskFull
-            ? new UpdateException(string.Create(CultureInfo.InvariantCulture, $"There isn't enough space for the update. Free about {(size * 6 >> 20) + 1} MB, then try again."), ex)
-            : new UpdateException("The update couldn't be saved. Restart your PC, then try again.", ex);
+            ? new UpdateException(L.T("There isn't enough space for the update. Free about {0} MB, then try again.", (size * 6 >> 20) + 1), ex)
+            : new UpdateException(L.T("The update couldn't be saved. Restart your PC, then try again."), ex);
     }
 
     private static void TryDelete(string file)

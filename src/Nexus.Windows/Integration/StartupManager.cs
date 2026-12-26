@@ -7,7 +7,7 @@ public enum StartupState
 {
     Off,
     On,
-    /// <summary>NEXUS is registered, but the user switched it off in Task Manager or Settings. Windows does not start it.</summary>
+    /// <summary>NaRa is registered, but the user switched it off in Task Manager or Settings. Windows does not start it.</summary>
     BlockedInWindows,
 }
 
@@ -15,7 +15,7 @@ public enum StartupState
 public static class StartupManager
 {
     private const string DefaultRoot = @"Software\Microsoft\Windows\CurrentVersion";
-    private const string ValueName = "NEXUS";
+    private const string ValueName = OwnName.Now; // the setup carries the entry of NEXUS over
 
     public static StartupState GetState() => GetState(DefaultRoot);
 

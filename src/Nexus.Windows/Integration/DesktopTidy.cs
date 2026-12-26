@@ -28,21 +28,21 @@ public sealed class DesktopTidy
 
     /// <summary>
     /// Shortcuts on the desktop that start an app. Never lists documents, folders, programs themselves, shortcuts to
-    /// folders, documents or web pages, or a shortcut to NEXUS.
+    /// folders, documents or web pages, or a shortcut to NaRa.
     /// </summary>
     /// <param name="isKnownApp">
-    /// Gets the full path of a shortcut and says whether NEXUS shows the app behind it. What NEXUS does not show is not
+    /// Gets the full path of a shortcut and says whether NaRa shows the app behind it. What NaRa does not show is not
     /// offered, because it would be out of reach once it is off the desktop. Called on the caller's thread.
     /// </param>
     public IReadOnlyList<DesktopShortcut> Find(Func<string, bool> isKnownApp)
     {
-        var candidates = StaThread.Run("NEXUS desktop", () => ListAppShortcuts(_userDesktop, false).Concat(ListAppShortcuts(_publicDesktop, true)).ToList()).GetAwaiter().GetResult();
+        var candidates = StaThread.Run("NaRa desktop", () => ListAppShortcuts(_userDesktop, false).Concat(ListAppShortcuts(_publicDesktop, true)).ToList()).GetAwaiter().GetResult();
         return candidates.Where(c => isKnownApp(c.Path)).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
     /// <summary>Moves the shortcuts into a folder. Everything from the Public Desktop goes in one step with at most one UAC prompt.</summary>
     /// <param name="owner">Window the UAC prompt belongs to.</param>
-    public Task<TidyResult> ArchiveAsync(IReadOnlyList<DesktopShortcut> items, string archiveFolder, nint owner) => StaThread.Run("NEXUS desktop", () =>
+    public Task<TidyResult> ArchiveAsync(IReadOnlyList<DesktopShortcut> items, string archiveFolder, nint owner) => StaThread.Run("NaRa desktop", () =>
     {
         Directory.CreateDirectory(archiveFolder);
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -67,7 +67,7 @@ public sealed class DesktopTidy
     }
 
     /// <summary>Puts shortcuts back on the desktop they came from, under a new name if theirs is taken by now.</summary>
-    public Task<TidyResult> RestoreAsync(IReadOnlyList<ArchivedShortcut> items, string archiveFolder, nint owner) => StaThread.Run("NEXUS desktop", () =>
+    public Task<TidyResult> RestoreAsync(IReadOnlyList<ArchivedShortcut> items, string archiveFolder, nint owner) => StaThread.Run("NaRa desktop", () =>
     {
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var sources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -172,7 +172,7 @@ public sealed class DesktopTidy
         {
             if (Directory.Exists(target) || !Programs.Any(p => AppLauncher.HasExtension(target, p))) return false;
             var program = Path.GetFileName(target);
-            if (program.Equals("NEXUS.exe", StringComparison.OrdinalIgnoreCase) || target.Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)) return false;
+            if (OwnName.IsOwnProgram(program) || target.Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)) return false;
             // "explorer.exe D:\Photos" is a folder in disguise; "explorer.exe shell:AppsFolder\…" is an app.
             return !program.Equals("explorer.exe", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(link.Arguments)
                 || link.Arguments.Contains("shell:AppsFolder", StringComparison.OrdinalIgnoreCase);

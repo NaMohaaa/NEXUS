@@ -35,7 +35,7 @@ internal sealed class ChildProcessSite(IReadOnlyList<KeyValuePair<string, string
         foreach (var (name, value) in environment)
         {
             if (value is null && !ChildEnvironment.IsOwn(name)) continue;
-            // The interface can replace but not remove (null crashes it). NEXUS reads an empty variable of its own as unset.
+            // The interface can replace but not remove (null crashes it). NaRa reads an empty variable of its own as unset.
             var hr = inputs.SetEnvironmentVariable(name, value ?? "");
             if (hr < 0) Log.Warn($"Could not reset {name} for a child process (0x{hr:X8})");
         }
@@ -47,13 +47,13 @@ internal sealed class ChildProcessSite(IReadOnlyList<KeyValuePair<string, string
     public void Dispose() => _withheld?.Dispose();
 }
 
-/// <summary>What must be different for a program started by NEXUS compared to NEXUS itself.</summary>
+/// <summary>What must be different for a program started by NaRa compared to NaRa itself.</summary>
 internal static class ChildEnvironment
 {
     private const string Own = "NEXUS_";
 
     // The .NET host's switches, and the folder the self-contained Windows App SDK sets in-process: another app built on
-    // that SDK would load its runtime from the NEXUS folder.
+    // that SDK would load its runtime from the NaRa folder.
     private static readonly string[] Prefixes = [Own, "DOTNET_", "COMPLUS_", "MICROSOFT_WINDOWSAPPRUNTIME_"];
 
     public static bool IsOwn(string name) => name.StartsWith(Own, StringComparison.OrdinalIgnoreCase);
@@ -83,7 +83,7 @@ internal static class ChildEnvironment
         ?? Environment.GetEnvironmentVariable(name, EnvironmentVariableTarget.Machine);
 
     /// <summary>
-    /// Takes over what was changed in the user's environment since NEXUS started, as Explorer does. NEXUS runs for weeks, and
+    /// Takes over what was changed in the user's environment since NaRa started, as Explorer does. NaRa runs for weeks, and
     /// a terminal opened from it would otherwise not find a tool installed in the meantime, because PATH is inherited.
     /// </summary>
     public static unsafe void Refresh()
@@ -111,7 +111,7 @@ internal static class ChildEnvironment
         finally { LaunchInterop.DestroyEnvironmentBlock(block); }
     }
 
-    /// <summary>CREATE_BREAKAWAY_FROM_JOB when NEXUS is in a job that allows it, so children outlive whatever started NEXUS.</summary>
+    /// <summary>CREATE_BREAKAWAY_FROM_JOB when NaRa is in a job that allows it, so children outlive whatever started NaRa.</summary>
     public static uint CreateFlags()
     {
         if (!LaunchInterop.IsProcessInJob(LaunchInterop.GetCurrentProcess(), 0, out var inJob) || !inJob) return 0;
@@ -122,7 +122,7 @@ internal static class ChildEnvironment
 }
 
 /// <summary>
-/// Takes variables out of NEXUS's own environment for the few milliseconds in which Windows copies it for a child.
+/// Takes variables out of NaRa's own environment for the few milliseconds in which Windows copies it for a child.
 /// Launches that overlap share one gap; the last one out puts everything back.
 /// </summary>
 internal static class WithheldVariables

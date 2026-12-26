@@ -1,31 +1,35 @@
-# NEXUS
+<img src="docs/images/nara.gif" width="128" align="right" alt="Purple fire on black, the picture of NaRa">
 
-One place for every app on your PC. NEXUS finds what is installed, keeps the list up to date by itself, and opens
-anything with a click or a few letters. It works offline and needs no account.
+# NaRa
 
-**[Download NEXUS](https://github.com/NaMohaaa/NEXUS/releases/latest)** (free, Windows 10 and 11)
+One place for every app on your PC. NaRa finds what is installed, keeps the list up to date by itself, and opens
+anything with a click or a few letters. It works offline and needs no account. On a new PC it can also download the apps you need.
+In English and Arabic. *NaRa was called NEXUS up to version 1.1.0.*
 
-![NEXUS showing the apps of a PC](docs/images/home.png)
+**[Download NaRa](https://github.com/NaMohaaa/NEXUS/releases/latest)** (free, Windows 10 and 11)
+
+![NaRa showing the apps of a PC](docs/images/home.png)
 
 ## Install
 
-1. Download `NEXUS-Setup-….exe` from the [latest release](https://github.com/NaMohaaa/NEXUS/releases/latest) and run it.
-2. Windows may say **"Windows protected your PC"**, because NEXUS is not code-signed. Choose **More info**, then **Run anyway**.
+1. Download `NaRa-Setup-….exe` from the [latest release](https://github.com/NaMohaaa/NEXUS/releases/latest) and run it.
+2. Windows may say **"Windows protected your PC"**, because NaRa is not code-signed. Choose **More info**, then **Run anyway**.
 3. Press **Alt+Space** and type the name of an app.
 
 ![Quick search](docs/images/search.png)
 
 It needs 64-bit Windows 10 (version 2004 or newer) or Windows 11; PCs with an ARM processor need Windows 11. On Windows 10 the
-window has a plain color, because the *Mica* material exists only on Windows 11. NEXUS needs no administrator rights, installs only for you in
-`%LOCALAPPDATA%\Programs\NEXUS`, and brings everything it needs along.
+window has a plain color, because the *Mica* material exists only on Windows 11. NaRa needs no administrator rights, installs only for you in
+`%LOCALAPPDATA%\Programs\NaRa`, and brings everything it needs along.
 
 **No "Run anyway"?** Some Windows 11 PCs have *Smart App Control* switched on, which blocks every app that is not signed and
-allows no exceptions. NEXUS cannot run there for now. Turning that protection off for one app is not worth it.
+allows no exceptions. NaRa cannot run there for now. Turning that protection off for one app is not worth it.
 
 **Is it the real file?** Each release lists the SHA-256 of its installer. Compare it with
-`Get-FileHash .\NEXUS-Setup-1.1.0.exe` in PowerShell.
+`Get-FileHash .\NaRa-Setup-1.2.0.exe` in PowerShell.
 
-**Update:** NEXUS tells you when a new version is ready. One click installs it, and your settings stay.
+**Update:** NaRa tells you when a new version is ready. One click installs it, and your settings stay. That is also how NEXUS
+becomes NaRa: choose *Update now* in NEXUS.
 **Uninstall:** in Windows Settings, like any other app.
 
 ## Use
@@ -33,6 +37,7 @@ allows no exceptions. NEXUS cannot run there for now. Turning that protection of
 | To | Do this |
 |---|---|
 | Open an app from anywhere | **Alt+Space**, type, **Enter** (change the shortcut in Settings) |
+| Set up a new PC | **Get apps** in the sidebar: tick what you want, **Install**. NaRa uses the *Windows Package Manager* from Microsoft, which gets each app from its maker. Windows asks for permission where an app needs it |
 | Search in the window | Just start typing, or **Ctrl+F** |
 | Search by what an app does | Type a word like *browser*, in English or Arabic (*متصفح*). Makers and categories work too |
 | Run as administrator | **Ctrl+Enter**, or right-click |
@@ -41,25 +46,26 @@ allows no exceptions. NEXUS cannot run there for now. Turning that protection of
 | Add a portable program | **+** at the top right, or drop the file on the window |
 | Rename, change icon or arguments | Right-click, **Edit details** (F2) |
 | Color its name | Right-click, **Name color**. Sidebar and headings have their colors in Settings, under *Appearance* |
-| Get rid of an app and what it leaves behind | Right-click, **Force uninstall**. It runs the app's own uninstaller, then lists what is left and removes what you tick. Those files go to the Recycle Bin, registry entries are saved in `Documents\NEXUS\Removed apps` first. Windows may ask for administrator rights. Store apps are removed by Windows itself, with their data and for good |
+| Get rid of an app and what it leaves behind | Right-click, **Force uninstall**. It runs the app's own uninstaller, then lists what is left and removes what you tick. Those files go to the Recycle Bin, registry entries are saved in `Documents\NaRa\Removed apps` first. Windows may ask for administrator rights. Store apps are removed by Windows itself, with their data and for good |
 | Hide an app | Right-click, **Hide**. It moves to *Hidden* in the sidebar and stays installed |
 | Rescan now | **F5** |
-| Clear app shortcuts off the desktop | Settings, **Tidy desktop shortcuts**. They move to `Documents\NEXUS`, and *Put back* returns them |
+| Clear app shortcuts off the desktop | Settings, **Tidy desktop shortcuts**. They move to `Documents\NaRa`, and *Put back* returns them |
 
-NEXUS can also take the place of the desktop: Settings, **Use NEXUS as**. **Show desktop icons** in the same place hides
+NaRa can also take the place of the desktop: Settings, **Use NaRa as**. **Show desktop icons** in the same place hides
 the icons Windows shows, without deleting anything.
 
-Closing the window keeps NEXUS in the tray, so the shortcut keeps working. Quit from the tray menu or from Settings.
+Closing the window keeps NaRa in the tray, so the shortcut keeps working. Quit from the tray menu or from Settings.
 
 ## If something is wrong
 
 | Problem | What to do |
 |---|---|
-| Alt+Space opens something else | Another app uses it (PowerToys, Copilot and others). On its first start NEXUS then picks a free one, usually Win+Alt+N, and names it on the welcome card. You can choose another one in Settings |
+| Alt+Space opens something else | Another app uses it (PowerToys, Copilot and others). On its first start NaRa then picks a free one, usually Win+Alt+N, and names it on the welcome card. You can choose another one in Settings |
 | An app is missing | **F5** scans again. Portable apps: add their folder in Settings, under *Finding apps* |
-| Anything else | [Open an issue](https://github.com/NaMohaaa/NEXUS/issues) and describe what you did. The log is in `%LOCALAPPDATA%\NEXUS\logs`; read it before you attach it, because it can name your apps and folders |
+| Anything else | [Open an issue](https://github.com/NaMohaaa/NEXUS/issues) and describe what you did. The log is in `%LOCALAPPDATA%\NaRa\logs`; read it before you attach it, because it can name your apps and folders |
 
-The interface is in English. Search also understands Arabic names and words for common apps.
+The interface follows the language of Windows if that is Arabic, and is in English otherwise. You can choose it in Settings, under
+*Appearance*. Search understands Arabic names and words for common apps in both.
 
 ## Build it yourself
 
@@ -81,9 +87,9 @@ Every push is also built on GitHub, and the installer is tried on clean Windows 
 ([build.yml](.github/workflows/build.yml)).
 
 To release a new version, raise `<Version>` in `Directory.Build.props`, write in [CHANGELOG.md](CHANGELOG.md) what is new, and
-push. If the tests and the clean machines are happy, GitHub publishes it ([publish.sh](tools/publish.sh)), and every NEXUS offers it
+push. If the tests and the clean machines are happy, GitHub publishes it ([publish.sh](tools/publish.sh)), and every NaRa offers it
 within a day. To withdraw a version, delete its release but keep its tag, then raise the version for the next one. Do not rename
-the repository or the account: installed copies ask at this address.
+the repository or the account: installed copies ask at this address. That is why it is still called NEXUS.
 
 See what discovery finds, without opening the app:
 
@@ -94,18 +100,21 @@ dotnet run --project src\Nexus.Probe -- why discord
 
 ## Command line
 
-`NEXUS.exe` accepts `--search`, `--settings`, `--rescan`, `--minimized` and `--quit`. If NEXUS is already running, the
+`NaRa.exe` accepts `--search`, `--settings`, `--rescan`, `--minimized` and `--quit`. If NaRa is already running, the
 running copy does it.
 
 ## Your data
 
-Everything is in `%LOCALAPPDATA%\NEXUS`: favorites, collections, settings, icon cache and daily backups. Settings has
+Everything is in `%LOCALAPPDATA%\NaRa`: favorites, collections, settings, icon cache and daily backups. Settings has
 *Export* and *Import* for moving to another PC. Uninstalling asks whether to delete it. Only desktop shortcuts you tidied away and
-saved registry entries are somewhere else, in `Documents\NEXUS`, and they stay.
+saved registry entries are somewhere else, in `Documents\NaRa`, and they stay.
+If you had NEXUS before, these folders and the one of the program keep the name `NEXUS`.
 
-Once a day NEXUS asks GitHub if there is a newer version. The request contains only the name NEXUS and its version; GitHub sees
+Once a day NaRa asks GitHub if there is a newer version. The request contains only the name NaRa and its version; GitHub sees
 your IP address, as with any visit. You can switch this off in Settings, under *Updates*. When you choose *Update now*, the new
-version is downloaded from GitHub too. NEXUS opens no other connection of its own. The Windows components from Microsoft inside it
+version is downloaded from GitHub too. The page *Get apps* goes online
+only when you open it: the Windows Package Manager on your PC then reads Microsoft's public list of apps, and what you install is
+downloaded from its maker. NaRa opens no other connection of its own. The Windows components from Microsoft inside it
 follow the diagnostics setting of your Windows. Their licenses and those of all other parts are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 How it works inside, and why it is built with C# and WinUI 3: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

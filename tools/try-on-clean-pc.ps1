@@ -1,6 +1,6 @@
 <#
-  Installs NEXUS, uses it, upgrades it and removes it again. Meant for throwaway machines (see .github/workflows/build.yml):
-  it presses keys, takes screenshots of the whole screen and deletes the NEXUS settings at the end.
+  Installs NaRa, uses it, upgrades it and removes it again. Meant for throwaway machines (see .github/workflows/build.yml):
+  it presses keys, takes screenshots of the whole screen and deletes the NaRa settings at the end.
 #>
 param([Parameter(Mandatory)][string]$Setup, [string]$Out = 'result', [string]$Culture)
 $ErrorActionPreference = 'Stop'
@@ -17,10 +17,10 @@ Check 'desktop shortcut' (Test-Path $desktop)
 
 Start-Process $exe
 Check 'finds apps' (Wait-Until { (Read-Log) -match 'Scan .*total [1-9]' } 90) ((Read-Log) -match 'Scan |Started' -join ' / ')
-Check 'window appears' (Wait-Until { Get-Window 'NEXUS' } 30)
+Check 'window appears' (Wait-Until { Get-Window 'NaRa' } 30)
 Start-Sleep 4
 Save-Screen '1-home'
-$main = Get-Window 'NEXUS'
+$main = Get-Window 'NaRa'
 if ($main) { Get-Names $main ([System.Windows.Automation.ControlType]::ListItem) | Set-Content "$Out\apps.txt" -Encoding UTF8 }
 
 Start-Process $exe '--settings'; Start-Sleep 3; Save-Screen '2-settings'
@@ -28,21 +28,21 @@ Start-Process $exe '--settings'; Start-Sleep 3; Save-Screen '2-settings'
 # The way everybody will use it: call the search, type, Enter.
 Clear-Way
 [System.Windows.Forms.SendKeys]::SendWait('% ') # Alt+Space
-Check 'Alt+Space opens quick search' (Wait-Until { Get-Window 'NEXUS quick search' } 15)
+Check 'Alt+Space opens quick search' (Wait-Until { Get-Window 'NaRa quick search' } 15)
 Start-Sleep 1
 [System.Windows.Forms.SendKeys]::SendWait('charmap'); Start-Sleep 2; Save-Screen '3-search'
 [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
 Check 'Enter opens the app' (Wait-Until { Get-Process charmap -ErrorAction SilentlyContinue } 15)
 $library = Join-Path $data 'library.json'
-Check 'and it was NEXUS that opened it' (Wait-Until { (Test-Path $library) -and (Get-Content $library -Raw) -match '"launchCount":\s*1' } 15)
+Check 'and it was NaRa that opened it' (Wait-Until { (Test-Path $library) -and (Get-Content $library -Raw) -match '"launchCount":\s*1' } 15)
 Get-Process charmap -ErrorAction SilentlyContinue | Stop-Process -Force
 
-$p = Get-Process NEXUS -ErrorAction SilentlyContinue
+$p = Get-Process NaRa -ErrorAction SilentlyContinue
 Check 'still running' ($null -ne $p) "$([int]($p.WorkingSet64 / 1MB)) MB"
 Check 'nothing went wrong in the log' (-not ((Read-Log) -match ' ERR ')) ((Read-Log) -match ' ERR ' -join ' / ')
 
 Invoke-Setup 'upgrade'
-Check 'upgrade closed the running copy' (-not (Get-Process NEXUS -ErrorAction SilentlyContinue))
+Check 'upgrade closed the running copy' (-not (Get-Process NaRa -ErrorAction SilentlyContinue))
 $settings = Join-Path $data 'settings.json'
 Check 'settings survive an upgrade' (Test-Path $settings)
 # From here on with chosen label colors: readable in the light theme, gone in a contrast theme, and back afterwards.
@@ -72,7 +72,7 @@ Start-Sleep 2
 [void][Native.Win]::SystemParametersInfo(0x9F, 2, [IntPtr]::Zero, 1) # two steps above the recommended scaling
 Start-Sleep 4
 Start-Process $exe; Start-Sleep 3
-$window = Get-Process NEXUS -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty MainWindowHandle
+$window = Get-Process NaRa -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty MainWindowHandle
 if ($window) {
     $dpi = [Native.Win]::GetDpiForWindow($window)
     "Scaling: $($dpi / 96 * 100) %, screen $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Size)"
@@ -84,6 +84,19 @@ if ($window) {
     Check 'smallest window grows with the scaling' (($rect.Right - $rect.Left) -ge [Math]::Min(620 * $dpi / 96, 1000) - 20) $size
     Save-Screen '7-smallest'
 }
+# In Arabic, where everything runs from right to left. The setting asks for a restart, so this starts a new copy.
+Start-Process $exe '--quit'; [void](Wait-Until { -not (Get-Process NaRa -ErrorAction SilentlyContinue) } 20)
+$chosen = Get-Content $settings -Raw -Encoding UTF8 | ConvertFrom-Json
+$chosen | Add-Member language 'Arabic' -Force
+[IO.File]::WriteAllText($settings, ($chosen | ConvertTo-Json -Depth 10))
+$starts = @((Read-Log) -match 'Started in').Count
+Start-Process $exe
+Check 'starts in Arabic' (Wait-Until { @((Read-Log) -match 'Started in').Count -gt $starts } 60)
+Start-Sleep 4; Save-Screen '8-arabic'
+Start-Process $exe '--settings'; Start-Sleep 3; Save-Screen '8-arabic-settings'
+$main = Get-Process NaRa -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty MainWindowHandle
+$letters = if ($main) { @([System.Windows.Automation.AutomationElement]::FromHandle($main).FindAll('Descendants', [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -match "[\u0600-\u06FF]" }).Count } else { 0 }
+Check 'and its texts are Arabic' ($letters -gt 20) "$letters texts"
 Check 'nothing went wrong after that either' (-not ((Read-Log) -match ' ERR ')) ((Read-Log) -match ' ERR ' -join ' / ')
 Copy-Item $log "$Out\nexus.log"
 

@@ -5,11 +5,11 @@
     <TargetPlatformMinVersion>$(WindowsMinimum)</TargetPlatformMinVersion>
     <SupportedOSPlatformVersion>$(WindowsMinimum)</SupportedOSPlatformVersion>
     <RootNamespace>Nexus.App</RootNamespace>
-    <AssemblyName>NEXUS</AssemblyName>
-    <AssemblyTitle>NEXUS</AssemblyTitle>
+    <AssemblyName>NaRa</AssemblyName>
+    <AssemblyTitle>NaRa</AssemblyTitle>
     <Description>All your Windows apps in one place</Description>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>Assets\nexus.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\nara.ico</ApplicationIcon>
     <Platforms>x64</Platforms>
     <PlatformTarget>x64</PlatformTarget>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -43,8 +43,8 @@
     <PublishReadyToRunExclude Include="Microsoft.InteractiveExperiences.Projection.dll;Microsoft.Security.Authentication.OAuth.Projection.dll;Microsoft.Web.WebView2.Core.Projection.dll;Microsoft.Windows.AppLifecycle.Projection.dll;Microsoft.Windows.AppNotifications.Builder.Projection.dll;Microsoft.Windows.AppNotifications.Projection.dll;Microsoft.Windows.ApplicationModel.Background.Projection.dll;Microsoft.Windows.ApplicationModel.DynamicDependency.Projection.dll;Microsoft.Windows.ApplicationModel.Resources.Projection.dll;Microsoft.Windows.ApplicationModel.WindowsAppRuntime.Projection.dll;Microsoft.Windows.BadgeNotifications.Projection.dll;Microsoft.Windows.Foundation.Projection.dll;Microsoft.Windows.Management.Deployment.Projection.dll;Microsoft.Windows.Media.Capture.Projection.dll;Microsoft.Windows.PushNotifications.Projection.dll;Microsoft.Windows.Security.AccessControl.Projection.dll;Microsoft.Windows.Storage.Pickers.Projection.dll;Microsoft.Windows.Storage.Projection.dll;Microsoft.Windows.System.Power.Projection.dll;Microsoft.Windows.System.Projection.dll" />
   </ItemGroup>
   <ItemGroup>
-    <Content Include="Assets\nexus.ico" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Assets\nexus-256.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\nara.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\nara.gif" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Nexus.Core\Nexus.Core.csproj" />

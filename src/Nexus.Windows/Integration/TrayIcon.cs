@@ -228,7 +228,7 @@ public sealed unsafe partial class TrayIcon : IDisposable
             }
             // Without being the foreground window, the menu would not close when the user clicks somewhere else.
             SetForegroundWindow(_window.Handle);
-            chosen = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN, x, y, _window.Handle, 0);
+            chosen = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN | (L.IsArabic ? TPM_LAYOUTRTL : 0), x, y, _window.Handle, 0);
             // Documented companion of the line above: lets the menu mode end cleanly before the next click arrives.
             PostMessageW(_window.Handle, WM_NULL, 0, 0);
         }
@@ -260,7 +260,7 @@ public sealed unsafe partial class TrayIcon : IDisposable
     private const uint NOTIFYICON_VERSION_4 = 4;
     private const uint NIN_SELECT = WM_USER, NIN_KEYSELECT = WM_USER + 1, NIN_BALLOONUSERCLICK = WM_USER + 5;
     private const uint MF_GRAYED = 0x1, MF_CHECKED = 0x8, MF_SEPARATOR = 0x800;
-    private const uint TPM_RIGHTBUTTON = 0x2, TPM_BOTTOMALIGN = 0x20, TPM_NONOTIFY = 0x80, TPM_RETURNCMD = 0x100;
+    private const uint TPM_RIGHTBUTTON = 0x2, TPM_BOTTOMALIGN = 0x20, TPM_NONOTIFY = 0x80, TPM_RETURNCMD = 0x100, TPM_LAYOUTRTL = 0x8000;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct NOTIFYICONDATA

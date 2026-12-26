@@ -13,7 +13,7 @@ public sealed class ReleaseFeedTests
     {
         var update = Parse(FakeGitHub.Release(body: "## New\n- One"))!;
         Assert.Equal("1.2.0", update.Name);
-        Assert.Equal("NEXUS-Setup-1.2.0.exe", update.FileName);
+        Assert.Equal("NaRa-Setup-1.2.0.exe", update.FileName);
         Assert.Equal(FakeGitHub.AddressOf("1.2.0"), update.Address.AbsoluteUri);
         Assert.Equal(FakeGitHub.Setup.Length, update.Size);
         Assert.Equal(64, update.Sha256.Length);
@@ -50,7 +50,7 @@ public sealed class ReleaseFeedTests
         { "draft", FakeGitHub.Release(draft: true) },
         { "prerelease", FakeGitHub.Release(prerelease: true) },
         { "tag without a version", FakeGitHub.Release(tag: "latest") },
-        { "setup under another name", FakeGitHub.Release(name: "NEXUS-Setup-1.3.0.exe") },
+        { "setup under another name", FakeGitHub.Release(name: "NaRa-Setup-1.3.0.exe") },
         { "no digest", FakeGitHub.Release(digest: "") },
         { "weaker digest", FakeGitHub.Release(digest: "md5:d41d8cd98f00b204e9800998ecf8427e") },
         { "digest cut short", FakeGitHub.Release(digest: "sha256:abcd") },
@@ -68,14 +68,14 @@ public sealed class ReleaseFeedTests
     public void Releases_that_cannot_be_trusted_or_used_are_ignored(string why, string json) => Assert.True(Parse(json) is null, why);
 
     [Theory]
-    [InlineData("http://github.com/NaMohaaa/NEXUS/releases/download/v1.2.0/NEXUS-Setup-1.2.0.exe")]
-    [InlineData("https://github.com/Someone/NEXUS/releases/download/v1.2.0/NEXUS-Setup-1.2.0.exe")]
-    [InlineData("https://github.com/NaMohaaa/NEXUS/releases/download/../../../../Someone/x/NEXUS-Setup-1.2.0.exe")]
-    [InlineData("https://github.com/NaMohaaa/NEXUS/releases/download/v1.0.0/NEXUS-Setup-1.2.0.exe")]
-    [InlineData("https://github.com.example.com/NaMohaaa/NEXUS/releases/download/v1.2.0/NEXUS-Setup-1.2.0.exe")]
-    [InlineData("https://github.com@example.com/NaMohaaa/NEXUS/releases/download/v1.2.0/NEXUS-Setup-1.2.0.exe")]
-    [InlineData("https://github.com:444/NaMohaaa/NEXUS/releases/download/v1.2.0/NEXUS-Setup-1.2.0.exe")]
-    [InlineData("file:///C:/NEXUS-Setup-1.2.0.exe")]
+    [InlineData("http://github.com/NaMohaaa/NEXUS/releases/download/v1.2.0/NaRa-Setup-1.2.0.exe")]
+    [InlineData("https://github.com/Someone/NaRa/releases/download/v1.2.0/NaRa-Setup-1.2.0.exe")]
+    [InlineData("https://github.com/NaMohaaa/NEXUS/releases/download/../../../../Someone/x/NaRa-Setup-1.2.0.exe")]
+    [InlineData("https://github.com/NaMohaaa/NEXUS/releases/download/v1.0.0/NaRa-Setup-1.2.0.exe")]
+    [InlineData("https://github.com.example.com/NaMohaaa/NEXUS/releases/download/v1.2.0/NaRa-Setup-1.2.0.exe")]
+    [InlineData("https://github.com@example.com/NaMohaaa/NEXUS/releases/download/v1.2.0/NaRa-Setup-1.2.0.exe")]
+    [InlineData("https://github.com:444/NaMohaaa/NEXUS/releases/download/v1.2.0/NaRa-Setup-1.2.0.exe")]
+    [InlineData("file:///C:/NaRa-Setup-1.2.0.exe")]
     [InlineData("")]
     public void Downloads_come_from_this_repository_only(string address) => Assert.Null(Parse(FakeGitHub.Release(address: address)));
 

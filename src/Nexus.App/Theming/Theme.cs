@@ -14,7 +14,7 @@ public static class Theme
 {
     public static readonly IReadOnlyList<(string Name, string Hex)> Presets =
     [
-        ("Nexus blue", "#5B8CFF"), ("Cyan", "#22B8DB"), ("Mint", "#2FBF93"), ("Lime", "#8DB83A"),
+        ("Blue", "#5B8CFF"), ("Cyan", "#22B8DB"), ("Mint", "#2FBF93"), ("Lime", "#8DB83A"),
         ("Amber", "#E9A23B"), ("Coral", "#F2705C"), ("Rose", "#E86AA6"), ("Violet", "#9A7BF5"), ("Graphite", "#8D97A8"),
     ];
 
@@ -148,7 +148,7 @@ public static class Theme
     }
 
     /// <summary>
-    /// A brush for the theme NEXUS shows. Application.Resources alone would answer for Windows' theme, not ours, and so does
+    /// A brush for the theme NaRa shows. Application.Resources alone would answer for Windows' theme, not ours, and so does
     /// ActualTheme of an element that is not in a window yet.
     /// </summary>
     public static Brush Brush(string key)

@@ -40,13 +40,13 @@ public sealed class ForceUninstaller
     }
 
     /// <summary>Reads only.</summary>
-    public Task<UninstallPlan> PlanAsync(AppEntry entry, string name, IReadOnlyList<AppEntry> all) => StaThread.Run("NEXUS uninstall", () => _planner.Plan(entry, name, _reader.Read(all)));
+    public Task<UninstallPlan> PlanAsync(AppEntry entry, string name, IReadOnlyList<AppEntry> all) => StaThread.Run("NaRa uninstall", () => _planner.Plan(entry, name, _reader.Read(all)));
 
     /// <summary>Reads only: what would be offered if the app were removed now.</summary>
-    public Task<LeftoverList> LeftoversAsync(UninstallPlan plan) => StaThread.Run("NEXUS uninstall", () => _planner.Leftovers(plan, _reader.Read([])));
+    public Task<LeftoverList> LeftoversAsync(UninstallPlan plan) => StaThread.Run("NaRa uninstall", () => _planner.Leftovers(plan, _reader.Read([])));
 
     /// <summary>Plans and leftovers of many apps from one reading of the PC.</summary>
-    public Task<List<(UninstallPlan Plan, LeftoverList Left)>> PreviewAsync(IReadOnlyList<AppEntry> which, IReadOnlyList<AppEntry> all) => StaThread.Run("NEXUS uninstall", () =>
+    public Task<List<(UninstallPlan Plan, LeftoverList Left)>> PreviewAsync(IReadOnlyList<AppEntry> which, IReadOnlyList<AppEntry> all) => StaThread.Run("NaRa uninstall", () =>
     {
         var facts = _reader.Read(all);
         return which.Select(e => _planner.Plan(e, e.Name, facts)).Select(p => (p, _planner.Leftovers(p, facts))).ToList();
@@ -55,11 +55,11 @@ public sealed class ForceUninstaller
     // ---- The app's own uninstaller ---------------------------------------------------------------
 
     /// <summary>Starts it the way Windows would. Returns as soon as it runs: many hand over to a copy of themselves, so its end says nothing.</summary>
-    public Task<LaunchResult> StartUninstallerAsync(UninstallPlan plan, bool quiet = false) => StaThread.Run("NEXUS uninstall", () =>
+    public Task<LaunchResult> StartUninstallerAsync(UninstallPlan plan, bool quiet = false) => StaThread.Run("NaRa uninstall", () =>
     {
-        if (plan.Command is not { } command) return LaunchResult.Fail($"{plan.Name} has no working uninstaller.");
+        if (plan.Command is not { } command) return LaunchResult.Fail(L.T("{0} has no working uninstaller.", plan.Name));
         if (quiet && plan.Records.Count > 0) command = UninstallCommand.Quiet(plan.Records[0], command, Environment.SystemDirectory, _pc.Exists) ?? command;
-        if (command.IsAddress && !AppLauncher.HasHandler(command.Target[..command.Target.IndexOf(':')])) return LaunchResult.Fail($"The program that installed {plan.Name} is no longer there.");
+        if (command.IsAddress && !AppLauncher.HasHandler(command.Target[..command.Target.IndexOf(':')])) return LaunchResult.Fail(L.T("The program that installed {0} is no longer there.", plan.Name));
         Log.Info($"Uninstalling {plan.Name}: {command.Target} {command.Arguments}");
         var error = ShellExecutor.Execute(command.Target, 0, command.Arguments, command.IsAddress ? null : Path.GetDirectoryName(command.Target), asAdmin: false);
         return error == 0 ? LaunchResult.Success : LaunchErrors.From(error, command.Target);
@@ -70,19 +70,19 @@ public sealed class ForceUninstaller
     /// <summary>Removes a Store app for the current user, as the Start menu does. Null on success, else what to tell the user.</summary>
     public static async Task<string?> RemoveStoreAppAsync(UninstallPlan plan)
     {
-        if (plan.PackageFamily is not { } family || UninstallPlanner.IsWindowsPackage(family)) return "This app is a part of Windows.";
+        if (plan.PackageFamily is not { } family || UninstallPlanner.IsWindowsPackage(family)) return L.T("This app is a part of Windows.");
         try
         {
             var manager = new PackageManager();
             var packages = manager.FindPackagesForUser("", family).Where(p => p is { IsFramework: false, IsResourcePackage: false }).ToList();
-            if (packages.Count == 0) return $"{plan.Name} is no longer installed.";
-            if (packages.Exists(p => p.SignatureKind == PackageSignatureKind.System)) return $"{plan.Name} is a part of Windows and can't be uninstalled.";
+            if (packages.Count == 0) return L.T("{0} is no longer installed.", plan.Name);
+            if (packages.Exists(p => p.SignatureKind == PackageSignatureKind.System)) return L.T("{0} is a part of Windows and can't be uninstalled.", plan.Name);
             foreach (var package in packages)
             {
                 var result = await manager.RemovePackageAsync(package.Id.FullName).AsTask().ConfigureAwait(false);
                 if (result.ExtendedErrorCode is not { } error) continue;
                 Log.Warn($"Could not remove {package.Id.FullName}: {result.ErrorText}", error);
-                return $"Windows could not uninstall {plan.Name}. Close it and try again, or uninstall it in Windows Settings under Apps.";
+                return L.T("Windows could not uninstall {0}. Close it and try again, or uninstall it in Windows Settings under Apps.", plan.Name);
             }
             Log.Info($"Removed the Store app {family}");
             return null;
@@ -90,7 +90,7 @@ public sealed class ForceUninstaller
         catch (Exception ex)
         {
             Log.Error($"Could not remove {family}", ex);
-            return $"Windows could not uninstall {plan.Name}. Try it in Windows Settings under Apps.";
+            return L.T("Windows could not uninstall {0}. Try it in Windows Settings under Apps.", plan.Name);
         }
     }
 
@@ -111,13 +111,13 @@ public sealed class ForceUninstaller
 
     /// <summary>Files and folders go to the Recycle Bin, registry entries are saved and then deleted. Nothing goes that the rules do not allow at that moment.</summary>
     /// <param name="attended">Whether someone is there to answer Windows' questions.</param>
-    public Task<RemovalReport> RemoveAsync(UninstallPlan plan, IReadOnlyList<Leftover> chosen, nint owner = 0, bool attended = true) => StaThread.Run("NEXUS uninstall", () =>
+    public Task<RemovalReport> RemoveAsync(UninstallPlan plan, IReadOnlyList<Leftover> chosen, nint owner = 0, bool attended = true) => StaThread.Run("NaRa uninstall", () =>
     {
         // The list the user saw may be minutes old, so it is made again and only what is still on it can go.
         var allowed = _planner.Leftovers(plan, _reader.Read([])).Items;
         var done = new Dictionary<Leftover, RemovedItem>();
         foreach (var item in chosen)
-            if (!allowed.Any(a => a.SameThing(item))) done[item] = new RemovedItem(item, IsGone(item) ? null : "it changed in the meantime, so NEXUS left it alone");
+            if (!allowed.Any(a => a.SameThing(item))) done[item] = new RemovedItem(item, IsGone(item) ? null : "it changed in the meantime, so NaRa left it alone");
 
         var files = chosen.Where(i => !i.IsRegistry && !done.ContainsKey(i)).ToList();
         var recycled = Recycler.Recycle([.. files.Select(f => f.Path)], path => files.Find(f => f.Path.Equals(path, StringComparison.OrdinalIgnoreCase)) is { } file ? Check(file, plan) : PathGuard.Unclear, owner, attended);
@@ -138,7 +138,8 @@ public sealed class ForceUninstaller
 
         foreach (var item in done.Values) Log.Info($"Uninstall {plan.Name}: {item.Item.Kind} {item.Item.Path} {item.Item.ValueName} {(item.Error is null ? "removed" : "kept: " + item.Error)}");
         var home = done.Values.FirstOrDefault(d => d is { Item.Kind: LeftoverKind.InstallFolder, Error: null })?.Item.Path;
-        return new RemovalReport([.. chosen.Select(i => done[i])], backup is not null && Directory.Exists(backup) ? backup : null, home is null ? [] : Mentions.Of(home));
+        // The reasons are English up to here, for the log.
+        return new RemovalReport([.. chosen.Select(i => done[i] is { Error: { } error } kept ? kept with { Error = L.T(error) } : done[i])], backup is not null && Directory.Exists(backup) ? backup : null, home is null ? [] : Mentions.Of(home));
     });
 
     private string? Check(Leftover item, UninstallPlan plan)

@@ -57,6 +57,7 @@ internal static class SettingsRules
     public static NexusSettings Sanitize(NexusSettings s, NexusSettings fallback) => s with
     {
         Schema = NexusSettings.CurrentSchema,
+        Language = Defined(s.Language, fallback.Language),
         Theme = Defined(s.Theme, fallback.Theme),
         Accent = Accent(s.Accent) ?? fallback.Accent,
         SidebarColor = LibraryRules.HexColor(s.SidebarColor),

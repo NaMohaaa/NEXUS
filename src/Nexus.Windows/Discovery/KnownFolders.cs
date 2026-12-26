@@ -43,7 +43,7 @@ internal static class KnownFolders
 
     private static string? Cached(string id) => Path(new Guid(id));
 
-    // Shortcut folders can be redirected while NEXUS runs (OneDrive backup being switched on), so these are never cached.
+    // Shortcut folders can be redirected while NaRa runs (OneDrive backup being switched on), so these are never cached.
     private static string? Fresh(string id) => Query(new Guid(id));
 
     private static string? Query(Guid id)

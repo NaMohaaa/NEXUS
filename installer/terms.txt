@@ -1,13 +1,14 @@
-NEXUS is free to download and use.
+NaRa is free to download and use.
 
 It comes as it is, without any warranty. As far as the law allows, its author is not liable for damage that comes from
 using it.
 
-NEXUS contains components from Microsoft and others: the .NET runtime, the Windows App SDK, WebView2 files, the Windows SDK
+NaRa contains components from Microsoft and others: the .NET runtime, the Windows App SDK, WebView2 files, the Windows SDK
 projection and Inno Setup. They have terms of their own, which apply to those components and protect their makers in the same
-way. They are in THIRD-PARTY-NOTICES.txt in the program folder. By installing NEXUS you accept them.
+way. They are in THIRD-PARTY-NOTICES.txt in the program folder. By installing NaRa you accept them.
 
-NEXUS asks GitHub once a day whether there is a newer version, which you can switch off in Settings. It downloads an update only
-when you ask for it, opens no other network connection and collects nothing.
+NaRa asks GitHub once a day whether there is a newer version, which you can switch off in Settings. It downloads an update only
+when you ask for it. The page "Get apps" goes online when you open it. Apps you install there come from their makers through the
+Windows Package Manager, under the terms of those makers. NaRa opens no other network connection and collects nothing.
 
-NEXUS changes or removes another app only when you tell it to with "Force uninstall". Look at the list it shows before you confirm.
+NaRa installs another app only after you confirm it, and changes or removes one only when you tell it to with "Force uninstall". Look at the list it shows before you confirm.

@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Nexus.App.Theming;
+using Nexus.Core;
 
 namespace Nexus.App.Views;
 
@@ -14,7 +15,7 @@ public static class ColorDialog
     {
         var picker = Picker();
         picker.Color = current;
-        var dialog = Dialogs.Create(root, title, picker, "Use this color");
+        var dialog = Dialogs.Create(root, title, picker, L.T("Use this color"));
         return await Dialogs.ShowAsync(dialog) == ContentDialogResult.Primary ? Theme.ToHex(picker.Color) : null;
     }
 }

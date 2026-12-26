@@ -5,7 +5,14 @@
     <SupportedOSPlatformVersion>$(WindowsMinimum)</SupportedOSPlatformVersion>
     <RootNamespace>Nexus.Windows</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <MicrosoftManagementDeployment-FactoryLinkage>none</MicrosoftManagementDeployment-FactoryLinkage>
+    <MicrosoftManagementDeployment-OutputWinMD>false</MicrosoftManagementDeployment-OutputWinMD>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- How to talk to the Windows Package Manager, see WingetStore. The winmd has to lie beside the program: Windows reads from it how calls reach the other process. -->
+    <PackageReference Include="Microsoft.WindowsPackageManager.ComInterop" Version="1.29.380" GeneratePathProperty="true" />
+    <None Include="$(PkgMicrosoft_WindowsPackageManager_ComInterop)\lib\uap10.0\Microsoft.Management.Deployment.winmd" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Nexus.Core\Nexus.Core.csproj" />
   </ItemGroup>

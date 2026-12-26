@@ -32,13 +32,18 @@ public sealed partial class SettingsView : UserControl
         _host = host;
         _loading = true;
         InitializeComponent();
-        BuildSwatches(AccentRow, "accent color", ("Windows accent", "system"), s => s.Accent, (s, c) => s with { Accent = c });
-        BuildSwatches(SidebarColorRow, "sidebar color", ("Default", ""), s => s.SidebarColor ?? "", (s, c) => s with { SidebarColor = c });
-        BuildSwatches(HeadingColorRow, "heading color", ("Default", ""), s => s.HeadingColor ?? "", (s, c) => s with { HeadingColor = c });
+        BuildSwatches(AccentRow, L.T("accent color"), (L.T("Windows accent"), "system"), s => s.Accent, (s, c) => s with { Accent = c });
+        BuildSwatches(SidebarColorRow, L.T("sidebar color"), (L.T("Default"), ""), s => s.SidebarColor ?? "", (s, c) => s with { SidebarColor = c });
+        BuildSwatches(HeadingColorRow, L.T("heading color"), (L.T("Default"), ""), s => s.HeadingColor ?? "", (s, c) => s with { HeadingColor = c });
+        LanguageBox.ItemsSource = new[] { L.T("As in Windows"), "English", "العربية" };
         var version = Assembly.GetExecutingAssembly().GetName().Version;
-        AboutText.Text = $"NEXUS {version?.ToString(3)} · Goes online only for its own updates";
+        AboutText.Text = L.T("NaRa {0} · Goes online only for its updates and for Get apps", version?.ToString(3));
         DataRow.Description = host.Paths.Root;
-        if (!Theme.HasMica) BackdropRow.Description = "Mica needs Windows 11, so it looks like Solid on this PC. Acrylic blurs what is behind the window. Solid is plain.";
+        // Here, because the markup compiler stumbles over an apostrophe inside a text.
+        HeadingRow.Description = L.T("Page and section titles. To color a single app's name, right-click the app.");
+        IconsRow.Description = L.T("The same switch as View, Show desktop icons in the desktop's own menu. It hides everything there, files included, and deletes nothing.");
+        IntervalRow.Description = L.T("A safety net for changes Windows doesn't announce.");
+        if (!Theme.HasMica) BackdropRow.Description = L.T("Mica needs Windows 11, so it looks like Solid on this PC. Acrylic blurs what is behind the window. Solid is plain.");
         _host.Settings.Changed += (_, s) => _host.OnUi(() => { if (s.WithoutNotes() != _shown) Load(); });
         _host.Library.Changed += (_, _) => _host.OnUi(() => { if (IsVisible) { LoadRemoved(); LoadTidy(); } });
         _host.HotkeyStateChanged += () => { if (!_recording) LoadHotkey(); };
@@ -57,6 +62,8 @@ public sealed partial class SettingsView : UserControl
         _loading = true;
         var s = _host.Settings.Current;
         _shown = s.WithoutNotes();
+        LanguageBox.SelectedIndex = (int)s.Language;
+        LoadLanguage(s);
         ThemeBox.SelectedIndex = (int)s.Theme;
         BackdropBox.SelectedIndex = (int)s.Backdrop;
         ScaleBox.SelectedIndex = (int)s.IconScale;
@@ -79,10 +86,10 @@ public sealed partial class SettingsView : UserControl
 
         var startup = StartupManager.GetState();
         StartupSwitch.IsOn = startup == StartupState.On;
-        StartupRow.Description = startup == StartupState.BlockedInWindows ? "Turned off in Task Manager. Switching it on here allows it again." : "";
+        StartupRow.Description = startup == StartupState.BlockedInWindows ? L.T("Turned off in Task Manager. Switching it on here allows it again.") : "";
 
         var helpers = _host.Catalog.Current.Entries.Count(e => e.IsHelper);
-        HelpersRow.Description = helpers == 0 ? "" : $"{helpers} were found and set aside.";
+        HelpersRow.Description = helpers == 0 ? "" : L.N(helpers, "{0} were found and set aside.", "{0} were found and set aside.");
         SyncSwatches(AccentRow, s.Accent);
         SyncSwatches(SidebarColorRow, s.SidebarColor ?? "");
         SyncSwatches(HeadingColorRow, s.HeadingColor ?? "");
@@ -103,6 +110,17 @@ public sealed partial class SettingsView : UserControl
     }
 
     // ---- Simple rows -------------------------------------------------------------------------
+
+    private void OnLanguage(object sender, SelectionChangedEventArgs e) => Update(s => s with { Language = (UiLanguage)LanguageBox.SelectedIndex });
+
+    private void LoadLanguage(NexusSettings s)
+    {
+        var waits = L.Resolve(s.Language) == UiLanguage.Arabic != L.IsArabic;
+        LanguageRow.Description = waits ? L.T("NaRa changes the language when it restarts.") : "";
+        LanguageButton.Visibility = waits ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnRestart(object sender, RoutedEventArgs e) => _host.Restart();
 
     private void OnTheme(object sender, SelectionChangedEventArgs e) => Update(s => s with { Theme = (ThemeMode)ThemeBox.SelectedIndex });
     private void OnBackdrop(object sender, SelectionChangedEventArgs e) => Update(s => s with { Backdrop = (BackdropMode)BackdropBox.SelectedIndex });
@@ -138,17 +156,17 @@ public sealed partial class SettingsView : UserControl
     /// <param name="own">The choice that is no fixed colour, and how it is stored.</param>
     private void BuildSwatches(StackPanel row, string what, (string Name, string Value) own, Func<NexusSettings, string> get, Func<NexusSettings, string, NexusSettings> set)
     {
-        foreach (var (name, hex) in Theme.Presets) AddSwatch(name, hex, Theme.ParseHex(hex, default));
+        foreach (var (name, hex) in Theme.Presets) AddSwatch(L.T(name), hex, Theme.ParseHex(hex, default));
         AddSwatch(own.Name, own.Value, own.Value == "system" ? Theme.ParseHex(SystemAppearance.AccentHex(), default) : null);
 
         var picker = ColorDialog.Picker();
-        var apply = new Button { Content = "Use this color", Style = (Style)Application.Current.Resources["AccentButtonStyle"], HorizontalAlignment = HorizontalAlignment.Stretch, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 10, 0, 0) };
+        var apply = new Button { Content = L.T("Use this color"), Style = (Style)Application.Current.Resources["AccentButtonStyle"], HorizontalAlignment = HorizontalAlignment.Stretch, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 10, 0, 0) };
         var flyout = new Flyout { Content = new StackPanel { Children = { picker, apply } } };
         flyout.Opening += (_, _) => picker.Color = Theme.ParseHex(get(_host.Settings.Current), Theme.ResolveAccent(_host.Settings.Current));
         apply.Click += (_, _) => { _host.Settings.Update(s => set(s, Theme.ToHex(picker.Color))); flyout.Hide(); };
         var custom = new Button { Width = 30, Height = 30, Padding = new Thickness(0), CornerRadius = new CornerRadius(15), Flyout = flyout, Tag = "custom", Content = new FontIcon { Glyph = "\uE710", FontSize = 11 } };
-        AutomationProperties.SetName(custom, $"Custom {what}");
-        ToolTipService.SetToolTip(custom, "Custom color");
+        AutomationProperties.SetName(custom, L.T("Custom {0}", what));
+        ToolTipService.SetToolTip(custom, L.T("Custom color"));
         row.Children.Add(custom);
 
         void AddSwatch(string name, string value, global::Windows.UI.Color? color)
@@ -162,7 +180,7 @@ public sealed partial class SettingsView : UserControl
                 Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new Thickness(2),
                 Content = dot,
             };
-            AutomationProperties.SetName(button, $"{name}, {what}");
+            AutomationProperties.SetName(button, L.T("{0}, {1}", name, what));
             ToolTipService.SetToolTip(button, name);
             button.Click += (_, _) => _host.Settings.Update(s => set(s, value));
             row.Children.Add(button);
@@ -187,8 +205,8 @@ public sealed partial class SettingsView : UserControl
         var s = _host.Settings.Current;
         HotkeyButton.Content = s.Hotkey.Replace("+", " + ");
         HotkeyButton.IsEnabled = s.HotkeyEnabled;
-        HotkeyRow.Description = _host.HotkeyError ?? "Works in any app. Click the button and press the keys you want.";
-        AutomationProperties.SetName(HotkeyButton, $"Global shortcut: {s.Hotkey}. Change");
+        HotkeyRow.Description = _host.HotkeyError ?? L.T("Works in any app. Click the button and press the keys you want.");
+        AutomationProperties.SetName(HotkeyButton, L.T("Global shortcut: {0}. Change", s.Hotkey));
     }
 
     private void OnRecordHotkey(object sender, RoutedEventArgs e)
@@ -196,8 +214,8 @@ public sealed partial class SettingsView : UserControl
         if (_recording) return;
         _recording = true;
         _host.SuspendHotkey(true);
-        HotkeyButton.Content = "Press keys…";
-        HotkeyRow.Description = "Use Ctrl, Alt or Win with another key. Esc cancels.";
+        HotkeyButton.Content = L.T("Press keys…");
+        HotkeyRow.Description = L.T("Use Ctrl, Alt or Win with another key. Esc cancels.");
         HotkeyButton.Focus(FocusState.Programmatic);
     }
 
@@ -210,13 +228,13 @@ public sealed partial class SettingsView : UserControl
         if (key is VirtualKey.Control or VirtualKey.LeftControl or VirtualKey.RightControl or VirtualKey.Shift or VirtualKey.LeftShift or VirtualKey.RightShift
             or VirtualKey.Menu or VirtualKey.LeftMenu or VirtualKey.RightMenu or VirtualKey.LeftWindows or VirtualKey.RightWindows)
         {
-            HotkeyButton.Content = new HotkeyGesture(Modifiers(), 0) is var held && held.ToString() is { Length: > 0 } text ? text.Replace("+", " + ") + " + …" : "Press keys…";
+            HotkeyButton.Content = new HotkeyGesture(Modifiers(), 0) is var held && held.ToString() is { Length: > 0 } text ? text.Replace("+", " + ") + " + …" : L.T("Press keys…");
             return;
         }
         var gesture = new HotkeyGesture(Modifiers(), (int)key);
         if (!HotkeyGesture.TryParse(gesture.ToString(), out var valid))
         {
-            HotkeyRow.Description = "That needs Ctrl, Alt or Win held down as well.";
+            HotkeyRow.Description = L.T("That needs Ctrl, Alt or Win held down as well.");
             return;
         }
         _recording = false;
@@ -254,12 +272,9 @@ public sealed partial class SettingsView : UserControl
     private void LoadTidy()
     {
         var archived = _host.Library.Data.ArchivedShortcuts.Count;
-        TidyRow.Description = archived switch
-        {
-            0 => "Move app shortcuts off the desktop. You choose which, and you can put them back.",
-            1 => "1 shortcut is stored in Documents\\NEXUS.",
-            _ => $"{archived} shortcuts are stored in Documents\\NEXUS.",
-        };
+        TidyRow.Description = archived == 0
+            ? L.T("Move app shortcuts off the desktop. You choose which, and you can put them back.")
+            : L.N(archived, "{0} shortcut is stored in {1}.", "{0} shortcuts are stored in {1}.", _host.Paths.DocumentsName);
         RestoreButton.Visibility = archived > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -269,7 +284,7 @@ public sealed partial class SettingsView : UserControl
     private void OnDesktopIcons(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
-        if (!DesktopIcons.SetVisible(IconsSwitch.IsOn)) _host.Post(new Notice(NoticeKind.Error, "Windows didn't switch the desktop icons."));
+        if (!DesktopIcons.SetVisible(IconsSwitch.IsOn)) _host.Post(new Notice(NoticeKind.Error, L.T("Windows didn't switch the desktop icons.")));
     }
 
     private void OnDesktopMode(object sender, SelectionChangedEventArgs e)
@@ -298,7 +313,6 @@ public sealed partial class SettingsView : UserControl
         foreach (var (flag, name) in EditAppDialog.SourceNames)
         {
             if (flag == AppSources.Manual) continue;
-            var detail = reports.TryGetValue(flag, out var r) ? r.Error is not null ? " (couldn't be read last time)" : $" ({r.Found} found)" : "";
             // Reused, because this runs after every tick: a new box would lose the keyboard focus.
             if (SourcesPanel.Children.OfType<CheckBox>().FirstOrDefault(b => (AppSources)b.Tag == flag) is not { } box)
             {
@@ -306,7 +320,9 @@ public sealed partial class SettingsView : UserControl
                 box.Click += (_, _) => _host.Settings.Update(s => s with { Sources = box.IsChecked == true ? s.Sources | flag : s.Sources & ~flag });
                 SourcesPanel.Children.Add(box);
             }
-            box.Content = name + detail;
+            box.Content = !reports.TryGetValue(flag, out var r) ? L.T(name)
+                : r.Error is not null ? L.T("{0} (couldn't be read last time)", L.T(name))
+                : L.T("{0} ({1} found)", L.T(name), r.Found);
             box.IsChecked = _host.Settings.Current.Sources.HasFlag(flag);
         }
     }
@@ -315,13 +331,13 @@ public sealed partial class SettingsView : UserControl
     {
         FoldersPanel.Children.Clear();
         foreach (var folder in _host.Settings.Current.ExtraFolders)
-            FoldersPanel.Children.Add(Line(folder, "Remove", () => _host.Settings.Update(s => s with { ExtraFolders = s.ExtraFolders.Where(f => f != folder).ToList() })));
+            FoldersPanel.Children.Add(Line(Dialogs.PathText(folder, "NxBody"), L.T("Remove"), L.T("Remove {0}", folder), () => _host.Settings.Update(s => s with { ExtraFolders = s.ExtraFolders.Where(f => f != folder).ToList() })));
     }
 
     private async void OnAddFolder(object sender, RoutedEventArgs e)
     {
         if (await Pickers.FolderAsync(XamlRoot) is not { } folder) return;
-        if (Path.GetPathRoot(folder) == folder) { _host.Post(new Notice(NoticeKind.Error, "Pick a folder rather than a whole drive.")); return; }
+        if (Path.GetPathRoot(folder) == folder) { _host.Post(new Notice(NoticeKind.Error, L.T("Pick a folder rather than a whole drive."))); return; }
         _host.Settings.Update(s => s.ExtraFolders.Contains(folder, StringComparer.OrdinalIgnoreCase) ? s : s with { ExtraFolders = [.. s.ExtraFolders, folder] });
     }
 
@@ -330,33 +346,33 @@ public sealed partial class SettingsView : UserControl
     private void LoadBackup()
     {
         var latest = _host.Backup.ListBackups().FirstOrDefault();
-        BackupRow.Description = "Settings, favorites, collections and edits in one file."
-                                + (latest.Path is null ? "" : $" Last automatic backup: {latest.When.LocalDateTime.ToString("d MMMM", CultureInfo.InvariantCulture)}.");
+        BackupRow.Description = L.T("Settings, favorites, collections and edits in one file.")
+                                + (latest.Path is null ? "" : " " + L.T("Last automatic backup: {0}.", latest.When.LocalDateTime.ToString("d MMMM", L.Culture)));
     }
 
     private void LoadRemoved()
     {
         var names = _host.Catalog.Current.Entries.ToDictionary(x => x.Id, x => x.Name);
-        var removed = _host.Library.Data.Apps.Where(a => a.Value.Removed).Select(a => (a.Key, Name: a.Value.Name ?? names.GetValueOrDefault(a.Key) ?? a.Value.LastKnownName ?? "Unknown app"))
+        var removed = _host.Library.Data.Apps.Where(a => a.Value.Removed).Select(a => (a.Key, Name: a.Value.Name ?? names.GetValueOrDefault(a.Key) ?? a.Value.LastKnownName ?? L.T("Unknown app")))
             .OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         RemovedExpander.Visibility = removed.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        RemovedTitle.Text = $"Removed from NEXUS ({removed.Count})";
+        RemovedTitle.Text = L.T("Removed from NaRa ({0})", removed.Count);
         RemovedPanel.Children.Clear();
-        foreach (var (id, name) in removed) RemovedPanel.Children.Add(Line(name, "Restore", () => _host.Library.SetRemoved(id, false)));
+        foreach (var (id, name) in removed) RemovedPanel.Children.Add(Line(Dialogs.Text(name), L.T("Restore"), L.T("Restore {0}", name), () => _host.Library.SetRemoved(id, false)));
     }
 
     private async void OnExport(object sender, RoutedEventArgs e)
     {
-        if (await Pickers.SaveFileAsync(XamlRoot, "NEXUS " + DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), "NEXUS export", ".json") is not { } path) return;
+        if (await Pickers.SaveFileAsync(XamlRoot, "NaRa " + DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), L.T("NaRa export"), ".json") is not { } path) return;
         try
         {
             _host.Backup.Export(path);
-            _host.Post(new Notice(NoticeKind.Success, $"Exported to {Path.GetFileName(path)}."));
+            _host.Post(new Notice(NoticeKind.Success, L.T("Exported to {0}.", Path.GetFileName(path))));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.Warn("Export", ex);
-            _host.Post(new Notice(NoticeKind.Error, "That file couldn't be written. Try another folder."));
+            _host.Post(new Notice(NoticeKind.Error, L.T("That file couldn't be written. Try another folder.")));
         }
     }
 
@@ -365,21 +381,21 @@ public sealed partial class SettingsView : UserControl
         if (await Pickers.OpenFileAsync(XamlRoot, ".json") is not { } path) return;
         try
         {
-            var content = new StackPanel { Spacing = 12, Children = { Dialogs.Text("Your current settings, favorites, collections and edits are replaced by the ones in the file. NEXUS backs up the current ones first.") } };
+            var content = new StackPanel { Spacing = 12, Children = { Dialogs.Text(L.T("Your current settings, favorites, collections and edits are replaced by the ones in the file. NaRa backs up the current ones first.")) } };
             var commands = _host.Backup.Review(path);
             if (commands.Count > 0) content.Children.Add(CommandList(commands));
-            var dialog = Dialogs.Create(XamlRoot, $"Import {Path.GetFileName(path)}?", content, "Import");
+            var dialog = Dialogs.Create(XamlRoot, L.T("Import {0}?", Path.GetFileName(path)), content, L.T("Import"));
             if (commands.Count > 0) dialog.DefaultButton = ContentDialogButton.Close;
             if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary) return;
             _host.Backup.Import(path);
             _host.Library.Reconcile(_host.Catalog.Current.Entries);
             _ = _host.RescanAsync(force: false);
-            _host.Post(new Notice(NoticeKind.Success, "Import finished."));
+            _host.Post(new Notice(NoticeKind.Success, L.T("Import finished.")));
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
             Log.Warn("Import", ex);
-            _host.Post(new Notice(NoticeKind.Error, ex is InvalidDataException ? ex.Message : "That file couldn't be read."));
+            _host.Post(new Notice(NoticeKind.Error, ex is InvalidDataException ? ex.Message : L.T("That file couldn't be read.")));
         }
     }
 
@@ -388,13 +404,14 @@ public sealed partial class SettingsView : UserControl
     {
         // The name this PC knows an app by; the one in the file may be a lie.
         var names = _host.Catalog.Current.Entries.ToDictionary(x => x.Id, x => x.Name);
-        var lines = commands.Select(c => $"{(c.AppId is null ? c.Name : names.GetValueOrDefault(c.AppId, c.Name))}{(c.AsAdmin ? " (as administrator)" : "")}: {c.Command}");
+        var lines = commands.Select(c => (Name: c.AppId is null ? c.Name : names.GetValueOrDefault(c.AppId, c.Name), c.Command, c.AsAdmin))
+            .Select(c => c.AsAdmin ? L.T("{0} (as administrator): {1}", c.Name, c.Command) : L.T("{0}: {1}", c.Name, c.Command));
         return new StackPanel
         {
             Spacing = 6,
             Children =
             {
-                Dialogs.Text("The file also decides what these start or where they come from. Import it only if you made it yourself or trust who did."),
+                Dialogs.Text(L.T("The file also decides what these start or where they come from. Import it only if you made it yourself or trust who did.")),
                 new ScrollViewer { MaxHeight = 220, Content = Dialogs.Text(string.Join("\n", lines)) },
             },
         };
@@ -402,21 +419,20 @@ public sealed partial class SettingsView : UserControl
 
     private async void OnClearHistory(object sender, RoutedEventArgs e)
     {
-        var text = Dialogs.Text("Recent and Most used start from zero. Favorites and collections stay.");
-        if (await Dialogs.ShowAsync(Dialogs.Create(XamlRoot, "Clear launch history?", text, "Clear")) == ContentDialogResult.Primary) _host.Library.ClearHistory();
+        var text = Dialogs.Text(L.T("Recent and Most used start from zero. Favorites and collections stay."));
+        if (await Dialogs.ShowAsync(Dialogs.Create(XamlRoot, L.T("Clear launch history?"), text, L.T("Clear"))) == ContentDialogResult.Primary) _host.Library.ClearHistory();
     }
 
     private void OnOpenData(object sender, RoutedEventArgs e) => _ = _host.Launcher.LaunchAsync(new LaunchSpec(LaunchKind.ShellItem, _host.Paths.Root));
-    private void OnQuit(object sender, RoutedEventArgs e) => _host.Quit();
+    private void OnQuit(object sender, RoutedEventArgs e) => _ = _host.AskToQuitAsync();
 
-    private static Grid Line(string text, string action, Action onClick)
+    private static Grid Line(TextBlock label, string action, string actionName, Action onClick)
     {
         var grid = new Grid { ColumnSpacing = 12, ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } } };
-        var label = Dialogs.Text(text);
         label.FontSize = 13;
         label.VerticalAlignment = VerticalAlignment.Center;
         var button = new Button { Content = action, CornerRadius = new CornerRadius(8), Style = (Style)Application.Current.Resources["NxGhostButton"] };
-        AutomationProperties.SetName(button, $"{action} {text}");
+        AutomationProperties.SetName(button, actionName);
         button.Click += (_, _) => onClick();
         Grid.SetColumn(button, 1);
         grid.Children.Add(label);

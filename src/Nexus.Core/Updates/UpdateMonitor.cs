@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Nexus.Core.Updates;
 
 /// <summary>Knows whether an update is waiting and when to ask again. Raises Changed on whichever thread did the work.</summary>
@@ -48,7 +46,7 @@ public sealed class UpdateMonitor(IUpdateService service, ISettingsService setti
 
     public Task CheckNowAsync(CancellationToken ct = default) => CheckAsync(byUser: true, ct);
 
-    /// <summary>The update that has not been announced yet, once. After that every start of NEXUS stays quiet about it.</summary>
+    /// <summary>The update that has not been announced yet, once. After that every start of NaRa stays quiet about it.</summary>
     public UpdateInfo? TakeAnnouncement()
     {
         if (Found is not { } update || settings.Current.AnnouncedUpdate == update.Name) return null;
@@ -59,15 +57,17 @@ public sealed class UpdateMonitor(IUpdateService service, ISettingsService setti
     /// <summary>One line for the settings page.</summary>
     public string Status()
     {
-        if (IsChecking) return "Asking GitHub…";
+        if (IsChecking) return L.T("Asking GitHub…");
         if (Error is not null) return Error;
-        if (Found is not null) return $"Version {Found.Name} is ready.";
+        if (Found is not null) return L.T("Version {0} is ready.", Found.Name);
         var version = service.Current.ToString(3);
-        if (settings.Current.LastUpdateCheck is not { } last) return $"This is version {version}.";
+        if (settings.Current.LastUpdateCheck is not { } last) return L.T("This is version {0}.", version);
         var local = TimeZoneInfo.ConvertTime(last, _clock.LocalTimeZone);
         var today = _clock.GetLocalNow().Date;
-        var day = local.Date == today ? "today" : local.Date == today.AddDays(-1) ? "yesterday" : local.ToString("d MMMM", CultureInfo.InvariantCulture);
-        return $"Version {version} is the newest. Checked {day}, {local.ToString("HH:mm", CultureInfo.InvariantCulture)}.";
+        var time = local.ToString("HH:mm", L.Culture);
+        if (local.Date == today) return L.T("Version {0} is the newest. Checked today, {1}.", version, time);
+        if (local.Date == today.AddDays(-1)) return L.T("Version {0} is the newest. Checked yesterday, {1}.", version, time);
+        return L.T("Version {0} is the newest. Checked {1}, {2}.", version, local.ToString("d MMMM", L.Culture), time);
     }
 
     private bool IsDue()
@@ -101,7 +101,7 @@ public sealed class UpdateMonitor(IUpdateService service, ISettingsService setti
             // An hour, two, four: soon enough for a laptop that was offline, and never a burden for GitHub.
             _failedAt = _clock.GetUtcNow();
             _pause = _pause == TimeSpan.Zero ? TimeSpan.FromHours(1) : _pause * 2 < LongestPause ? _pause * 2 : LongestPause;
-            if (byUser) Error = ex is UpdateException ? ex.Message : "The check didn't work. Try again later.";
+            if (byUser) Error = ex is UpdateException ? ex.Message : L.T("The check didn't work. Try again later.");
             Log.Warn($"Update check: {ex.Message}{(ex.InnerException is { } inner ? $" ({inner.GetType().Name}: {inner.Message})" : "")}");
             return false;
         }

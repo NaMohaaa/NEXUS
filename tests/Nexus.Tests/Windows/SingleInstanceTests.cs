@@ -7,7 +7,7 @@ namespace Nexus.Tests.WindowsModule;
 
 public class SingleInstanceTests
 {
-    private readonly string _name = $"NEXUS-Tests-{Guid.NewGuid():N}";
+    private readonly string _name = $"NaRa-Tests-{Guid.NewGuid():N}";
 
     [Fact]
     public async Task Only_one_runs_and_it_gets_the_arguments_of_the_others()

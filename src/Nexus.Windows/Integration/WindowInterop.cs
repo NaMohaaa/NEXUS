@@ -15,7 +15,7 @@ internal static unsafe partial class WindowInterop
     internal const int GWL_STYLE = -16, GWL_EXSTYLE = -20;
     internal const int WS_VISIBLE = 0x10000000;
     internal const int WS_POPUP = unchecked((int)0x80000000);
-    internal const int WS_EX_TOPMOST = 0x00000008, WS_EX_TOOLWINDOW = 0x00000080;
+    internal const int WS_EX_TOPMOST = 0x00000008, WS_EX_TOOLWINDOW = 0x00000080, WS_EX_LAYOUTRTL = 0x00400000;
 
     internal const int SW_HIDE = 0, SW_SHOWMAXIMIZED = 3, SW_SHOWNOACTIVATE = 4, SW_SHOW = 5, SW_RESTORE = 9;
     internal const uint MONITOR_DEFAULTTONULL = 0, MONITOR_DEFAULTTONEAREST = 2;
@@ -172,6 +172,9 @@ internal static unsafe partial class WindowInterop
 
     [LibraryImport("user32.dll")]
     internal static partial int GetWindowLongW(nint window, int index);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    internal static partial int SetWindowLongW(nint window, int index, int value);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

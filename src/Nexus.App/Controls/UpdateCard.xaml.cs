@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Nexus.App.Services;
+using Nexus.Core;
 
 namespace Nexus.App.Controls;
 
@@ -30,9 +31,9 @@ public sealed partial class UpdateCard : UserControl
     {
         var monitor = _host.Updates.Monitor;
         StateRow.Description = monitor.Status();
-        ActionButton.Content = monitor.Found is null ? "Check now" : "Update";
+        ActionButton.Content = monitor.Found is null ? L.T("Check now") : L.T("Update");
         ActionButton.IsEnabled = !monitor.IsChecking;
-        AutomationProperties.SetName(ActionButton, monitor.Found is null ? "Check for updates now" : $"Update to {monitor.Found.Name}");
+        AutomationProperties.SetName(ActionButton, monitor.Found is null ? L.T("Check for updates now") : L.T("Update to {0}", monitor.Found.Name));
     }
 
     private void OnToggled(object sender, RoutedEventArgs e)

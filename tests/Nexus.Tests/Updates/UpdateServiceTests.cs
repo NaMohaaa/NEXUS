@@ -20,7 +20,7 @@ public sealed class UpdateServiceTests : IDisposable
     }
 
     private string Folder => _data.Paths.Updates;
-    private string SetupFile => Path.Combine(Folder, "NEXUS-Setup-1.2.0.exe");
+    private string SetupFile => Path.Combine(Folder, "NaRa-Setup-1.2.0.exe");
     /// <summary>Apart from the note about the last check.</summary>
     private string[] Files => Directory.Exists(Folder) ? [.. Directory.GetFiles(Folder).Select(f => Path.GetFileName(f)!).Where(f => f != "release.json").Order()] : [];
 
@@ -45,7 +45,7 @@ public sealed class UpdateServiceTests : IDisposable
         Assert.Equal(_update, await _service.CheckAsync());
         var request = Assert.Single(_gitHub.Requests);
         Assert.Equal(HttpMethod.Get, request.Method);
-        Assert.Equal(["Accept: application/vnd.github+json", "User-Agent: NEXUS/1.1.0"], request.Headers.Select(h => $"{h.Key}: {string.Join(' ', h.Value)}").Order());
+        Assert.Equal(["Accept: application/vnd.github+json", "User-Agent: NaRa/1.1.0"], request.Headers.Select(h => $"{h.Key}: {string.Join(' ', h.Value)}").Order());
     }
 
     [Fact]
@@ -134,11 +134,11 @@ public sealed class UpdateServiceTests : IDisposable
     public async Task Downloads_checks_and_reuses_the_setup()
     {
         _gitHub[FakeGitHub.Storage] = () => FakeGitHub.Body(FakeGitHub.Setup);
-        Put("NEXUS-Setup-1.1.5.exe");
+        Put("NaRa-Setup-1.1.5.exe");
         Put("notes of the user.txt");
         var progress = new Steps();
         await _service.DownloadAsync(_update, progress);
-        Assert.Equal(["NEXUS-Setup-1.2.0.exe", "notes of the user.txt"], Files);
+        Assert.Equal(["NaRa-Setup-1.2.0.exe", "notes of the user.txt"], Files);
         Assert.Equal(FakeGitHub.Setup, File.ReadAllBytes(SetupFile));
         Assert.Equal(1.0, progress.Seen[^1]);
         Assert.Equal(progress.Seen.Order(), progress.Seen);
@@ -157,20 +157,20 @@ public sealed class UpdateServiceTests : IDisposable
     public async Task What_a_crash_left_behind_is_replaced()
     {
         _gitHub[FakeGitHub.Storage] = () => FakeGitHub.Body(FakeGitHub.Setup);
-        Put("NEXUS-Setup-1.2.0.exe.part", "half");
-        Put("NEXUS-Setup-1.2.0.exe", "damaged");
+        Put("NaRa-Setup-1.2.0.exe.part", "half");
+        Put("NaRa-Setup-1.2.0.exe", "damaged");
         await _service.DownloadAsync(_update);
-        Assert.Equal(["NEXUS-Setup-1.2.0.exe"], Files);
+        Assert.Equal(["NaRa-Setup-1.2.0.exe"], Files);
         Assert.Equal(FakeGitHub.Setup, File.ReadAllBytes(SetupFile));
     }
 
-    /// <summary>Any program can write to the data folder. NEXUS must not lend its name to what it finds there.</summary>
+    /// <summary>Any program can write to the data folder. NaRa must not lend its name to what it finds there.</summary>
     [Fact]
     public async Task A_release_and_setup_that_were_planted_are_not_used()
     {
         byte[] planted = [1, 2, 3];
         Put("release.json", FakeGitHub.Release("9.0.0", size: planted.Length, digest: "sha256:" + Convert.ToHexStringLower(SHA256.HashData(planted))));
-        File.WriteAllBytes(Path.Combine(Folder, "NEXUS-Setup-9.0.0.exe"), planted);
+        File.WriteAllBytes(Path.Combine(Folder, "NaRa-Setup-9.0.0.exe"), planted);
         var known = _service.LoadKnown()!;
         Assert.True((await Assert.ThrowsAsync<UpdateException>(() => _service.DownloadAsync(known))).IsOutdated);
     }
@@ -252,7 +252,7 @@ public sealed class UpdateServiceTests : IDisposable
         }
         _gitHub[FakeGitHub.Storage] = () => FakeGitHub.Body(FakeGitHub.Setup);
         await _service.DownloadAsync(_update);
-        Assert.Equal(["NEXUS-Setup-1.2.0.exe"], Files);
+        Assert.Equal(["NaRa-Setup-1.2.0.exe"], Files);
     }
 
     [Fact]
@@ -274,7 +274,7 @@ public sealed class UpdateServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData("https://example.com/NEXUS-Setup-1.2.0.exe")]
+    [InlineData("https://example.com/NaRa-Setup-1.2.0.exe")]
     [InlineData("http://release-assets.githubusercontent.com/setup")]
     [InlineData("//example.com/setup")]
     public async Task Redirects_elsewhere_are_not_followed(string address)
@@ -339,12 +339,12 @@ public sealed class UpdateServiceTests : IDisposable
     {
         _service.RemoveOldFiles(); // no folder yet
         Assert.False(_service.HasNewerSetup());
-        foreach (var name in (string[])["NEXUS-Setup-1.0.0.exe", "NEXUS-Setup-1.1.0.exe", "NEXUS-Setup-1.2.0.exe.part", "NEXUS-Setup-x.exe", "NEXUS-Setup-1.0.0.txt", "photo.exe"]) Put(name);
+        foreach (var name in (string[])["NaRa-Setup-1.0.0.exe", "NEXUS-Setup-1.0.0.exe", "NaRa-Setup-1.1.0.exe", "NaRa-Setup-1.2.0.exe.part", "NaRa-Setup-x.exe", "NaRa-Setup-1.0.0.txt", "photo.exe"]) Put(name);
         Assert.False(_service.HasNewerSetup());
-        Put("NEXUS-Setup-1.2.0.exe");
+        Put("NaRa-Setup-1.2.0.exe");
         Put("release.json");
         _service.RemoveOldFiles();
-        Assert.Equal(["NEXUS-Setup-1.0.0.txt", "NEXUS-Setup-1.2.0.exe", "photo.exe"], Files);
+        Assert.Equal(["NaRa-Setup-1.0.0.txt", "NaRa-Setup-1.2.0.exe", "photo.exe"], Files);
         Assert.True(File.Exists(Path.Combine(Folder, "release.json")));
         Assert.True(_service.HasNewerSetup());
     }

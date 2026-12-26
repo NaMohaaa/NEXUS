@@ -65,7 +65,7 @@
                 </DropDownButton.Flyout>
             </DropDownButton>
             <Button x:Name="LayoutButton" Grid.Column="2" Style="{StaticResource NxGhostButton}" Click="OnToggleLayout"><FontIcon x:Name="LayoutIcon" FontSize="15" /></Button>
-            <Button x:Name="AddButton" Grid.Column="3" Style="{StaticResource NxGhostButton}" Click="OnAdd" ToolTipService.ToolTip="Add an app" AutomationProperties.Name="Add an app"><FontIcon Glyph="&#xE710;" FontSize="15" /></Button>
+            <Button x:Name="AddButton" Grid.Column="3" Style="{StaticResource NxGhostButton}" Click="OnAdd" ToolTipService.ToolTip="{controls:T Text='Add an app'}" AutomationProperties.Name="{controls:T Text='Add an app'}"><FontIcon Glyph="&#xE710;" FontSize="15" /></Button>
         </Grid>
 
         <Grid x:Name="Body" Grid.Row="1">
@@ -87,7 +87,7 @@
                       DragItemsStarting="OnDragStarting"
                       DragItemsCompleted="OnDragCompleted"
                       SizeChanged="OnGridSizeChanged"
-                      AutomationProperties.Name="Applications">
+                      AutomationProperties.Name="{controls:T Text='Applications'}">
                 <GridView.ItemsPanel>
                     <ItemsPanelTemplate><ItemsWrapGrid Orientation="Horizontal" CacheLength="1.5" /></ItemsPanelTemplate>
                 </GridView.ItemsPanel>
@@ -97,22 +97,22 @@
                         <Border x:Name="WelcomeCard" Style="{StaticResource NxCard}" Padding="20,18" Visibility="Collapsed">
                             <Grid ColumnSpacing="18">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                <Image Source="ms-appx:///Assets/nexus-256.png" Width="44" Height="44" VerticalAlignment="Top" />
+                                <controls:Flame Width="56" Height="56" VerticalAlignment="Top" />
                                 <StackPanel Grid.Column="1" Spacing="12">
                                     <StackPanel Spacing="3">
                                         <TextBlock x:Name="WelcomeTitle" Style="{StaticResource NxSection}" FontSize="16" />
                                         <TextBlock x:Name="WelcomeText" Style="{StaticResource NxBody}" FontSize="13" Foreground="{ThemeResource NxTextMutedBrush}" TextWrapping="Wrap" />
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Button x:Name="WelcomeTidy" Content="Tidy my desktop" Style="{StaticResource AccentButtonStyle}" CornerRadius="8" Click="OnWelcomeTidy" />
-                                        <Button x:Name="WelcomeStartup" Content="Start with Windows" CornerRadius="8" Click="OnWelcomeStartup" />
-                                        <Button Content="Got it" Style="{StaticResource NxGhostButton}" Click="OnWelcomeDismiss" />
+                                        <Button x:Name="WelcomeTidy" Content="{controls:T Text='Tidy my desktop'}" Style="{StaticResource AccentButtonStyle}" CornerRadius="8" Click="OnWelcomeTidy" />
+                                        <Button x:Name="WelcomeStartup" Content="{controls:T Text='Start with Windows'}" CornerRadius="8" Click="OnWelcomeStartup" />
+                                        <Button Content="{controls:T Text='Got it'}" Style="{StaticResource NxGhostButton}" Click="OnWelcomeDismiss" />
                                     </StackPanel>
                                 </StackPanel>
                             </Grid>
                         </Border>
                         <StackPanel x:Name="FavoritesSection" Spacing="8">
-                            <TextBlock Text="Favorites" Style="{StaticResource NxSection}" />
+                            <TextBlock Text="{controls:T Text='Favorites'}" Style="{StaticResource NxSection}" />
                             <GridView x:Name="FavoritesGrid"
                                       Margin="-6,0,-6,-14" Padding="0"
                                       ItemTemplate="{StaticResource TileTemplate}"
@@ -123,7 +123,7 @@
                                       DragItemsStarting="OnDragStarting"
                                       DragItemsCompleted="OnFavoritesDragCompleted"
                                       ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                                      AutomationProperties.Name="Favorites">
+                                      AutomationProperties.Name="{controls:T Text='Favorites'}">
                                 <GridView.ItemsPanel>
                                     <ItemsPanelTemplate><ItemsWrapGrid Orientation="Horizontal" Loaded="OnFavoritesPanelLoaded" /></ItemsPanelTemplate>
                                 </GridView.ItemsPanel>
@@ -131,25 +131,25 @@
                         </StackPanel>
                         <StackPanel x:Name="RecentSection" Spacing="10">
                             <Grid>
-                                <TextBlock Text="Recent" Style="{StaticResource NxSection}" VerticalAlignment="Center" />
-                                <HyperlinkButton Content="See all" FontSize="12.5" Padding="6,2" HorizontalAlignment="Right" Click="OnSeeRecent" />
+                                <TextBlock Text="{controls:T Text='Recent'}" Style="{StaticResource NxSection}" VerticalAlignment="Center" />
+                                <HyperlinkButton Content="{controls:T Text='See all'}" FontSize="12.5" Padding="6,2" HorizontalAlignment="Right" Click="OnSeeRecent" />
                             </Grid>
                             <ItemsRepeater x:Name="RecentRow" ItemTemplate="{StaticResource CardTemplate}" Layout="{StaticResource CardLayout}" ContextRequested="OnContextRequested" />
                         </StackPanel>
                         <StackPanel x:Name="FrequentSection" Spacing="10">
                             <Grid>
-                                <TextBlock Text="Most used" Style="{StaticResource NxSection}" VerticalAlignment="Center" />
-                                <HyperlinkButton Content="See all" FontSize="12.5" Padding="6,2" HorizontalAlignment="Right" Click="OnSeeFrequent" />
+                                <TextBlock Text="{controls:T Text='Most used'}" Style="{StaticResource NxSection}" VerticalAlignment="Center" />
+                                <HyperlinkButton Content="{controls:T Text='See all'}" FontSize="12.5" Padding="6,2" HorizontalAlignment="Right" Click="OnSeeFrequent" />
                             </Grid>
                             <ItemsRepeater x:Name="FrequentRow" ItemTemplate="{StaticResource CardTemplate}" ContextRequested="OnContextRequested">
                                 <ItemsRepeater.Layout><UniformGridLayout MinItemWidth="190" MinItemHeight="56" MinColumnSpacing="10" MinRowSpacing="10" ItemsStretch="Fill" /></ItemsRepeater.Layout>
                             </ItemsRepeater>
                         </StackPanel>
                         <StackPanel x:Name="CollectionsSection" Spacing="10">
-                            <TextBlock Text="Collections" Style="{StaticResource NxSection}" />
+                            <TextBlock Text="{controls:T Text='Collections'}" Style="{StaticResource NxSection}" />
                             <ItemsRepeater x:Name="CollectionsRow" ItemTemplate="{StaticResource FolderTemplate}" Layout="{StaticResource FolderLayout}" />
                         </StackPanel>
-                        <TextBlock x:Name="AppsHeading" Text="Applications" Style="{StaticResource NxSection}" Margin="0,0,0,-12" />
+                        <TextBlock x:Name="AppsHeading" Text="{controls:T Text='Applications'}" Style="{StaticResource NxSection}" Margin="0,0,0,-12" />
                     </StackPanel>
                 </GridView.Header>
             </GridView>
@@ -166,7 +166,7 @@
                       DragItemsStarting="OnDragStarting"
                       DragItemsCompleted="OnDragCompleted"
                       Visibility="Collapsed"
-                      AutomationProperties.Name="Applications" />
+                      AutomationProperties.Name="{controls:T Text='Applications'}" />
 
             <ListView x:Name="Results"
                       Padding="18,4,18,28"
@@ -177,7 +177,7 @@
                       PreviewKeyDown="OnItemsKeyDown"
                       ContextRequested="OnContextRequested"
                       Visibility="Collapsed"
-                      AutomationProperties.Name="Search results">
+                      AutomationProperties.Name="{controls:T Text='Search results'}">
                 <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
             </ListView>
 
@@ -186,6 +186,7 @@
                 <TextBlock x:Name="EmptyTitle" Style="{StaticResource NxSection}" FontSize="16" HorizontalAlignment="Center" TextAlignment="Center" />
                 <TextBlock x:Name="EmptyText" Style="{StaticResource NxBody}" FontSize="13" Foreground="{ThemeResource NxTextMutedBrush}" TextAlignment="Center" TextWrapping="Wrap" />
                 <ProgressBar x:Name="EmptyProgress" IsIndeterminate="True" Width="180" Margin="0,10,0,0" Visibility="Collapsed" />
+                <Button x:Name="EmptyStore" HorizontalAlignment="Center" Margin="0,8,0,0" CornerRadius="8" Click="OnLookInStore" Visibility="Collapsed"><TextBlock x:Name="EmptyStoreText" TextTrimming="CharacterEllipsis" /></Button>
             </StackPanel>
         </Grid>
     </Grid>

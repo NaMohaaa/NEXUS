@@ -60,7 +60,7 @@ internal static partial class RunningPrograms
     }
 
     private static bool IsMeant(int id, string path, string where) =>
-        id != Environment.ProcessId && !path.Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase) && !Path.GetFileName(path).Equals("NEXUS.exe", StringComparison.OrdinalIgnoreCase)
+        id != Environment.ProcessId && !path.Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase) && !OwnName.IsOwnProgram(path)
         && !PathRules.IsWindowsPath(path) && (PathRules.IsUnder(path, where) || PathRules.SamePath(path, where));
 
     private static string? PathOf(nint process)

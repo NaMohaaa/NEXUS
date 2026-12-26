@@ -12,8 +12,8 @@ public sealed class SetupRunnerTests : IDisposable
     [Fact]
     public void The_setup_is_told_where_this_copy_is()
     {
-        var start = SetupRunner.StartInfo(@"C:\Data\NEXUS-Setup-1.2.0.exe", @"C:\My Programs\NEXUS\");
-        Assert.Equal(["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/UPDATE=1", @"/DIR=C:\My Programs\NEXUS"], start.ArgumentList);
+        var start = SetupRunner.StartInfo(@"C:\Data\NaRa-Setup-1.2.0.exe", @"C:\My Programs\NaRa\");
+        Assert.Equal(["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/UPDATE=1", @"/DIR=C:\My Programs\NaRa"], start.ArgumentList);
         Assert.False(start.UseShellExecute);
     }
 
@@ -38,7 +38,7 @@ public sealed class SetupRunnerTests : IDisposable
     [Fact]
     public async Task A_file_that_is_locked_against_changes_can_still_be_started()
     {
-        var copy = _folder.File("NEXUS-Setup-1.2.0.exe");
+        var copy = _folder.File("NaRa-Setup-1.2.0.exe");
         File.Copy(Path.Combine(Environment.SystemDirectory, "where.exe"), copy);
         await using var locked = new FileStream(copy, FileMode.Open, FileAccess.Read, FileShare.Read);
         Assert.NotEqual(0, await SetupRunner.RunAsync(locked, _folder.Path).WaitAsync(TimeSpan.FromSeconds(30)));
@@ -47,7 +47,7 @@ public sealed class SetupRunnerTests : IDisposable
     [Fact]
     public async Task What_windows_does_not_start_is_an_error_for_the_user()
     {
-        await using var broken = new FileStream(_folder.Write("NEXUS-Setup-1.2.0.exe", "not a program"), FileMode.Open, FileAccess.Read, FileShare.Read);
+        await using var broken = new FileStream(_folder.Write("NaRa-Setup-1.2.0.exe", "not a program"), FileMode.Open, FileAccess.Read, FileShare.Read);
         await Assert.ThrowsAsync<UpdateException>(() => SetupRunner.RunAsync(broken, _folder.Path));
     }
 }

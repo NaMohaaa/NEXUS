@@ -3,7 +3,7 @@ using Microsoft.UI.Dispatching;
 namespace Nexus.App.Services;
 
 /// <summary>
-/// Brings awaited work back to the UI thread. Work that finishes after NEXUS has closed has nowhere to go back to: the
+/// Brings awaited work back to the UI thread. Work that finishes after NaRa has closed has nowhere to go back to: the
 /// context of WinUI throws then, on a thread where nobody can catch it, and the program ends with a crash.
 /// </summary>
 internal sealed class UiContext(DispatcherQueue queue) : SynchronizationContext

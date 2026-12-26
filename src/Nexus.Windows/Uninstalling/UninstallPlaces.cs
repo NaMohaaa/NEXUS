@@ -39,7 +39,7 @@ public sealed record UninstallPlaces
             Sealed =
             [
                 .. Present(KnownFolders.Windows, Known("F7F1ED05-9F6D-47A2-AAAE-29D317C6F066"), Known("DE974D24-D9C6-4D3E-BF91-F4455120B917"), Known("FD228CB7-AE11-4AE3-864C-16F3910AB8FE"),
-                    paths.Root, documents, AppContext.BaseDirectory.TrimEnd('\\'), Path.Combine(local, "NEXUS"), Path.Combine(local, "Programs", "NEXUS"), Path.GetTempPath().TrimEnd('\\')),
+                    paths.Root, documents, AppContext.BaseDirectory.TrimEnd('\\'), Path.Combine(local, OwnName.Now), Path.Combine(local, OwnName.Before), Path.Combine(local, "Programs", OwnName.Now), Path.Combine(local, "Programs", OwnName.Before), Path.GetTempPath().TrimEnd('\\')),
                 .. data.Select(d => Path.Combine(d, "Microsoft")), Path.Combine(local, "Packages"), Path.Combine(local, "Temp"), Path.Combine(low, "Temp"),
                 .. startMenus,
             ],

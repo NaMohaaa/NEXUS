@@ -1,3 +1,4 @@
+using Nexus.Core.Localization;
 using Nexus.Core.Model;
 using Nexus.Core.Storage;
 
@@ -117,7 +118,7 @@ public sealed class LibraryService : ILibraryService, IDisposable
         var created = LibraryRules.Collection(new AppCollection
         {
             Id = NewId("col_"),
-            Name = LibraryRules.Blank(name) ?? "New collection",
+            Name = LibraryRules.Blank(name) ?? L.T("New collection"),
             Glyph = glyph!,
             Color = color!,
         });
@@ -170,7 +171,7 @@ public sealed class LibraryService : ILibraryService, IDisposable
 
     public CategoryInfo CreateCategory(string name, string? glyph = null)
     {
-        var wanted = LibraryRules.Blank(name) ?? "New category";
+        var wanted = LibraryRules.Blank(name) ?? L.T("New category");
         CategoryInfo? result = null;
         Mutate(d =>
         {
@@ -381,11 +382,16 @@ public sealed class LibraryService : ILibraryService, IDisposable
         return updated == old ? d : d with { Collections = d.Collections.Select(c => c.Id == id ? updated : c).ToArray() };
     });
 
-    private static CategoryInfo? FindCategory(LibraryData d, string name) =>
-        BuiltInCategories.All.Concat(d.CustomCategories).FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
+    /// <summary>A built-in one goes by its name in every language, or there would be two of them after the language is changed.</summary>
+    private static CategoryInfo? FindCategory(LibraryData d, string name)
+    {
+        return AllCategories(d).FirstOrDefault(c => IsNamed(c) || BuiltInCategories.All.Any(b => b.Id == c.Id && (IsNamed(b) || string.Equals(Arabic.Text(b.Name), name, StringComparison.OrdinalIgnoreCase))));
+
+        bool IsNamed(CategoryInfo c) => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase);
+    }
 
     private static IReadOnlyList<CategoryInfo> AllCategories(LibraryData d) =>
-        d.CustomCategories.Count == 0 ? BuiltInCategories.All : [.. BuiltInCategories.All, .. d.CustomCategories];
+        [.. BuiltInCategories.All.Select(c => c with { Name = L.T(c.Name) }), .. d.CustomCategories];
 
     private static string NewId(string prefix) => prefix + Guid.NewGuid().ToString("N")[..12];
 }

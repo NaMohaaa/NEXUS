@@ -86,7 +86,7 @@ public sealed class AppLauncherTests : IDisposable
             var text = await ReadWhenDone(output);
             Assert.DoesNotContain(nexus + "=1", text);
             Assert.DoesNotContain(dotnet, text);
-            // NEXUS itself keeps them.
+            // NaRa itself keeps them.
             Assert.Equal("1", Environment.GetEnvironmentVariable(dotnet));
             Assert.Contains(other + "=1", text);
         }
@@ -131,7 +131,7 @@ public sealed class AppLauncherTests : IDisposable
     [Fact]
     public async Task Programs_get_the_environment_as_it_is_now()
     {
-        // As if PATH had been changed by an installer, and the other variable set by someone, after NEXUS started.
+        // As if PATH had been changed by an installer, and the other variable set by someone, after NaRa started.
         var path = Environment.GetEnvironmentVariable("PATH");
         Environment.SetEnvironmentVariable("PATH", @"C:\Outdated");
         Environment.SetEnvironmentVariable("UNRELATED_PROBE_2", "1");

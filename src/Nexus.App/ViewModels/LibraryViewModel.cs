@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Media;
 using Nexus.App.Services;
 using Nexus.App.Theming;
 using Nexus.Core;
+using Nexus.Core.Discovery;
 using Nexus.Core.Library;
 using Nexus.Core.Model;
 using Nexus.Core.Search;
@@ -26,11 +27,12 @@ public sealed partial class LibraryViewModel : Observable
     private List<AppItem> _visible = [];
     private List<AppItem> _hidden = [];
     private List<AppItem> _searchable = [];
+    private Dictionary<string, AppItem>? _byName;
     private ViewKey _view = new(ViewKind.Home);
     private ObservableCollection<AppItem> _viewItems = [];
     private DispatcherQueueTimer? _refreshTimer;
     private string _query = "";
-    private string _title = "Home", _subtitle = "", _status = "";
+    private string _title = L.T("Home"), _subtitle = "", _status = "";
     private string _emptyTitle = "", _emptyText = "", _emptyGlyph = "";
 
     public LibraryViewModel(AppHost host)
@@ -38,8 +40,9 @@ public sealed partial class LibraryViewModel : Observable
         _host = host;
         foreach (var (kind, name, glyph) in new[]
                  {
-                     (ViewKind.Home, "Home", "\uE80F"), (ViewKind.All, "All apps", "\uE71D"), (ViewKind.Favorites, "Favorites", "\uE734"),
-                     (ViewKind.Recent, "Recent", "\uE81C"), (ViewKind.Frequent, "Most used", "\uE9D9"), (ViewKind.New, "Newly added", "\uE710"),
+                     (ViewKind.Home, L.T("Home"), "\uE80F"), (ViewKind.All, L.T("All apps"), "\uE71D"), (ViewKind.Favorites, L.T("Favorites"), "\uE734"),
+                     (ViewKind.Recent, L.T("Recent"), "\uE81C"), (ViewKind.Frequent, L.T("Most used"), "\uE9D9"), (ViewKind.New, L.T("Newly added"), "\uE710"),
+                     (ViewKind.Store, L.T("Get apps"), "\uE896"),
                  })
             MainNav.Add(new NavItem(new ViewKey(kind)) { Name = name, Glyph = glyph });
         MainNav[0].IsActive = true;
@@ -59,6 +62,8 @@ public sealed partial class LibraryViewModel : Observable
     public ObservableCollection<CollectionTile> CollectionTiles { get; } = [];
 
     public ViewKey View => _view;
+    /// <summary>Settings and "Get apps" are pages of their own, with nothing of the library on them.</summary>
+    public bool ShowsLibrary => _view.Kind is not (ViewKind.Settings or ViewKind.Store);
     public string Title { get => _title; private set => Set(ref _title, value); }
     public string Subtitle { get => _subtitle; private set => Set(ref _subtitle, value); }
     public string Status { get => _status; private set => Set(ref _status, value); }
@@ -82,8 +87,10 @@ public sealed partial class LibraryViewModel : Observable
     {
         if (key == _view) return;
         if (remember) _history.Push(_view);
+        // The same words mean something else in "Get apps", so they do not come along.
+        if (key.Kind == ViewKind.Store || _view.Kind == ViewKind.Store) Query = "";
         _view = key;
-        if (key.Kind != ViewKind.Settings) RebuildView(reset: true);
+        if (ShowsLibrary) RebuildView(reset: true);
         UpdateActive();
         ViewChanged?.Invoke();
     }
@@ -132,6 +139,13 @@ public sealed partial class LibraryViewModel : Observable
 
     public AppItem? Find(string id) => _items.GetValueOrDefault(id);
 
+    /// <summary>The app that goes by this name, whatever its version. The names are only prepared when "Get apps" asks.</summary>
+    public AppItem? FindByName(string name)
+    {
+        _byName ??= _searchable.GroupBy(i => AppNames.Key(i.App.Entry.Name).Base).ToDictionary(g => g.Key, g => g.First());
+        return _byName.GetValueOrDefault(AppNames.Key(name).Base);
+    }
+
     public void Refresh()
     {
         var settings = _host.Settings.Current;
@@ -165,10 +179,11 @@ public sealed partial class LibraryViewModel : Observable
         _visible = visible;
         _hidden = hidden;
         _searchable = searchable;
+        _byName = null;
 
         RebuildSearch(library, now);
         RebuildNav(library);
-        if (_view.Kind != ViewKind.Settings)
+        if (ShowsLibrary)
         {
             if (!Exists(_view)) { _view = new ViewKey(ViewKind.Home); RebuildView(reset: true); UpdateActive(); ViewChanged?.Invoke(); }
             else RebuildView(reset: false);
@@ -188,8 +203,8 @@ public sealed partial class LibraryViewModel : Observable
         Raise(nameof(IsScanning));
         var last = _host.Catalog.Current.LastScan;
         Status = IsScanning
-            ? (_visible.Count == 0 ? "Finding your apps…" : "Checking for changes…")
-            : last == default ? "Not scanned yet" : $"{_visible.Count} apps · Checked {AppItem.RelativeTime(last, DateTimeOffset.Now).ToLowerInvariant()}";
+            ? (_visible.Count == 0 ? L.T("Finding your apps…") : L.T("Checking for changes…"))
+            : last == default ? L.T("Not scanned yet") : L.N(_visible.Count, "{0} apps · Checked {1}", "{0} apps · Checked {1}", AppItem.RelativeTime(last, DateTimeOffset.Now).ToLowerInvariant());
         foreach (var item in _items.Values) item.RefreshLastUsed();
         UpdateEmptyText();
     }
@@ -208,6 +223,8 @@ public sealed partial class LibraryViewModel : Observable
             if (e.TargetPath is { } path) keywords.Add(Path.GetFileNameWithoutExtension(path));
             if (i.Name != e.Name) keywords.Add(e.Name);
             keywords.AddRange(SearchAliases.For(e));
+            // "games" still finds games when the category reads "الألعاب".
+            if (L.IsArabic && BuiltInCategories.All.FirstOrDefault(c => c.Id == i.App.CategoryId) is { } category) keywords.Add(category.Name);
             if (collectionsOf.TryGetValue(i.Id, out var names)) keywords.AddRange(names);
             var usage = Math.Min(1, UsageRank.Score(i.App.User, now) / 8);
             return new SearchDocument(i.Id, i.Name, e.Publisher, i.CategoryName, keywords, usage * 0.8 + (i.IsFavorite ? 0.2 : 0));
@@ -221,7 +238,7 @@ public sealed partial class LibraryViewModel : Observable
         SetCount(ViewKind.New, _visible.Count(i => i.IsNew));
 
         var hiddenNav = MainNav.FirstOrDefault(n => n.Key.Kind == ViewKind.Hidden);
-        if (_hidden.Count > 0 && hiddenNav is null) MainNav.Add(hiddenNav = new NavItem(new ViewKey(ViewKind.Hidden)) { Name = "Hidden", Glyph = "\uED1A" });
+        if (_hidden.Count > 0 && hiddenNav is null) MainNav.Add(hiddenNav = new NavItem(new ViewKey(ViewKind.Hidden)) { Name = L.T("Hidden"), Glyph = "\uED1A" });
         else if (_hidden.Count == 0 && hiddenNav is not null && _view.Kind != ViewKind.Hidden) MainNav.Remove(hiddenNav);
         if (hiddenNav is not null) hiddenNav.Count = _hidden.Count;
 
@@ -268,7 +285,7 @@ public sealed partial class LibraryViewModel : Observable
         {
             var apps = CollectionItems(c);
             tile.Name = c.Name;
-            tile.CountText = apps.Count == 1 ? "1 app" : $"{apps.Count} apps";
+            tile.CountText = L.N(apps.Count, "{0} app", "{0} apps");
             tile.Apps = apps.Take(4).ToList();
             var color = Theme.ParseHex(c.Color, Color.FromArgb(255, 0x7C, 0x8C, 0xFF)) with { A = 0x26 };
             if (tile.Tint is not SolidColorBrush b || b.Color != color) tile.Tint = new SolidColorBrush(color);
@@ -306,10 +323,10 @@ public sealed partial class LibraryViewModel : Observable
         {
             ViewKind.Category => library.Categories.FirstOrDefault(c => c.Id == _view.Id)?.Name ?? "",
             ViewKind.Collection => library.Data.Collections.FirstOrDefault(c => c.Id == _view.Id)?.Name ?? "",
-            ViewKind.Hidden => "Hidden",
+            ViewKind.Hidden => L.T("Hidden"),
             _ => MainNav.FirstOrDefault(n => n.Key == _view)?.Name ?? "",
         };
-        Subtitle = list.Count == 1 ? "1 app" : $"{list.Count} apps";
+        Subtitle = L.N(list.Count, "{0} app", "{0} apps");
         UpdateEmptyText();
         Raise(nameof(HasOwnOrder));
         Raise(nameof(CanReorder));
@@ -319,17 +336,17 @@ public sealed partial class LibraryViewModel : Observable
     {
         var firstScan = IsScanning && _items.Count == 0;
         (EmptyGlyph, EmptyTitle, EmptyText) = firstScan
-            ? ("\uE721", "Finding your apps", "The first scan takes a few seconds. Apps appear here as soon as it is done.")
+            ? ("\uE721", L.T("Finding your apps"), L.T("The first scan takes a few seconds. Apps appear here as soon as it is done."))
             : _view.Kind switch
             {
-                ViewKind.Favorites => ("\uE734", "No favorites yet", "Right-click any app and choose Add to favorites, or drag it onto Favorites in the sidebar."),
-                ViewKind.Recent => ("\uE81C", "Nothing launched yet", "Apps you open from NEXUS show up here, newest first."),
-                ViewKind.Frequent => ("\uE9D9", "Nothing launched yet", "Your most used apps collect here as you open them from NEXUS."),
-                ViewKind.New => ("\uE710", "No new apps this week", "When you install something, NEXUS finds it by itself and lists it here."),
-                ViewKind.Collection => ("\uE8B7", "This collection is empty", "Drag apps onto it in the sidebar, or right-click an app and choose Add to collection."),
-                ViewKind.Category => ("\uE8EC", "Nothing in this category", "Right-click an app and choose Category to move it here."),
-                ViewKind.Hidden => ("\uED1A", "No hidden apps", "Apps you hide are kept here."),
-                _ => ("\uE71D", "No apps found", "Try Rescan now in Settings, or add an app yourself."),
+                ViewKind.Favorites => ("\uE734", L.T("No favorites yet"), L.T("Right-click any app and choose Add to favorites, or drag it onto Favorites in the sidebar.")),
+                ViewKind.Recent => ("\uE81C", L.T("Nothing launched yet"), L.T("Apps you open from NaRa show up here, newest first.")),
+                ViewKind.Frequent => ("\uE9D9", L.T("Nothing launched yet"), L.T("Your most used apps collect here as you open them from NaRa.")),
+                ViewKind.New => ("\uE710", L.T("No new apps this week"), L.T("When you install something, NaRa finds it by itself and lists it here.")),
+                ViewKind.Collection => ("\uE8B7", L.T("This collection is empty"), L.T("Drag apps onto it in the sidebar, or right-click an app and choose Add to collection.")),
+                ViewKind.Category => ("\uE8EC", L.T("Nothing in this category"), L.T("Right-click an app and choose Category to move it here.")),
+                ViewKind.Hidden => ("\uED1A", L.T("No hidden apps"), L.T("Apps you hide are kept here.")),
+                _ => ("\uE71D", L.T("No apps found"), L.T("Try Rescan now in Settings, or add an app yourself.")),
             };
         Raise(nameof(IsEmpty));
     }
@@ -386,7 +403,7 @@ public sealed partial class LibraryViewModel : Observable
                 {
                     var previous = _host.Settings.Current.Sort;
                     _host.Settings.Update(s => s with { Sort = SortMode.Custom });
-                    _host.Post(new Notice(NoticeKind.Info, "Now using your own order.", "Undo", () =>
+                    _host.Post(new Notice(NoticeKind.Info, L.T("Now using your own order."), L.T("Undo"), () =>
                     {
                         // The drag also wrote over the order arranged earlier. Cleared first, or the apps it did not have would stay in it.
                         _host.Library.SetCustomOrder([]);

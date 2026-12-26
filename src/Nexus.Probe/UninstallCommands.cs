@@ -18,7 +18,7 @@ internal static class UninstallCommands
             if (plan.Refusal is { } why)
             {
                 refused++;
-                if (name is not null || !plan.Entry.IsHelper && plan.Entry.Kind != EntryKind.SystemTool) Console.WriteLine($"{plan.Name}\n    not offered: {why}{(LibraryQuery.IsNexus(plan.Entry) ? " (NEXUS itself)" : "")}\n");
+                if (name is not null || !plan.Entry.IsHelper && plan.Entry.Kind != EntryKind.SystemTool) Console.WriteLine($"{plan.Name}\n    not offered: {why}{(LibraryQuery.IsNexus(plan.Entry) ? " (NaRa itself)" : "")}\n");
                 continue;
             }
             Print(plan, left);

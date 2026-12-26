@@ -4,4 +4,4 @@ artifacts/
 *.user
 .vs/
 # The installer is on the Releases page.
-NEXUS-Setup-*.exe
+*-Setup-*.exe

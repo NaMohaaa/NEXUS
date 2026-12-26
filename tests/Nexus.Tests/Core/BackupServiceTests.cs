@@ -178,7 +178,7 @@ public sealed class BackupServiceTests : IDisposable
         var error = Assert.Throws<InvalidDataException>(() => _there.Backup.Import(path));
 
         Assert.EndsWith(".", error.Message);
-        Assert.Contains("NEXUS", error.Message);
+        Assert.Contains("NaRa", error.Message);
         Assert.Equal(what.StartsWith("newer"), error.Message.Contains("newer version"));
         Assert.Same(library, _there.Library.Data);
         Assert.Same(settings, _there.Settings.Current);

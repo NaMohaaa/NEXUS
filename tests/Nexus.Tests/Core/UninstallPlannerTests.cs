@@ -93,7 +93,7 @@ public sealed class UninstallPlannerTests
         Assert.False(UninstallPlanner.Offers(App("Notepad", @"C:\Windows\notepad.exe")));
         Assert.False(UninstallPlanner.Offers(Super with { Kind = EntryKind.Helper }));
         Assert.False(UninstallPlanner.Offers(Super with { Kind = EntryKind.SystemTool }));
-        Assert.False(UninstallPlanner.Offers(App("NEXUS", Local + @"\Programs\NEXUS\NEXUS.exe")));
+        Assert.False(UninstallPlanner.Offers(App("NaRa", Local + @"\Programs\NaRa\NaRa.exe")));
         Assert.False(UninstallPlanner.Offers(App("Remote", @"\\server\share\app.exe")));
         Assert.False(UninstallPlanner.Offers(App("Nowhere", null)));
         Assert.False(UninstallPlanner.Offers(App("Store", null, family: "Microsoft.WindowsStore_8wekyb3d8bbwe")));

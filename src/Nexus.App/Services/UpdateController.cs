@@ -1,7 +1,7 @@
 using System.Reflection;
 using Microsoft.UI.Xaml;
 using Nexus.App.Views;
-using Nexus.Core.Model;
+using Nexus.Core;
 using Nexus.Core.Updates;
 using Nexus.Windows.Integration;
 
@@ -50,18 +50,20 @@ public sealed class UpdateController : IDisposable
         if (await Monitor.CheckIfDueAsync().ConfigureAwait(false)) _host.OnUi(Announce);
     }
 
-    /// <summary>Whoever has NEXUS open sees the button in the sidebar; the tray is for everybody else.</summary>
+    /// <summary>Whoever has NaRa open sees the button in the sidebar; the tray is for everybody else.</summary>
     private void Announce()
     {
         if (_host.MainWindow is { IsShowing: true } || Monitor.TakeAnnouncement() is not { } update) return;
-        _host.Notify($"NEXUS {update.Name} is ready", "Click here to see what's new and update.", Show);
+        _host.Notify(L.T("NaRa {0} is ready", update.Name), L.T("Click here to see what's new and update."), Show);
     }
 
-    /// <summary>Opens NEXUS with the update window.</summary>
+    /// <summary>Opens NaRa with the update window.</summary>
     public void Show()
     {
         _host.ShowMain();
-        if (IsInstalling) { _host.Post(new Notice(NoticeKind.Info, "The update is being installed. NEXUS closes in a moment and opens again by itself.")); return; }
+        if (IsInstalling) { _host.Post(new Notice(NoticeKind.Info, L.T("The update is being installed. NaRa closes in a moment and opens again by itself."))); return; }
+        // The setup would close NaRa in the middle of it.
+        if (_host.Downloads.IsBusy) { _host.Post(new Notice(NoticeKind.Info, L.T("NaRa is still installing apps. Update it when they are done."))); return; }
         var root = (FrameworkElement)_host.MainWindow!.Content;
         // A window that was only just created cannot show a dialog yet.
         if (root.IsLoaded) Open();
@@ -79,14 +81,10 @@ public sealed class UpdateController : IDisposable
         }
     }
 
-    /// <summary>After the setup started NEXUS again. A setup that is still newer than this version was not installed.</summary>
+    /// <summary>After the setup started NaRa again. A setup that is still newer than this version was not installed.</summary>
     public void ReportResult() => _host.Post(Service.HasNewerSetup()
-        ? new Notice(NoticeKind.Error, $"The update didn't finish. This is still version {Version}, with everything as it was.")
-        : new Notice(NoticeKind.Success, $"NEXUS was updated to version {Version}."));
+        ? new Notice(NoticeKind.Error, L.T("The update didn't finish. This is still version {0}, with everything as it was.", Version))
+        : new Notice(NoticeKind.Success, L.T("NaRa was updated to version {0}.", Version)));
 
-    public async Task OpenDownloadPageAsync()
-    {
-        var result = await _host.Launcher.LaunchAsync(new LaunchSpec(LaunchKind.Uri, ReleaseFeed.DownloadPage));
-        if (result is { Ok: false, Cancelled: false }) _host.Post(new Notice(NoticeKind.Error, $"Your browser didn't open. The address is {ReleaseFeed.DownloadPage}"));
-    }
+    public Task OpenDownloadPageAsync() => _host.OpenLinkAsync(ReleaseFeed.DownloadPage);
 }

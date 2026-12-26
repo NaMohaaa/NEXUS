@@ -21,9 +21,9 @@ public sealed class BackupService(NexusPaths paths, ISettingsService settings, I
     private const string DayFormat = "yyyy-MM-dd";
     private const string MomentFormat = "yyyy-MM-dd-HHmmss-fff";
 
-    private const string NotAnExport = "This file is not a NEXUS export.";
-    private const string Damaged = "This NEXUS export is damaged and cannot be imported. Nothing was changed.";
-    private const string TooNew = "This export was made by a newer version of NEXUS. Update NEXUS and try again.";
+    private static string NotAnExport => L.T("This file is not a NaRa export.");
+    private static string Damaged => L.T("This NaRa export is damaged and cannot be imported. Nothing was changed.");
+    private static string TooNew => L.T("This export was made by a newer version of NaRa. Update NaRa and try again.");
 
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly Lock _gate = new();
@@ -50,7 +50,7 @@ public sealed class BackupService(NexusPaths paths, ISettingsService settings, I
             {
                 Placement = current.Placement,
                 FirstRunDone = current.FirstRunDone || import.Settings.FirstRunDone,
-                // The file may be older than this switch, or someone else's: it can never make NEXUS go online again.
+                // The file may be older than this switch, or someone else's: it can never make NaRa go online again.
                 UpdateCheck = current.UpdateCheck && import.Settings.UpdateCheck,
                 LastUpdateCheck = current.LastUpdateCheck,
                 AnnouncedUpdate = current.AnnouncedUpdate,
@@ -86,11 +86,12 @@ public sealed class BackupService(NexusPaths paths, ISettingsService settings, I
             found.Add(new(null, OneLine(app.Name), Command(app.Target, app.Arguments, app.WorkingDirectory), false));
 
         foreach (var folder in import.Settings.ExtraFolders.Except(settings.Current.ExtraFolders, StringComparer.OrdinalIgnoreCase))
-            found.Add(new(null, "Folder to search", Command(folder, null, null), false));
+            found.Add(new(null, L.T("Folder to search"), Command(folder, null, null), false));
         return found;
 
+        // The sign in front keeps a command running from left to right, even if it begins with an Arabic word.
         static string Command(string? target, string? arguments, string? folder) =>
-            OneLine(string.Join(' ', target ?? "(its own program)", arguments, folder is null ? null : $"(in {folder})"));
+            (L.IsArabic ? "\u200E" : "") + OneLine(string.Join(' ', target ?? L.T("(its own program)"), arguments, folder is null ? null : L.T("(in {0})", folder)));
 
         // Whatever the file says, so that nothing in it can push the interesting part out of sight, pose as another line or, with a
         // sign that reverses the writing direction, read as something else.

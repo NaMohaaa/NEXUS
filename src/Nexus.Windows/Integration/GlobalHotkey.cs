@@ -43,7 +43,7 @@ public sealed class GlobalHotkey : IDisposable
         }
         if (!wanted.IsValid)
         {
-            error = "Use Ctrl, Alt or Win together with another key, or a function key.";
+            error = L.T("Use Ctrl, Alt or Win together with another key, or a function key.");
             return false;
         }
 
@@ -54,9 +54,9 @@ public sealed class GlobalHotkey : IDisposable
             var code = Marshal.GetLastPInvokeError();
             error = code == AlreadyRegistered
                 ? wanted.Modifiers.HasFlag(HotkeyModifiers.Win)
-                    ? $"{wanted} is reserved by Windows or used by another app. Pick a different shortcut."
-                    : $"{wanted} is already used by another app. Pick a different shortcut."
-                : $"Windows did not accept {wanted} as a shortcut (code {code}).";
+                    ? L.T("{0} is reserved by Windows or used by another app. Pick a different shortcut.", wanted.ToString())
+                    : L.T("{0} is already used by another app. Pick a different shortcut.", wanted.ToString())
+                : L.T("Windows did not accept {0} as a shortcut (code {1}).", wanted.ToString(), code);
             Log.Warn($"Hotkey {wanted} was refused with code {code}");
             return false;
         }
@@ -66,7 +66,7 @@ public sealed class GlobalHotkey : IDisposable
         return true;
     }
 
-    /// <summary>Whether the shortcut could be set right now. One that NEXUS already holds counts as available.</summary>
+    /// <summary>Whether the shortcut could be set right now. One that NaRa already holds counts as available.</summary>
     public static bool IsAvailable(HotkeyGesture gesture)
     {
         if (!gesture.IsValid) return false;

@@ -3,4 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Nexus.Core</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Localization\Arabic.json" LogicalName="Arabic.json" />
+  </ItemGroup>
 </Project>

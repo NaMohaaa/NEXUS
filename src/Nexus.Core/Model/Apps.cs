@@ -8,7 +8,7 @@ public enum AppSources
     None = 0,
     AppsFolder = 1,       // shell:AppsFolder: Store/UWP apps and every registered Start entry
     StartMenu = 2,        // .lnk/.url files of both Start Menu folders
-    Desktop = 4,          // .lnk/.url/.exe/.bat of both desktops, plus the NEXUS shortcut archive
+    Desktop = 4,          // .lnk/.url/.exe/.bat of both desktops, plus the NaRa shortcut archive
     Registry = 8,         // Uninstall keys (HKLM 64/32-bit, HKCU)
     AppPaths = 16,        // App Paths keys
     ProgramFolders = 32,  // shallow look at Program Files, Program Files (x86), AppData, extra folders

@@ -15,7 +15,7 @@ public sealed class DesktopTidyTests : IDisposable
 
     public DesktopTidyTests()
     {
-        (_user, _public, _archive) = (_temp.Folder("سطح المكتب"), _temp.Folder("Public Desktop"), _temp.File(@"Documents\NEXUS\Desktop shortcuts"));
+        (_user, _public, _archive) = (_temp.Folder("سطح المكتب"), _temp.Folder("Public Desktop"), _temp.File(@"Documents\NaRa\Desktop shortcuts"));
         _tidy = new DesktopTidy(_user, _public);
     }
 
@@ -65,7 +65,7 @@ public sealed class DesktopTidyTests : IDisposable
         Link(_user, "To folder.lnk", _temp.Folder("Photos"));
         Link(_user, "To document.lnk", File_(_temp.Path, "notes.txt", "x"));
         Link(_user, "Folder in disguise.lnk", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), _temp.Path);
-        Link(_user, "NEXUS.lnk", @"C:\Program Files\NEXUS\NEXUS.exe");
+        Link(_user, "NaRa.lnk", @"C:\Program Files\NaRa\NaRa.exe");
         Link(_user, "Unknown.lnk", Cmd);
 
         var found = _tidy.Find(path => Path.GetFileName(path) != "Unknown.lnk");
@@ -151,7 +151,7 @@ public sealed class DesktopTidyTests : IDisposable
         Assert.Equal(2, moved.Count);
 
         // OneDrive takes Documents along, while the old desktop folder stays behind.
-        var newArchive = Path.Combine(_temp.Folder("OneDrive"), @"Documents\NEXUS\Desktop shortcuts");
+        var newArchive = Path.Combine(_temp.Folder("OneDrive"), @"Documents\NaRa\Desktop shortcuts");
         Directory.Move(_temp.File("Documents"), _temp.File(@"OneDrive\Documents"));
         var newDesktop = _temp.Folder(@"OneDrive\Desktop");
         Assert.All(moved, m => Assert.NotNull(DesktopTidy.FindArchived(m, newArchive)));

@@ -25,7 +25,7 @@ public sealed record ProtectedPlaces
 
 /// <summary>
 /// May this path ever be offered for removal? Every answer that is not a clear yes is a no: a folder left behind costs disk
-/// space, a wrong one costs somebody's files. All methods return the reason for a no, and null for a yes.
+/// space, a wrong one costs somebody's files. All methods return the reason for a no, in English, and null for a yes.
 /// </summary>
 public static class PathGuard
 {

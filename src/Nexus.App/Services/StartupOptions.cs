@@ -1,6 +1,6 @@
 namespace Nexus.App.Services;
 
-/// <summary>Command line, also forwarded to the running instance when NEXUS is started twice.</summary>
+/// <summary>Command line, also forwarded to the running instance when NaRa is started twice.</summary>
 public sealed record StartupOptions
 {
     /// <summary>Started by Windows at sign-in, so "start minimized" applies.</summary>
@@ -10,7 +10,7 @@ public sealed record StartupOptions
     public bool Settings { get; init; }
     public bool Rescan { get; init; }
     public bool Quit { get; init; }
-    /// <summary>Started by the setup of a new version that was run from inside NEXUS.</summary>
+    /// <summary>Started by the setup of a new version that was run from inside NaRa.</summary>
     public bool Updated { get; init; }
 
     public static StartupOptions Parse(IEnumerable<string> args)

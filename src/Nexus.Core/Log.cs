@@ -38,7 +38,7 @@ public static class Log
         catch { /* disk full or file locked: dropping a log line is fine */ }
     }
 
-    /// <summary>Checked for every line: NEXUS runs for weeks, and an error that repeats must not fill the disk meanwhile.</summary>
+    /// <summary>Checked for every line: NaRa runs for weeks, and an error that repeats must not fill the disk meanwhile.</summary>
     internal static void Append(string file, string line)
     {
         if (new FileInfo(file) is { Exists: true, Length: > MaxBytes })

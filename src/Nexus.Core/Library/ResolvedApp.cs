@@ -68,11 +68,11 @@ public static class UsageRank
 
 public static class LibraryQuery
 {
-    /// <summary>NEXUS finds itself like any other installed app. It has no use for its own tile, and must never tidy its own shortcut away.</summary>
+    /// <summary>NaRa finds itself like any other installed app. It has no use for its own tile, and must never tidy its own shortcut away.</summary>
     public static bool IsNexus(AppEntry e) =>
         e.TargetPath is { } path
         && (string.Equals(path, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)
-            || (string.Equals(Path.GetFileName(path), "NEXUS.exe", StringComparison.OrdinalIgnoreCase) && e.Publisher == "NEXUS"));
+            || (OwnName.IsProgram(path) && OwnName.Publisher.Equals(e.Publisher, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>Entries joined with user data, minus what the settings and the user filter out.</summary>
     public static List<ResolvedApp> Resolve(Catalog catalog, ILibraryService library, NexusSettings settings, bool includeHidden = false)

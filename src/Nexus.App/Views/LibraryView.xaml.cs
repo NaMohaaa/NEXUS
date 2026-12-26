@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Input;
 using Nexus.App.Controls;
 using Nexus.App.Services;
 using Nexus.App.ViewModels;
+using Nexus.Core;
 using Nexus.Core.Model;
 using ClickMode = Nexus.Core.Model.ClickMode;
 using Nexus.Windows.Integration;
@@ -32,7 +33,7 @@ public sealed partial class LibraryView : UserControl
     private readonly LibraryViewModel _vm;
     private bool _welcome;
     private bool _dragging;
-    /// <summary>The last real width: while Settings covers this view, ActualWidth reads zero.</summary>
+    /// <summary>The last real width: while another page covers this view, ActualWidth reads zero.</summary>
     private double _gridWidth;
     private IconScale _sizedFor;
 
@@ -48,7 +49,7 @@ public sealed partial class LibraryView : UserControl
 
         foreach (var (mode, text) in SortNames)
         {
-            var item = new RadioMenuFlyoutItem { Text = text, GroupName = "sort", Tag = mode };
+            var item = new RadioMenuFlyoutItem { Text = L.T(text), GroupName = "sort", Tag = mode };
             item.Click += (_, _) => _host.Settings.Update(s => s with { Sort = mode });
             SortMenu.Items.Add(item);
         }
@@ -74,7 +75,7 @@ public sealed partial class LibraryView : UserControl
 
     private void OnViewChanged()
     {
-        if (_vm.View.Kind == ViewKind.Settings) return;
+        if (!_vm.ShowsLibrary) return;
         Sync();
         ActiveList.ScrollIntoViewTop();
         if (!_host.Animate || !IsLoaded) return;
@@ -93,11 +94,11 @@ public sealed partial class LibraryView : UserControl
 
     public void Sync()
     {
-        if (_vm.View.Kind == ViewKind.Settings) return;
+        if (!_vm.ShowsLibrary) return;
         var s = _host.Settings.Current;
         var searching = _vm.IsSearching;
 
-        TitleText.Text = searching ? "Search" : _vm.Title;
+        TitleText.Text = searching ? L.T("Search") : _vm.Title;
         SubtitleText.Text = searching ? "" : _vm.Subtitle;
 
         var list = ListMode;
@@ -120,12 +121,13 @@ public sealed partial class LibraryView : UserControl
         if (_welcome) SyncWelcome();
 
         SortButton.Visibility = Show(!_vm.HasOwnOrder && !searching);
-        SortButton.Content = SortNames.First(n => n.Mode == s.Sort).Text;
-        AutomationProperties.SetName(SortButton, $"Sort by {SortButton.Content}");
+        var order = L.T(SortNames.First(n => n.Mode == s.Sort).Text);
+        SortButton.Content = order;
+        AutomationProperties.SetName(SortButton, L.T("Sort by {0}", order));
         foreach (var item in SortMenu.Items.OfType<RadioMenuFlyoutItem>()) item.IsChecked = (SortMode)item.Tag == s.Sort;
         LayoutButton.Visibility = Show(!IsHome && !searching);
         LayoutIcon.Glyph = s.Layout == LibraryLayout.Grid ? "\uE8FD" : "\uF0E2";
-        var layoutText = s.Layout == LibraryLayout.Grid ? "Show as list" : "Show as grid";
+        var layoutText = s.Layout == LibraryLayout.Grid ? L.T("Show as list") : L.T("Show as grid");
         ToolTipService.SetToolTip(LayoutButton, layoutText);
         AutomationProperties.SetName(LayoutButton, layoutText);
 
@@ -146,9 +148,11 @@ public sealed partial class LibraryView : UserControl
         var empty = !searching && _vm.IsEmpty && !(IsHome && _vm.Favorites.Count > 0);
         EmptyState.Visibility = Show(noResults || empty);
         EmptyIcon.Glyph = noResults ? "\uE721" : _vm.EmptyGlyph;
-        EmptyTitle.Text = noResults ? $"Nothing matches \u201C{_vm.Query.Trim()}\u201D" : _vm.EmptyTitle;
-        EmptyText.Text = noResults ? "Try part of the name, the maker or a category. Apps that aren't installed the usual way can be added with the + button." : _vm.EmptyText;
+        EmptyTitle.Text = noResults ? L.T("Nothing matches “{0}”", _vm.Query.Trim()) : _vm.EmptyTitle;
+        EmptyText.Text = noResults ? L.T("Try part of the name, the maker or a category. Apps that aren't installed the usual way can be added with the + button.") : _vm.EmptyText;
         EmptyProgress.Visibility = Show(empty && _vm.IsScanning);
+        EmptyStore.Visibility = Show(noResults && _vm.Query.Trim().Length >= StoreViewModel.ShortestSearch);
+        if (noResults) AutomationProperties.SetName(EmptyStore, EmptyStoreText.Text = L.T("Look for “{0}” in Get apps", _vm.Query.Trim()));
     }
 
     private void SyncCards()
@@ -170,9 +174,9 @@ public sealed partial class LibraryView : UserControl
         WelcomeCard.Visibility = Show(_vm.ViewItems.Count > 0);
         var count = _vm.ViewItems.Count;
         var s = _host.Settings.Current;
-        WelcomeTitle.Text = $"NEXUS found {count} {(count == 1 ? "app" : "apps")} on this PC";
-        WelcomeText.Text = (_host.HotkeyError is null && s.HotkeyEnabled ? $"Press {s.Hotkey} anywhere to search and open them. " : "To come back here, click the NEXUS icon next to the clock. Windows may keep it behind the small arrow there. ")
-                           + "New installs show up by themselves. With everything in one place, your desktop shortcuts can go.";
+        WelcomeTitle.Text = L.N(count, "NaRa found {0} app on this PC", "NaRa found {0} apps on this PC");
+        WelcomeText.Text = (_host.HotkeyError is null && s.HotkeyEnabled ? L.T("Press {0} anywhere to search and open them.", s.Hotkey) : L.T("To come back here, click the NaRa icon next to the clock. Windows may keep it behind the small arrow there."))
+                           + " " + L.T("New installs show up by themselves. With everything in one place, your desktop shortcuts can go.");
         WelcomeStartup.Visibility = Show(StartupManager.GetState() == StartupState.Off);
     }
 
@@ -355,7 +359,7 @@ public sealed partial class LibraryView : UserControl
     {
         if (!e.DataView.Contains(AppItem.DragFormat) || Folder(sender) is not { } tile) return;
         e.AcceptedOperation = DataPackageOperation.Link;
-        e.DragUIOverride.Caption = $"Add to {tile.Name}";
+        e.DragUIOverride.Caption = L.T("Add to {0}", tile.Name);
         e.Handled = true;
     }
 
@@ -375,6 +379,7 @@ public sealed partial class LibraryView : UserControl
         _host.Settings.Update(s => s with { Layout = s.Layout == LibraryLayout.Grid ? LibraryLayout.List : LibraryLayout.Grid });
 
     private void OnAdd(object sender, RoutedEventArgs e) => _ = AddAppDialog.ShowAsync(_host, XamlRoot);
+    private void OnLookInStore(object sender, RoutedEventArgs e) => _host.ShowStore(_vm.Query.Trim());
     private void OnSeeRecent(object sender, RoutedEventArgs e) => _vm.Navigate(new ViewKey(ViewKind.Recent));
     private void OnSeeFrequent(object sender, RoutedEventArgs e) => _vm.Navigate(new ViewKey(ViewKind.Frequent));
     private void OnWelcomeTidy(object sender, RoutedEventArgs e) => _ = TidyDialog.ShowAsync(_host, XamlRoot);

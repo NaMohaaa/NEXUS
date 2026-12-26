@@ -17,7 +17,7 @@ public partial class App : Application
     {
         (_paths, _instance, _options) = (paths, instance, options);
         InitializeComponent();
-        // NEXUS lives in the tray: closing the last window must not end the process.
+        // NaRa lives in the tray: closing the last window must not end the process.
         DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
         UnhandledException += (_, e) =>
         {
@@ -38,7 +38,7 @@ public partial class App : Application
         catch (Exception ex)
         {
             Log.Error("Start-up failed", ex);
-            NativeMessage.Error($"NEXUS couldn't start.\n\n{ex.Message}\n\nDetails are in {_paths.Logs}");
+            NativeMessage.Error($"{L.T("NaRa couldn't start.")}\n\n{ex.Message}\n\n{L.T("Details are in {0}", _paths.Logs)}");
             Environment.Exit(1);
         }
     }
@@ -49,5 +49,6 @@ internal static partial class NativeMessage
     [System.Runtime.InteropServices.LibraryImport("user32.dll", EntryPoint = "MessageBoxW", StringMarshalling = System.Runtime.InteropServices.StringMarshalling.Utf16)]
     private static partial int MessageBox(nint owner, string text, string caption, uint type);
 
-    public static void Error(string text) => _ = MessageBox(0, text, "NEXUS", 0x10);
+    // Right to left, aligned to the right.
+    public static void Error(string text) => _ = MessageBox(0, text, "NaRa", L.IsArabic ? 0x180010u : 0x10u);
 }

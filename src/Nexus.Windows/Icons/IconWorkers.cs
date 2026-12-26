@@ -17,7 +17,7 @@ internal sealed class IconWorkers(int count)
             if (_alive >= count) return;
             _alive++;
         }
-        var thread = new Thread(Loop) { IsBackground = true, Name = "NEXUS icons", Priority = ThreadPriority.BelowNormal };
+        var thread = new Thread(Loop) { IsBackground = true, Name = "NaRa icons", Priority = ThreadPriority.BelowNormal };
         // Shell extensions that draw icons are written for single-threaded apartments.
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();

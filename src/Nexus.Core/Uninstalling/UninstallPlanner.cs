@@ -11,7 +11,7 @@ namespace Nexus.Core.Uninstalling;
 /// </summary>
 public sealed partial class UninstallPlanner(ProtectedPlaces places, RegistryPlaces registry, IPcView pc, string systemFolder)
 {
-    private const string NotForUs = "It is a part of Windows or of another program, so NEXUS can't uninstall it.";
+    private static string NotForUs => L.T("It is a part of Windows or of another program, so NaRa can't uninstall it.");
 
     private static readonly HashSet<string> ScriptHosts = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -31,8 +31,8 @@ public sealed partial class UninstallPlanner(ProtectedPlaces places, RegistryPla
     public static bool Offers(AppEntry entry)
     {
         if (LibraryQuery.IsNexus(entry) || entry.IsHelper || entry.Kind == EntryKind.SystemTool) return false;
-        // Another copy of NEXUS would take the data of this one along.
-        if (entry.TargetPath is { } own && PathRules.FileName(own).Equals("NEXUS.exe", StringComparison.OrdinalIgnoreCase)) return false;
+        // Another copy of NaRa would take the data of this one along.
+        if (entry.TargetPath is { } own && OwnName.IsOwnProgram(own)) return false;
         if (entry.PackageFamilyName is { } family) return !IsWindowsPackage(family);
         if (SteamId(entry) is not null) return true;
         return PathGuard.Canonical(entry.TargetPath) is { } program && !PathRules.IsWindowsPath(program) && !program.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase);
@@ -51,11 +51,11 @@ public sealed partial class UninstallPlanner(ProtectedPlaces places, RegistryPla
 
         var program = Plain(entry.TargetPath);
         if (program is not null && PathGuard.IsWindows(program, places)) return plan with { Refusal = NotForUs };
-        if (program is null && SteamId(entry) is null) return plan with { Refusal = "Its location is not clear, so NEXUS can't uninstall it." };
+        if (program is null && SteamId(entry) is null) return plan with { Refusal = L.T("Its location is not clear, so NaRa can't uninstall it.") };
 
         var matches = Matching(entry, program, facts);
         var visible = matches.Where(r => !r.IsHidden).ToList();
-        if (matches.Any(r => r.NoRemove) || matches.Count > 0 && visible.Count == 0) return plan with { Refusal = "Its maker does not allow it to be uninstalled." };
+        if (matches.Any(r => r.NoRemove) || matches.Count > 0 && visible.Count == 0) return plan with { Refusal = L.T("Its maker does not allow it to be uninstalled.") };
         // Several records are fine only when they are the same uninstaller, registered again by an update.
         var records = visible.Count > 0 && visible.TrueForAll(r => SameCommand(r, visible[0])) ? visible : [];
 
@@ -142,17 +142,17 @@ public sealed partial class UninstallPlanner(ProtectedPlaces places, RegistryPla
         {
             if (string.IsNullOrWhiteSpace(record.InstallLocation)) continue;
             // A record that names a folder like "C:\" or "%ProgramFiles%" is broken, and then nothing else in it is good enough to guess from.
-            if (Plain(record.InstallLocation) is not { } location || PathGuard.RefuseGoneFolder(location, places, pc) is PathGuard.Unclear or PathGuard.Windows or PathGuard.SharedFolder or PathGuard.Yours) return (null, false, $"its installer gives {record.InstallLocation} as its folder, which is not a folder of its own");
-            if (IsVendorFolder(location)) return (null, false, $"{location} is the folder of its maker, not its own");
-            if (PathRules.IsUnder(program, location)) return IsItsOwn(location) ? (location, true, null) : (null, false, $"nothing proves that {location} is its own folder");
+            if (Plain(record.InstallLocation) is not { } location || PathGuard.RefuseGoneFolder(location, places, pc) is PathGuard.Unclear or PathGuard.Windows or PathGuard.SharedFolder or PathGuard.Yours) return (null, false, L.T("its installer gives {0} as its folder, which is not a folder of its own", record.InstallLocation));
+            if (IsVendorFolder(location)) return (null, false, L.T("{0} is the folder of its maker, not its own", location));
+            if (PathRules.IsUnder(program, location)) return IsItsOwn(location) ? (location, true, null) : (null, false, L.T("nothing proves that {0} is its own folder", location));
             elsewhere = true;
         }
 
         if (Product(program) is not { } product) return default;
-        if (IsVendorFolder(product)) return (null, false, $"{product} is the folder of its maker, not its own");
+        if (IsVendorFolder(product)) return (null, false, L.T("{0} is the folder of its maker, not its own", product));
         var confirmed = !elsewhere && records.Any(r => new[] { r.Icon, UninstallCommand.ProgramOf(r.UninstallString) }.Any(p => Plain(p) is { } file && PathRules.IsUnder(file, product)));
         // Without a record only the name says that the folder is the app's own and not that of a suite or a collection.
-        if (!confirmed && !IsNamedLike(product, [.. names, PathRules.FileStem(program)]) || !IsItsOwn(product)) return (null, false, $"nothing proves that {product} is its own folder");
+        if (!confirmed && !IsNamedLike(product, [.. names, PathRules.FileStem(program)]) || !IsItsOwn(product)) return (null, false, L.T("nothing proves that {0} is its own folder", product));
         return (product, confirmed, null);
 
         // An installer can be pointed at "D:\Stuff\Tools", where other programs lie loose that no list knows. Only below Program Files
@@ -234,13 +234,13 @@ public sealed partial class UninstallPlanner(ProtectedPlaces places, RegistryPla
 
         var folder = plan.Folder;
         var folderGone = folder is not null && !pc.Exists(folder);
-        if (plan.FolderNote is { } why) notes.Add($"Its folder is left alone: {why}.");
+        if (plan.FolderNote is { } why) notes.Add(L.T("Its folder is left alone: {0}.", why));
         if (folder is not null)
         {
             var no = folderGone ? PathGuard.RefuseGoneFolder(folder, places, pc) : PathGuard.RefuseInstallFolder(folder, places, pc) ?? Tenant(folder);
             if (no is not null)
             {
-                notes.Add($"{folder} is left alone: {no}.");
+                notes.Add(L.T("{0} is left alone: {1}.", folder, L.T(no)));
                 folder = null;
             }
             else if (!folderGone)
@@ -254,8 +254,8 @@ public sealed partial class UninstallPlanner(ProtectedPlaces places, RegistryPla
         {
             // A script or a document may be the user's own work.
             var isProgram = PathRules.Extension(file) == ".exe";
-            if (PathGuard.RefuseProgramFile(file, places, pc) is { } no) notes.Add($"{file} is left alone: {no}.");
-            else if (Tenant(file) is not null) notes.Add($"{file} is left alone: other apps are started with it too.");
+            if (PathGuard.RefuseProgramFile(file, places, pc) is { } no) notes.Add(L.T("{0} is left alone: {1}.", file, L.T(no)));
+            else if (Tenant(file) is not null) notes.Add(L.T("{0} is left alone: other apps are started with it too.", file));
             else items.Add(new Leftover(LeftoverKind.ProgramFile, file, Ticked: isProgram && PathGuard.Refuse(file, places, pc) is null, MayHoldUserData: !isProgram));
         }
 

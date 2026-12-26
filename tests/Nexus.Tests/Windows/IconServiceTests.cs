@@ -47,7 +47,7 @@ public sealed class IconServiceTests : IDisposable
         var written = File.GetLastWriteTimeUtc(path);
         Assert.Equal(path, await _icons.GetOrCreateAsync(entry));
         Assert.Equal(written, File.GetLastWriteTimeUtc(path));
-        // A new start of NEXUS needs no index to find it.
+        // A new start of NaRa needs no index to find it.
         Assert.Equal(path, new IconService(_paths).TryGetCached(entry));
         Assert.Empty(Files("*.tmp"));
     }

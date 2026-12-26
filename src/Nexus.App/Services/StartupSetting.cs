@@ -13,7 +13,7 @@ public static class StartupSetting
         if (exe is null || !StartupManager.SetEnabled(on, exe, "--autostart"))
         {
             Log.Warn("Could not change the startup entry");
-            host.Post(new Notice(NoticeKind.Error, "Windows didn't allow the startup change."));
+            host.Post(new Notice(NoticeKind.Error, L.T("Windows didn't allow the startup change.")));
             return false;
         }
         host.Settings.Update(s => s with { StartWithWindows = on });

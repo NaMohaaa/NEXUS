@@ -1,12 +1,16 @@
 # What the trials on throwaway machines share. They set $Setup and $Out first.
 if (-not $env:CI) { throw 'This is for throwaway machines only.' }
 $Out = (New-Item -ItemType Directory -Force $Out).FullName
-$app = Join-Path $env:LOCALAPPDATA 'Programs\NEXUS'
-$exe = Join-Path $app 'NEXUS.exe'
-$data = Join-Path $env:LOCALAPPDATA 'NEXUS'
-$log = Join-Path $data 'logs\nexus.log'
-$startMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'NEXUS.lnk'
-$desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) 'NEXUS.lnk'
+# NaRa was called NEXUS up to version 1.1.0. Whoever comes from there keeps the folders with that name.
+function Use-Name([string]$folders, [string]$program = $folders) {
+    $script:app = Join-Path $env:LOCALAPPDATA "Programs\$folders"
+    $script:exe = Join-Path $app "$program.exe"
+    $script:data = Join-Path $env:LOCALAPPDATA $folders
+    $script:log = Join-Path $data 'logs\nexus.log'
+    $script:startMenu = Join-Path ([Environment]::GetFolderPath('Programs')) "$program.lnk"
+    $script:desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) "$program.lnk"
+}
+Use-Name 'NaRa'
 $script:failed = 0
 
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
@@ -41,6 +45,7 @@ Add-Type -Namespace Native -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool MoveWindow(System.IntPtr window, int x, int y, int width, int height, bool repaint);
 [DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr window, out Rect rect);
 [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(System.IntPtr context);
+[DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern int SHSetKnownFolderPath(ref System.Guid id, uint flags, System.IntPtr token, string path);
 public struct Rect { public int Left, Top, Right, Bottom; }
 '@
 [void][Native.Win]::SetProcessDpiAwarenessContext([IntPtr]-4)
@@ -54,7 +59,7 @@ function Invoke-Setup([string]$name, [string]$file = $Setup) {
 $os = Get-CimInstance Win32_OperatingSystem
 "$($os.Caption) $($os.Version), $env:PROCESSOR_ARCHITECTURE, screen $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Size)"
 
-# The agent of GitHub on the ARM machines asks for the Linux subsystem every 90 seconds, with or without NEXUS. Windows answers
+# The agent of GitHub on the ARM machines asks for the Linux subsystem every 90 seconds, with or without NaRa. Windows answers
 # with a window that offers to install it, and that window takes the keys. Here wsl.exe does nothing instead.
 $wsl = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'
 if (-not (Test-Path $wsl)) { New-Item $wsl | Out-Null }
@@ -66,4 +71,13 @@ Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction
 function Clear-Way {
     Get-Process WWAHost, CloudExperienceHost, StartMenuExperienceHost, SearchHost, SearchApp -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Sleep 1
+}
+
+# Moves the desktop to another folder, like OneDrive and other languages do.
+function Set-Desktop([string]$folder) {
+    [void](New-Item -ItemType Directory -Force $folder)
+    $id = [Guid]'B4BFCC3A-DB2C-424C-B029-7FE99A87C641'
+    $result = [Native.Win]::SHSetKnownFolderPath([ref]$id, 0, [IntPtr]::Zero, $folder)
+    Check 'the desktop has another name now' ($result -eq 0 -and [Environment]::GetFolderPath('Desktop') -eq $folder) ([Environment]::GetFolderPath('Desktop'))
+    Use-Name 'NaRa'
 }

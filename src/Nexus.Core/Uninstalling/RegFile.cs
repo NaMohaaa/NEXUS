@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Nexus.Core.Uninstalling;
 
-/// <summary>Text of the .reg files NEXUS writes itself. Whole keys are exported by Windows' own reg.exe.</summary>
+/// <summary>Text of the .reg files NaRa writes itself. Whole keys are exported by Windows' own reg.exe.</summary>
 public static class RegFile
 {
     private const string Header = "Windows Registry Editor Version 5.00\r\n";

@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Media;
 using Nexus.App.Services;
 using Nexus.App.Theming;
 using Nexus.App.ViewModels;
+using Nexus.Core;
 using Nexus.Core.Model;
 using Nexus.Windows.Integration;
 using Windows.System;
@@ -25,7 +26,9 @@ public sealed partial class QuickSearchWindow : Window
     {
         _host = host;
         InitializeComponent();
+        Title = L.T("NaRa quick search");
         _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        Direction.Apply(Root, _hwnd);
 
         var presenter = OverlappedPresenter.Create();
         presenter.IsAlwaysOnTop = true;
@@ -95,8 +98,8 @@ public sealed partial class QuickSearchWindow : Window
     {
         var count = List.Items.Count;
         Nothing.Visibility = count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        Nothing.Text = HasQuery ? $"Nothing matches \u201C{_query.Trim()}\u201D" : "Finding your apps…";
-        Caption.Text = !HasQuery ? "Suggestions" : count == 1 ? "1 result" : $"{count} results";
+        Nothing.Text = HasQuery ? L.T("Nothing matches “{0}”", _query.Trim()) : L.T("Finding your apps…");
+        Caption.Text = !HasQuery ? L.T("Suggestions") : L.N(count, "{0} result", "{0} results");
     }
 
     private void OnTextChanged(object sender, TextChangedEventArgs e) => Update();

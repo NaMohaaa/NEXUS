@@ -13,6 +13,10 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>
   <ItemGroup>
+    <!-- TranslationTests looks there for texts that lack a translation. -->
+    <AssemblyMetadata Include="Sources" Value="$(MSBuildThisFileDirectory)..\..\src" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="Xunit" />
     <ProjectReference Include="..\..\src\Nexus.Core\Nexus.Core.csproj" />
     <ProjectReference Include="..\..\src\Nexus.Windows\Nexus.Windows.csproj" />

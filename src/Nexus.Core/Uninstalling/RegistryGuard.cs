@@ -16,7 +16,7 @@ public static class RegistryGuard
 {
     private static readonly HashSet<string> NeverSoftware = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Microsoft", "Classes", "Policies", "Wow6432Node", "RegisteredApplications", "Clients", "ODBC", "Windows", "WindowsRuntime", "AppDataLow", "Netscape", "Khronos", "OpenSSH", "NEXUS",
+        "Microsoft", "Classes", "Policies", "Wow6432Node", "RegisteredApplications", "Clients", "ODBC", "Windows", "WindowsRuntime", "AppDataLow", "Netscape", "Khronos", "OpenSSH", OwnName.Now, OwnName.Before,
     };
 
     public static bool Allows(Leftover item, RegistryPlaces places) => item.Kind switch
