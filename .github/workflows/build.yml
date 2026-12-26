@@ -63,6 +63,7 @@ jobs:
         with:
           name: next-version
           path: dist/NEXUS-Setup-*.exe
+          retention-days: 1 # nobody should install this one
 
   features:
     needs: [build, build-next]
