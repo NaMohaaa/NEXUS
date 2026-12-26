@@ -56,6 +56,11 @@ if ($Previous) {
     Check 'which opens by itself' (Wait-Until { @((Read-Log) -match 'Started in').Count -gt $starts } 60)
     Check 'and is complete' ((Get-AppVersion) -eq [regex]::Match($Setup, 'NEXUS-Setup-(.+)\.exe$').Groups[1].Value -and -not (Test-Path (Join-Path $app 'nexus-previous'))) (Get-AppVersion)
     Save-Screen 'from-previous'
+    # What the published version wrote until it was closed cannot be changed any more. Shown, but not held against this one.
+    $lines = @(Read-Log)
+    $starting = @(0..($lines.Count - 1) | Where-Object { $lines[$_] -match 'Started in' })[$starts]
+    $script:oldErrors = @($lines[0..($starting - 1)] -match ' ERR ').Count
+    if ($oldErrors) { "note  the published version logged $oldErrors errors before it was replaced" }
 }
 Invoke-Setup 'install'
 $first = Get-AppVersion
@@ -248,7 +253,8 @@ foreach ($part in 'Test-Update', 'Test-ForceUninstall') {
         Start-Sleep 5; Get-Process NEXUS -ErrorAction SilentlyContinue | Stop-Process -Force
     }
 }
-Check 'nothing went wrong in the log' (-not ((Read-Log) -match ' ERR ')) ((Read-Log) -match ' ERR ' -join ' / ')
+$errors = @(@(Read-Log) -match ' ERR ' | Select-Object -Skip ([int]$oldErrors))
+Check 'nothing went wrong in the log' ($errors.Count -eq 0) ($errors -join ' / ')
 Copy-Item $log "$Out\nexus.log"
 if ($script:failed) { throw "$failed checks failed" }
 'Everything works.'
