@@ -217,8 +217,7 @@ public sealed class AppHost
                 ShowMain();
                 var text = L.T("NaRa is still uninstalling apps. If it quits now, the uninstaller that is open goes on by itself, but nothing after it is removed.");
                 if (Downloads.IsBusy) text = L.T("NaRa is still installing apps. If it quits now, the one it is working on may stay incomplete, and the ones after it are not installed.") + "\n\n" + text;
-                // Not a dialog of the window: that would close the one that shows how far it is, and closing that one means "Stop".
-                if (!await Question.AskAsync(_main!.Handle, L.T("Quit NaRa now?"), text, L.T("Quit NaRa"), L.T("Keep uninstalling"), L.IsArabic)) return;
+                if (!await QuestionOnTop.AskAsync(_main!.Content.XamlRoot, L.T("Quit NaRa now?"), text, L.T("Quit NaRa"), L.T("Keep uninstalling"))) return;
             }
             finally { _asking = false; }
         }

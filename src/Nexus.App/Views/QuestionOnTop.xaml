@@ -1,0 +1,36 @@
+<UserControl
+    x:Class="Nexus.App.Views.QuestionOnTop"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    AutomationProperties.IsDialog="True"
+    TabFocusNavigation="Cycle">
+    <!-- Looks like the dialogs, which lie below it. -->
+    <Grid Background="{ThemeResource ContentDialogSmokeFill}">
+        <Border
+            MaxWidth="460"
+            Margin="24"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Background="{ThemeResource ContentDialogBackground}"
+            BorderBrush="{ThemeResource ContentDialogBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="14">
+            <StackPanel>
+                <StackPanel Padding="24" Background="{ThemeResource ContentDialogTopOverlay}" CornerRadius="14,14,0,0" Spacing="12">
+                    <TextBlock x:Name="Asked" AutomationProperties.HeadingLevel="Level1" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto">
+                        <TextBlock x:Name="Said" Style="{StaticResource NxBody}" TextWrapping="Wrap" />
+                    </ScrollViewer>
+                </StackPanel>
+                <Grid Padding="24" ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition />
+                        <ColumnDefinition />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="Yes" HorizontalAlignment="Stretch" />
+                    <Button x:Name="No" Grid.Column="1" HorizontalAlignment="Stretch" Style="{ThemeResource AccentButtonStyle}" />
+                </Grid>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>
