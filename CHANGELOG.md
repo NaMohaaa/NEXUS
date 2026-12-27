@@ -2,12 +2,17 @@
 
 NaRa shows the part about a new version before it updates. Write for people who use it, not for people who build it.
 
-## 1.3.0
+## 1.3.1
 
 - **Uninstall several apps at once.** New in the sidebar, below *PC diary*: tick the apps you no longer need, then *Uninstall* or *Burn* them in one go. NaRa asks once and runs their uninstallers one after the other. *Burn* then shows what all of them left behind, in one list
 - **Real icons.** The apps in *Get apps* and *Packs* have their own icons instead of letters. They come with NaRa, so nothing more goes online
+- **A warmer home page.** It begins with a row of purple flames and says in words how hard your PC works. Apps light up in the color of their icon when you point at them, and *Fire purple* is a new accent color
 - **Lighter in long use.** NaRa needed more and more memory the more pages you opened. Now it gives most of that back
+- **Safer uninstalling.** NaRa checks more carefully what belongs to an app, leaves folders alone that other apps use, and asks before it closes while apps are being uninstalled
+- **Safer updates and imports.** An update never cuts off an installation or an uninstallation. What a file from somebody else would start is shown exactly as it will be kept
 - Fixed: the fire on the desktop could disappear with *Show desktop* (**Win+D**)
+- Fixed: one entry that Windows does not let NaRa read could hide other installed apps
+- Fixed: a new pack could stay hidden while something was typed in the search box
 
 ## 1.2.0
 

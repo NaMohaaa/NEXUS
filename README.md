@@ -13,7 +13,7 @@ In English and Arabic. *NaRa was called NEXUS up to version 1.1.0.*
 - **Get apps and packs.** Set up a new PC in one go: choose Discord, Steam, Chrome and others from one page, or a whole pack, and share your own pack as a file.
 - **PC diary.** Something stopped working since yesterday? See day by day what was added, updated or removed, and what now starts with Windows.
 - **Burn it.** Uninstalls an app together with what it leaves behind, while its icon burns to ash. Or tick several and be rid of them in one go.
-- **Living fire.** The flame is calm while your PC rests and wild while it works hard. It can burn on your desktop too.
+- **Living fire.** The flames on the home page are calm while your PC rests and wild while it works hard. One can burn on your desktop too.
 
 ![Packs of apps to install in one go](docs/images/packs.png)
 
