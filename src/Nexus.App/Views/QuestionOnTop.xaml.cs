@@ -2,6 +2,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Windows.System;
 
 namespace Nexus.App.Views;
@@ -38,6 +40,24 @@ public sealed partial class QuestionOnTop : UserControl
             e.Handled = true;
         };
         Loaded += (_, _) => No.Focus(FocusState.Programmatic);
+        LosingFocus += OnLosingFocus;
+    }
+
+    /// <summary>
+    /// A dialog that closes gives the keyboard back to where it came from, even when that lies behind the question. It stays here until
+    /// there is an answer. Another window may have it, of course: then there is no new element.
+    /// </summary>
+    private void OnLosingFocus(UIElement sender, LosingFocusEventArgs e)
+    {
+        if (_answer.Task.IsCompleted || e.NewFocusedElement is null || IsInside(e.NewFocusedElement)) return;
+        if (!e.TryCancel()) e.TrySetNewFocusedElement(No);
+    }
+
+    private bool IsInside(DependencyObject? element)
+    {
+        for (; element is not null; element = VisualTreeHelper.GetParent(element))
+            if (element == this) return true;
+        return false;
     }
 
     /// <summary>Not to do it is the first choice.</summary>

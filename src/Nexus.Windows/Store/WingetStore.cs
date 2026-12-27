@@ -39,14 +39,34 @@ public sealed class WingetStore : IAppStore
         try
         {
             if (_catalog is not null && Environment.TickCount64 - _connectedAt < Fresh.TotalMilliseconds) return StoreState.Ready;
-            return await Task.Run(ConnectAsync, ct).ConfigureAwait(false);
+            var state = await Task.Run(ConnectAsync, ct).ConfigureAwait(false);
+            // Also when nobody waits for the answer any more: the next question would suffer from it.
+            if (state == StoreState.Offline) await Task.Run(LetGo).ConfigureAwait(false);
+            return state;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Log.Warn("WinGet", ex);
+            (_catalog, _manager) = (null, null);
             return ex.HResult switch { ClassNotRegistered => StoreState.Missing, NoInterface => StoreState.Outdated, ByPolicy => StoreState.Blocked, _ => StoreState.Offline };
         }
         finally { _opening.Release(); }
+    }
+
+    /// <summary>
+    /// The process of WinGet remembers what it could not reach for as long as anybody holds on to it, also when the internet is back.
+    /// Without anybody it ends, and the next question gets a new one.
+    /// </summary>
+    private void LetGo()
+    {
+        (_catalog, _manager) = (null, null);
+        _packages.Clear();
+        // What was asked holds on to the answers, so one round is not enough.
+        for (var i = 0; i < 2; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
     }
 
     private async Task<StoreState> ConnectAsync()
