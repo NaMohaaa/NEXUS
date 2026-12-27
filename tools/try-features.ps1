@@ -233,7 +233,10 @@ New-Item -ItemType Junction -Path "$($broken.Folder)\recordings" -Value $songs |
 $script:neighbour = New-SampleApp 'Sample Drums Editor' "$env:LOCALAPPDATA\Programs\Sample Drums Editor" 'HKCU'
 Start-Process $broken.Program
 
+$begun = Get-Date
 Open-ForceUninstall $tidy
+# Something new for the new app, even if it is only the note that it has no icon.
+Check 'icons are still being made' (Wait-Until { Get-ChildItem "$data\icons" | Where-Object LastWriteTime -gt $begun } 30) "$(@(Get-ChildItem "$data\icons").Count) files"
 Check 'it asks first' (Test-Text 'Uninstall Sample Notes[?]')
 Save-Screen 'uninstall-SampleNotes-2-ask'
 Invoke-Element 'Uninstall'
