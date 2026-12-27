@@ -355,13 +355,23 @@ function Test-ProgramStays {
 
 # ---- Quitting meanwhile --------------------------------------------------------------------------
 
+function Test-Menu { $null -ne (Get-Process NaRa -ErrorAction SilentlyContinue | ForEach-Object { [Native.Win]::WindowsOf($_.Id) } | Where-Object { [Native.Win]::ClassOf($_) -eq '#32768' }) }
 # What Windows sends for a right click on the icon next to the clock. Where that icon is differs from Windows to Windows.
-function Open-TrayMenu {
+function Send-TrayClick {
     foreach ($p in Get-Process NaRa -ErrorAction SilentlyContinue) {
         foreach ($window in [Native.Win]::WindowsOf($p.Id)) {
             if ([Native.Win]::ClassOf($window) -like 'NaRa.MessageWindow.*') { [void][Native.Win]::PostMessage($window, 0x8001, [IntPtr](300 * 65536 + 300), [IntPtr](65536 + 0x7B)) }
         }
     }
+}
+function Open-TrayMenu {
+    Send-TrayClick
+    if (Wait-Until { Test-Menu } 3) { return }
+    # Older ones only know where an icon is while it can be seen. So the place for the hidden ones is opened first, as a user has to.
+    $more = [Native.Win]::Inside([Native.Win]::Inside([Native.Win]::Inside([IntPtr]::Zero, 'Shell_TrayWnd'), 'TrayNotifyWnd'), 'Button')
+    if ($more -ne [IntPtr]::Zero) { [void][Native.Win]::PostMessage($more, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep 1; Save-Screen 'quit-3-hidden-icons' }
+    Send-TrayClick
+    [void](Wait-Until { Test-Menu } 5)
 }
 # A menu of Windows is no part of the window, so it is used with its keys. They go to NaRa alone.
 function Select-LastInMenu {
