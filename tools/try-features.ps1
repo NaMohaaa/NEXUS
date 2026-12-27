@@ -19,7 +19,9 @@ function Find-Element([string]$name, $type) {
     foreach ($id in $ids) {
         $own = New-Object System.Windows.Automation.PropertyCondition $ae::ProcessIdProperty, $id
         $kind = New-Object System.Windows.Automation.PropertyCondition $ae::ControlTypeProperty, $type
-        foreach ($window in $ae::RootElement.FindAll('Children', $own)) {
+        # A question of its own belongs to the window it lies on, and is not found among those of the desktop.
+        $asking = @([Native.Win]::WindowsOf($id) | Where-Object { [Native.Win]::ClassOf($_) -eq '#32770' } | ForEach-Object { $ae::FromHandle($_) })
+        foreach ($window in @($ae::RootElement.FindAll('Children', $own)) + $asking) {
             foreach ($e in $window.FindAll('Descendants', $kind)) { if ($e.Current.Name -like $name) { return $e } }
         }
     }
@@ -211,6 +213,11 @@ function Test-Gone($sample) {
     Check 'its folder is in the Recycle Bin' ($bin -contains (Split-Path $sample.Folder -Leaf)) ($bin -join ', ')
 }
 
+# Like "Restore" there.
+function Restore-FromBin([string]$name) {
+    foreach ($item in @((New-Object -ComObject Shell.Application).Namespace(10).Items())) { if ($item.Name -like "$name*" -and $item.Name -notlike '*Editor*') { $item.InvokeVerb('undelete') } }
+}
+
 function Test-ForceUninstall {
 # For everybody, with an uninstaller that only takes the program itself along.
 $tidy = New-SampleApp 'Sample Notes' "$env:ProgramFiles\Sample Notes" 'HKLM' @"
@@ -221,6 +228,10 @@ $tidy = New-SampleApp 'Sample Notes' "$env:ProgramFiles\Sample Notes" 'HKLM' @"
 $broken = New-SampleApp 'Sample Drums' "$env:LOCALAPPDATA\Programs\Sample Drums" 'HKCU'
 $userData = Join-Path $env:APPDATA 'Sample Drums'
 New-Item -ItemType Directory -Force $userData | Out-Null; Set-Content "$userData\songs.txt" 'my songs'
+# A door from the program folder to files of the user. Only the door may go.
+$songs = Join-Path $env:USERPROFILE 'My recordings'
+New-Item -ItemType Directory -Force $songs | Out-Null; Set-Content "$songs\first.txt" 'my first recording'
+New-Item -ItemType Junction -Path "$($broken.Folder)\recordings" -Value $songs | Out-Null
 $script:neighbour = New-SampleApp 'Sample Drums Editor' "$env:LOCALAPPDATA\Programs\Sample Drums Editor" 'HKCU'
 Start-Process $broken.Program
 
@@ -255,12 +266,18 @@ Save-Screen 'uninstall-SampleDrums-5-report'
 Check 'the program was closed' ($null -eq (Get-Process SampleDrums -ErrorAction SilentlyContinue))
 Test-Gone $broken
 Check 'its data was left alone' (Test-Path "$userData\songs.txt")
+Check 'and what a link in its folder leads to' ((Get-Content "$songs\first.txt" -ErrorAction SilentlyContinue) -eq 'my first recording')
 Check 'so was its neighbour' ((Test-Path $neighbour.Program) -and (Test-Path $neighbour.Shortcut) -and (Test-Path $neighbour.Key))
 
 # What NaRa saved must bring the entries back.
 $saved = @(Get-ChildItem $backup -Recurse -Filter *.reg)
 foreach ($file in $saved) { Start-Process reg.exe "import `"$($file.FullName)`"" -WindowStyle Hidden -Wait }
 Check 'the saved entries can be put back' ((Test-Path $broken.Key) -and (Get-ItemProperty $broken.Key).DisplayName -eq 'Sample Drums')
+Restore-FromBin 'Sample Drums'
+Check 'the folder and the shortcut come back from the Recycle Bin' (Wait-Until { (Test-Path $broken.Program) -and (Test-Path $broken.Shortcut) } 20)
+$again = Start-Process $broken.Program -PassThru
+Check 'and the program starts as before' (Wait-Until { $again.Refresh(); $again.MainWindowTitle -eq 'Sample Drums window' } 20) $again.MainWindowTitle
+Stop-Process $again -Force
 [System.Windows.Forms.SendKeys]::SendWait('{ESC}') # closes the report
 Start-Sleep 2
 
@@ -313,6 +330,26 @@ function Test-UninstallMany([string]$hive = 'HKLM', [string]$root = $env:Program
     [System.Windows.Forms.SendKeys]::SendWait('{ESC}') # closes the report
     Start-Sleep 2
     Check 'nothing is chosen any more but what stayed' ($null -eq (Find-Element 'Burn 4 apps' $ct::Button))
+}
+
+# Its uninstaller takes it off the list of Windows and leaves the program, like one that finds it running.
+function Test-ProgramStays {
+    $flute = New-SampleApp 'Sample Flute' "$env:LOCALAPPDATA\Programs\Sample Flute" 'HKCU' @"
+        Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\SampleFlute", false);
+"@
+    $viola = New-SampleApp 'Sample Viola' "$env:LOCALAPPDATA\Programs\Sample Viola" 'HKCU' @"
+        File.Delete(Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "SampleViola.exe"));
+        Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\SampleViola", false);
+"@
+    Select-Apps $flute, $viola
+    Invoke-Element 'Uninstall 2 apps'
+    Check 'it asks first' (Test-Text 'Uninstall 2 apps[?]')
+    Invoke-Element 'Uninstall'
+    Check 'only one of them counts as gone' (Test-Text '1 of 2 apps are gone' 60)
+    Check 'and the other one is named' (Test-Text 'Windows no longer lists it, but its program is still there')
+    Save-Screen 'stays-1-report'
+    Check 'nothing else was removed' ((Test-Path $flute.Program) -and (Test-Path $flute.Shortcut) -and (Test-Path $viola.Folder))
+    [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 2
 }
 
 # ---- Quitting meanwhile --------------------------------------------------------------------------
@@ -385,10 +422,10 @@ function Test-Quitting {
     Check 'closing the window asks first' (Test-Asks)
     Save-Screen 'quit-1-window'
     Start-Sleep 1; Close-Main; Start-Sleep 2 # impatient people
-    Invoke-Element 'No'
+    Invoke-Element 'Keep uninstalling'
     Check 'and only once' (Wait-Until { $null -eq (Find-Element 'NaRa is still uninstalling apps.*' $ct::Text) } 10)
     Start-Sleep 2
-    Check '"No" keeps NaRa' (Test-Runs)
+    Check '"Keep uninstalling" keeps NaRa' (Test-Runs)
     Check 'and the uninstalling' ((Get-Process unins -ErrorAction SilentlyContinue) -and (Test-Text '1 of 2: Sample Harp' 10))
     Save-Screen 'quit-2-goes-on'
 
@@ -396,8 +433,8 @@ function Test-Quitting {
     Invoke-Element 'Quit NaRa' $ct::MenuItem
     Check 'the menu next to the clock asks too' (Test-Asks)
     Save-Screen 'quit-4-ask-again'
-    Invoke-Element 'Yes'
-    Check '"Yes" quits' (Wait-Until { -not (Test-Runs) } 20)
+    Invoke-Element 'Quit NaRa'
+    Check '"Quit NaRa" quits' (Wait-Until { -not (Test-Runs) } 20)
     Check 'the open uninstaller stays' ($null -ne (Get-Process unins -ErrorAction SilentlyContinue))
     New-Item $go -ItemType File | Out-Null
     Check 'and finishes by itself' (Wait-Until { -not (Test-Path $harp.Key) } 20)
@@ -408,8 +445,10 @@ function Test-Quitting {
 
     # Afterwards NaRa starts as always. The setup of a new version comes while the last app is being uninstalled: it never waits for an answer.
     Select-Apps @($horn)
-    Invoke-Element 'Burn 1 app'; Invoke-Element 'Burn'
-    Check 'the other one can be burned later' (Test-Text 'Follow the steps in its window.' 40)
+    Search-App $harp.Name; Start-Sleep 1
+    Check 'the one that went is no longer listed' ($null -eq (Find-Element "Choose $($harp.Name)" $ct::CheckBox))
+    Invoke-Element 'Burn 1 app'; Invoke-Element 'Uninstall'
+    Check 'the other one can be burned later' (Test-Text 'Follow the steps in its window. NaRa notices when it is done.' 40)
     $p = Start-Process $Setup "/SILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1 `"/DIR=$app`"" -PassThru; $null = $p.Handle
     $ended = $p.WaitForExit(120000)
     Check 'the setup does not wait for an answer' ($ended -and $p.ExitCode -eq 0) "ended $ended, exit $($p.ExitCode)"
@@ -536,7 +575,7 @@ function Test-Diary {
     Save-Screen 'diary-2-removed'
 }
 
-foreach ($part in 'Test-Update', 'Test-GetApps', 'Test-Packs', 'Test-ForceUninstall', 'Test-UninstallMany', 'Test-Quitting', 'Test-Diary') {
+foreach ($part in 'Test-Update', 'Test-GetApps', 'Test-Packs', 'Test-ForceUninstall', 'Test-UninstallMany', 'Test-ProgramStays', 'Test-Quitting', 'Test-Diary') {
     "---- $part"
     try { & $part }
     catch {

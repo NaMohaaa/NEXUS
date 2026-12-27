@@ -65,6 +65,7 @@ public static class UninstallManyDialog
             changed = IsWorking = true;
             await RunAsync(host, root, uninstaller, lines, burn);
             if (burn) await RemoveLeftoversAsync(host, root, uninstaller, lines);
+            await LookAgainAsync(lines);
             IsWorking = false;
             await ReportAsync(host, root, lines, burn);
         }
@@ -86,6 +87,8 @@ public static class UninstallManyDialog
         /// <summary>Its turn has not come, and will not if the user stopped.</summary>
         Untouched,
         Gone,
+        /// <summary>Windows no longer lists it, but it can still be started.</summary>
+        ProgramStays,
         /// <summary>It has no uninstaller, or nothing on this PC tells whether it worked.</summary>
         Unknown,
         StillThere,
@@ -291,6 +294,7 @@ public static class UninstallManyDialog
     private static string Say(Line line, bool burn) => line.Outcome switch
     {
         Outcome.Gone => L.T("Uninstalled"),
+        Outcome.ProgramStays => L.T("Windows no longer lists it, but its program is still there"),
         Outcome.Unknown => burn ? L.T("NaRa looks for its files afterwards") : L.T("NaRa can't tell whether it is gone"),
         Outcome.StillThere => L.T("Still installed: its uninstaller was cancelled or didn't finish"),
         Outcome.Failed => line.Error ?? L.T("Its uninstaller didn't start"),
@@ -319,7 +323,7 @@ public static class UninstallManyDialog
             {
                 var left = await uninstaller.LeftoversAsync(line.Plan);
                 // Two apps of one maker can share a folder of settings. It is offered once.
-                line.WasThere = line.Plan is { IsHosted: false, Program: { } program } && Path.Exists(program);
+                line.WasThere = IsProgramThere(line.Plan);
                 line.Left = left with { Items = [.. left.Items.Where(i => !seen.Exists(s => s.SameThing(i)))] };
                 seen.AddRange(line.Left.Items);
             }
@@ -343,6 +347,14 @@ public static class UninstallManyDialog
             }
             return true;
         }
+    }
+
+    /// <summary>The last files may go a little after the entry does.</summary>
+    private static async Task LookAgainAsync(List<Line> lines)
+    {
+        List<Line> Doubtful() => [.. lines.Where(l => l.Outcome == Outcome.Gone && l.Plan.Command is not null && IsProgramThere(l.Plan))];
+        for (var i = 0; i < 12 && Doubtful().Count > 0; i++) await Task.Delay(250);
+        foreach (var line in Doubtful()) line.Outcome = Outcome.ProgramStays;
     }
 
     // ---- 4. Report -------------------------------------------------------------------------------

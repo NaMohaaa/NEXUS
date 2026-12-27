@@ -142,8 +142,8 @@ public sealed class ForceUninstaller
             done[file] = new RemovedItem(file, recycled.Failed.TryGetValue(file.Path, out var why) ? why : Disk.IsGoneForGood(file.Path) ? null : "Windows did not allow it", recycled.Removed.GetValueOrDefault(file.Path));
 
         var entries = chosen.Where(i => i.IsRegistry && !done.ContainsKey(i)).ToList();
-        // The folder stayed, so the program still needs its entries, and Windows the record to uninstall it another day.
-        if (done.Values.Any(d => d is { Item.Kind: LeftoverKind.InstallFolder, Error: not null }))
+        // The folder or the only file stayed, so the program still needs its entries, and Windows the record to uninstall it another day.
+        if (done.Values.Any(d => d is { Item.Kind: LeftoverKind.InstallFolder or LeftoverKind.ProgramFile, Error: not null }))
             foreach (var record in entries.Where(e => e.Kind != LeftoverKind.SoftwareKey).ToList())
             {
                 done[record] = new RemovedItem(record, "it is kept because the program's folder is still there");
@@ -156,8 +156,18 @@ public sealed class ForceUninstaller
         foreach (var item in done.Values) Log.Info($"Uninstall {plan.Name}: {item.Item.Kind} {item.Item.Path} {item.Item.ValueName} {(item.Error is null ? "removed" : "kept: " + item.Error)}");
         var home = done.Values.FirstOrDefault(d => d is { Item.Kind: LeftoverKind.InstallFolder, Error: null })?.Item.Path;
         // The reasons are English up to here, for the log.
-        return new RemovalReport([.. chosen.Select(i => done[i] is { Error: { } error } kept ? kept with { Error = L.T(error) } : done[i])], backup is not null && Directory.Exists(backup) ? backup : null, home is null ? [] : Mentions.Of(home));
+        return new RemovalReport([.. chosen.Select(i => done[i] is { Error: { } error } kept ? kept with { Error = L.T(error) } : done[i])], HasSaved(backup, done.Values) ? backup : null, home is null ? [] : Mentions.Of(home));
     });
+
+    /// <summary>Something was saved if an entry could go. Without that there may be an empty folder, which nobody needs.</summary>
+    private static bool HasSaved(string? backup, IEnumerable<RemovedItem> done)
+    {
+        if (backup is null || !Directory.Exists(backup)) return false;
+        if (done.Any(d => d is { Item.IsRegistry: true, Error: null })) return true;
+        try { Directory.Delete(backup); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // something is in it
+        return false;
+    }
 
     private string? Check(Leftover item, UninstallPlan plan)
     {

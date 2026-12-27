@@ -48,6 +48,20 @@ public sealed class WindowIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void When_only_this_program_has_to_end_it_quits_and_still_hears_of_a_real_sign_out()
+    {
+        int endings = 0, requests = 0;
+        var window = _ui.Run(() => new MessageWindow());
+        window.SessionEnding += () => endings++;
+        window.CloseRequested += () => requests++;
+        UiThread.SendMessageW(window.Handle, WM_ENDSESSION, 1, 1);
+        Assert.Equal((1, 1), (endings, requests));
+        UiThread.SendMessageW(window.Handle, WM_ENDSESSION, 1, 0);
+        Assert.Equal((2, 1), (endings, requests));
+        _ui.Run(window.Dispose);
+    }
+
+    [Fact]
     public void A_close_request_does_not_destroy_the_window()
     {
         var requests = 0;

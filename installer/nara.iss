@@ -271,7 +271,7 @@ var
 begin
   if IsRunning(Exe) then Exec(Exe, '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
   I := 0;
-  while IsRunning(Exe) and (I < 40) do
+  while IsRunning(Exe) and (I < 120) do
   begin
     Sleep(250);
     I := I + 1;
@@ -369,10 +369,10 @@ var
 begin
   if IsDone then Exit;
   if IsAside then BringOldVersionBack();
-  { NaRa sees by itself that it is still the old version, and says so. }
+  { NaRa sees by itself that it is still the old version, and says so. Also when it took too long: by now it may have quit after all. }
   Exe := Folder + 'NaRa.exe';
   if FileExists(Folder + 'NEXUS.exe') then Exe := Folder + 'NEXUS.exe';
-  if IsUpdate() and IsStopped and FileExists(Exe) then
+  if IsUpdate() and (Folder <> '') and FileExists(Exe) then
     Exec(Exe, '--updated', '', SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
@@ -411,6 +411,8 @@ begin
   if CurUninstallStep = usUninstall then
   begin
     RegDeleteValue(HKEY_CURRENT_USER, RunKey, 'NaRa');
+    { Or a "no" from the Task Manager would still count for the next installation. }
+    RegDeleteValue(HKEY_CURRENT_USER, ApprovedKey, 'NaRa');
     ForgetPacks();
   end;
   if CurUninstallStep <> usPostUninstall then Exit;

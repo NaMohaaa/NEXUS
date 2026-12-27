@@ -118,6 +118,7 @@ public static class ForceUninstallDialog
     private static async Task RemoveStoreAppAsync(XamlRoot root, UninstallPlan plan, Show show)
     {
         var error = await Busy(root, L.T("Uninstalling {0}…", plan.Name), Task.Run(() => ForceUninstaller.RemoveStoreAppAsync(plan)), show.Icon);
+        IsWorking = false;
         if (error is not null)
         {
             await Tell(root, L.T("{0} was not uninstalled", plan.Name), error);
@@ -175,7 +176,8 @@ public static class ForceUninstallDialog
         var left = await Busy(root, L.T("Looking for what {0} left behind…", plan.Name), uninstaller.LeftoversAsync(plan));
         if (left.Items.Count == 0)
         {
-            var clean = !await uninstaller.IsStillInstalledAsync(plan) && plan.Command is not null;
+            IsWorking = false;
+            var clean = plan.Command is not null && !await uninstaller.IsStillInstalledAsync(plan) && !IsProgramThere(plan);
             var nothing = Panel();
             if (clean) nothing.Children.Add(Ash(show, L.T("{0} is uninstalled, and NaRa found nothing it left behind.", plan.Name), []));
             else nothing.Children.Add(Dialogs.Text(L.T("NaRa found nothing that certainly belongs to {0} alone, so it removed nothing.", plan.Name)));
@@ -193,6 +195,9 @@ public static class ForceUninstallDialog
         await ReportAsync(host, root, plan, report, gone ? show : null);
     }
 
+    /// <summary>An uninstaller can take its entry from the list of Windows and still leave the program, such as when it is running.</summary>
+    internal static bool IsProgramThere(UninstallPlan plan) => plan is { IsHosted: false, PackageFamily: null, Program: { } program } && Path.Exists(program);
+
     /// <returns>Whether nothing runs any more from what is about to be removed.</returns>
     internal static async Task<bool> CloseProgramsAsync(XamlRoot root, ForceUninstaller uninstaller, IReadOnlyList<Leftover> chosen)
     {
@@ -204,6 +209,7 @@ public static class ForceUninstallDialog
             var stubborn = await Busy(root, L.T("Closing programs…"), uninstaller.CloseAsync(chosen));
             if (stubborn.Count > 0)
             {
+                IsWorking = false;
                 await Tell(root, L.T("Nothing was removed"), L.T("{0} could not be closed. Restart Windows, then choose “Burn it (force uninstall)” again.", Listed([.. stubborn.Select(r => r.Name).Distinct(StringComparer.OrdinalIgnoreCase)])));
                 return false;
             }

@@ -119,7 +119,13 @@ public sealed class MessageWindow : IDisposable
                 return 1;
             case WM_ENDSESSION:
                 // wParam is 0 when another program stopped the shutdown after all.
-                if (wParam != 0 && !_ending)
+                const nint onlyThisProgram = 1; // such as when the setup of something else needs a file that NaRa uses
+                if (wParam != 0 && (lParam & onlyThisProgram) != 0)
+                {
+                    SessionEnding?.Invoke();
+                    CloseRequested?.Invoke();
+                }
+                else if (wParam != 0 && !_ending)
                 {
                     _ending = true;
                     SessionEnding?.Invoke();
