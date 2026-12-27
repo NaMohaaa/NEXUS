@@ -12,14 +12,17 @@ internal sealed class FakePc : IPcView
     public readonly Dictionary<string, string> Real = new(StringComparer.OrdinalIgnoreCase);
     public readonly Dictionary<string, string> Long = new(StringComparer.OrdinalIgnoreCase);
     public readonly HashSet<string> Links = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Folders that cannot be listed.</summary>
+    public readonly HashSet<string> Closed = new(StringComparer.OrdinalIgnoreCase);
     public string FixedDrives { get; set; } = "CD";
 
     public bool Exists(string path) => Paths.Any(p => PathRules.SamePath(p, path) || PathRules.IsUnder(p, path));
+    public bool IsFile(string path) => Paths.Contains(path) && !Paths.Any(p => PathRules.IsUnder(p, path));
     public bool IsOnFixedDrive(string path) => FixedDrives.Contains(char.ToUpperInvariant(path[0]));
     public string LongPath(string path) => Long.FirstOrDefault(l => path.StartsWith(l.Key, StringComparison.OrdinalIgnoreCase)) is { Key: { } key, Value: var value } ? value + path[key.Length..] : path;
     public string? RealPath(string path) => Real.TryGetValue(path, out var real) ? real : path;
     public bool HasLink(string path) => Links.Any(l => PathRules.SamePath(l, path) || PathRules.IsUnder(path, l));
-    public IReadOnlyList<string> Folders(string path) => Children(Paths, path, foldersOnly: true);
+    public IReadOnlyList<string>? Folders(string path) => Closed.Contains(path) ? null : Children(Paths, path, foldersOnly: true);
     public IReadOnlyList<string> SubKeys(string key) => Children(Keys, key, foldersOnly: false);
 
     private static List<string> Children(IEnumerable<string> all, string parent, bool foldersOnly) =>
@@ -127,6 +130,8 @@ public sealed class PathGuardTests
     [Fact]
     public void A_program_file_may_be_personal_but_not_part_of_windows()
     {
+        Assert.NotNull(PathGuard.RefuseProgramFile(@"C:\Users\me\Desktop\tool.exe", UninstallWorld.Places, _pc));
+        _pc.Paths.UnionWith([@"C:\Users\me\Desktop\tool.exe", @"C:\Windows\notepad.exe", @"C:\Users\other\Desktop\tool.exe"]);
         Assert.Null(PathGuard.RefuseProgramFile(@"C:\Users\me\Desktop\tool.exe", UninstallWorld.Places, _pc));
         Assert.NotNull(PathGuard.Refuse(@"C:\Users\me\Desktop\tool.exe", UninstallWorld.Places, _pc));
         Assert.NotNull(PathGuard.RefuseProgramFile(@"C:\Windows\notepad.exe", UninstallWorld.Places, _pc));
@@ -182,7 +187,16 @@ public sealed class UninstallCommandTests
 
     [Theory]
     [InlineData(null), InlineData(""), InlineData(@"C:\Gone\u.exe /S"), InlineData("\"C:\\App\\u.exe"), InlineData("u.exe"), InlineData(@"..\u.exe"), InlineData(@"\\server\u.exe"), InlineData("msiexec.exe /I setup.msi"), InlineData("MsiExec.exe"), InlineData("C:\\App\\u.exe\n/x"), InlineData("steam://uninstall/1 & calc")]
+    [InlineData("file:///C:/Downloads/tool.exe"), InlineData("https://example.com/uninstall"), InlineData("unknown://uninstall/1")] // only launchers are known to uninstall something
     public void What_cannot_be_started_safely_is_no_uninstaller(string? text) => Assert.Null(UninstallCommand.Parse(text, System32, Files.Contains));
+
+    [Fact]
+    public void Endless_commands_are_none()
+    {
+        var text = "\"C:\\App\\u.exe\" " + new string('x', 40_000);
+        Assert.Null(UninstallCommand.Parse(text, System32, Files.Contains));
+        Assert.Null(UninstallCommand.ProgramOf(text));
+    }
 
     [Fact]
     public void Addresses_stay_as_they_are() => Assert.Equal(new UninstallCommand("steam://uninstall/440", IsAddress: true), UninstallCommand.Parse("steam://uninstall/440", System32, Files.Contains));

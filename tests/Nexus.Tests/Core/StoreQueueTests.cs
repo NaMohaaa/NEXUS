@@ -82,6 +82,21 @@ public sealed class StoreQueueTests
     }
 
     [Fact]
+    public async Task An_app_can_be_added_again_right_after_it_was_cancelled()
+    {
+        var first = Add("a");
+        var install = await _store.Next();
+        _queue.Cancel(first);
+        _queue.Cancel(first); // twice does no harm
+        var second = Add("a");
+        Assert.NotSame(first, second);
+        install.End();
+        (await _store.Next()).End();
+        Assert.Equal([first, second], await Finished());
+        Assert.Equal(StoreJobState.Done, second.State);
+    }
+
+    [Fact]
     public async Task Cancelling_a_download_goes_on_with_the_next()
     {
         StoreJob a = Add("a"), b = Add("b");

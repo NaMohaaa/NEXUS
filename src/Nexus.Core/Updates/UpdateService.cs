@@ -68,7 +68,7 @@ public sealed class UpdateService(NexusPaths paths, Version current, HttpMessage
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
             using var response = await Http.SendAsync(request, ct).ConfigureAwait(false);
             // No release, or a repository that is not public yet.
-            if (response.StatusCode == HttpStatusCode.NotFound) { ForgetKnown(); return null; }
+            if (response.StatusCode == HttpStatusCode.NotFound) { _confirmed = null; ForgetKnown(); return null; }
             if (Problem(response.StatusCode) is { } problem) throw new UpdateException(problem, Status(response));
 
             var json = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
@@ -139,6 +139,8 @@ public sealed class UpdateService(NexusPaths paths, Version current, HttpMessage
 
     public async Task<FileStream> OpenSetupAsync(UpdateInfo update, CancellationToken ct = default)
     {
+        // Even if it lies there complete: what GitHub did not confirm in this session, or has taken back since, is not started.
+        if (!IsSame(_confirmed, update)) throw new UpdateException(Replaced) { IsOutdated = true };
         FileStream? file = null;
         try
         {

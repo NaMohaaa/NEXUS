@@ -5,13 +5,16 @@ namespace Nexus.Core.Uninstalling;
 /// <summary>An uninstall command taken apart into what the shell needs: a program and its arguments, or an address.</summary>
 public sealed partial record UninstallCommand(string Target, string? Arguments = null, bool IsAddress = false)
 {
-    /// <summary>Null when the text names no program that is there.</summary>
+    /// <summary>Windows starts nothing longer, and any program can write a record that is.</summary>
+    private const int Longest = 32_767;
+
+    /// <summary>Null when the text names no program that is there, and no known launcher.</summary>
     /// <param name="systemFolder">Where a bare "MsiExec.exe" is taken from, and only from there.</param>
     public static UninstallCommand? Parse(string? text, string systemFolder, Func<string, bool> fileExists)
     {
         text = text?.Trim();
-        if (string.IsNullOrEmpty(text) || text.Any(char.IsControl)) return null;
-        if (Address().IsMatch(text)) return text.Contains(' ') || text.Contains('"') ? null : new UninstallCommand(text, IsAddress: true);
+        if (string.IsNullOrEmpty(text) || text.Length > Longest || text.Any(char.IsControl)) return null;
+        if (Address().IsMatch(text)) return Launcher().IsMatch(text) && !text.Contains(' ') && !text.Contains('"') ? new UninstallCommand(text, IsAddress: true) : null;
         if (Split(text, systemFolder, fileExists) is not var (program, arguments)) return null;
 
         if (Path.GetFileNameWithoutExtension(program).Equals("msiexec", StringComparison.OrdinalIgnoreCase))
@@ -31,7 +34,7 @@ public sealed partial record UninstallCommand(string Target, string? Arguments =
     public static string? ProgramOf(string? text)
     {
         text = text?.Trim();
-        if (string.IsNullOrEmpty(text) || Address().IsMatch(text)) return null;
+        if (string.IsNullOrEmpty(text) || text.Length > Longest || Address().IsMatch(text)) return null;
         var program = text[0] == '"' ? text.IndexOf('"', 1) is > 1 and var end ? text[1..end] : null : Boundaries(text).FirstOrDefault() is { Length: > 0 } first ? first : text;
         return PathGuard.Canonical(program);
     }
@@ -80,6 +83,10 @@ public sealed partial record UninstallCommand(string Target, string? Arguments =
 
     [GeneratedRegex(@"^[a-z][a-z0-9+.\-]+://\S", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Address();
+
+    /// <summary>Programs that install games and other apps, and take them away again. Windows opens other addresses as well, but they lead to a program that was not checked, or to somebody's server.</summary>
+    [GeneratedRegex(@"^(?:steam|com\.epicgames\.launcher|uplay|ubisoft|origin2?|link2ea|battlenet|blizzard|goggalaxy|amazon-games|itch|itchio|heroic|legendary|playnite|rockstar|riotclient|roblox|roblox-player|minecraft|xbox|ms-xbl-[a-z0-9]+|oculus|itunes|bethesdanet|wargaming|gaijin|nxl|gamejolt|humble)://", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Launcher();
 
     [GeneratedRegex(@"\.(?:exe|com|bat|cmd)(?=\s|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ProgramEnd();

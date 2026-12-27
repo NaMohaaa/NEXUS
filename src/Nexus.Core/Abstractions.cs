@@ -1,4 +1,5 @@
 using Nexus.Core.Model;
+using Nexus.Core.Storage;
 
 namespace Nexus.Core;
 
@@ -137,20 +138,18 @@ public interface ILibraryService
 
 /// <summary>Something an import would start, search or read that is not set up like that here.</summary>
 /// <param name="AppId">The app whose tile it changes; null for what the import adds.</param>
-/// <param name="Name">What the file calls it. Whoever made the file chose that name.</param>
+/// <param name="Name">Of the app on this PC, or else what the file calls it: whoever made the file chose that name.</param>
 public sealed record ImportedCommand(string? AppId, string Name, string Command, bool AsAdmin);
 
 /// <summary>Single-file export/import of settings and library, plus automatic daily backups.</summary>
 public interface IBackupService
 {
     void Export(string path);
-    /// <summary>
-    /// What the user should see before an import: a file from someone else can make the tile of a well-known app start anything.
-    /// Validates like <see cref="Import"/> and changes nothing.
-    /// </summary>
-    IReadOnlyList<ImportedCommand> Review(string path);
-    /// <summary>Validates fully before replacing anything, and takes a backup first.</summary>
-    void Import(string path);
+    /// <summary>Checks all of a file, and changes nothing. Throws InvalidDataException with a text for the user when any part is unusable.</summary>
+    /// <param name="entries">The apps found on this PC: the id in the file may be an old one of theirs.</param>
+    ReviewedImport Review(string path, IReadOnlyList<AppEntry> entries);
+    /// <summary>Takes a backup first. If that fails there is no import, because there would be no way back.</summary>
+    void Import(ReviewedImport import);
     void BackupIfDue();
     IReadOnlyList<(string Path, DateTimeOffset When)> ListBackups();
 }

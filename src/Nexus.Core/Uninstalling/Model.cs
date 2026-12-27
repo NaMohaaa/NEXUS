@@ -38,20 +38,27 @@ public sealed record PcFacts
     public IReadOnlyList<ShortcutFact> Shortcuts { get; init; } = [];
 }
 
-/// <summary>The few questions the rules ask the disk and the registry. Read only.</summary>
+/// <summary>
+/// The few questions the rules ask the disk and the registry. Read only. Where Windows gives no answer, for example because access is denied,
+/// the answer has to be the one that makes NaRa offer less; what that is stands with each question.
+/// </summary>
 public interface IPcView
 {
+    /// <summary>In doubt yes: what is not there any more takes its shortcuts and records along.</summary>
     bool Exists(string path);
+    /// <summary>In doubt no.</summary>
+    bool IsFile(string path);
+    /// <summary>In doubt no.</summary>
     bool IsOnFixedDrive(string path);
     /// <summary>The path with 8.3 names such as "PROGRA~1" written out; the same text when there is nothing to write out.</summary>
     string LongPath(string path);
     /// <summary>Where Windows really ends up after following junctions, links and substituted drives; null when that cannot be told.</summary>
     string? RealPath(string path);
-    /// <summary>Whether the path or a folder above it is a link of any kind or exists only in the cloud.</summary>
+    /// <summary>Whether the path or a folder above it is a link of any kind or exists only in the cloud. In doubt yes.</summary>
     bool HasLink(string path);
-    /// <summary>Full paths of the folders directly inside.</summary>
-    IReadOnlyList<string> Folders(string path);
-    /// <summary>Full paths of the keys directly inside.</summary>
+    /// <summary>Full paths of the folders directly inside. Null when they cannot be listed.</summary>
+    IReadOnlyList<string>? Folders(string path);
+    /// <summary>Full paths of the keys directly inside, as far as they can be listed.</summary>
     IReadOnlyList<string> SubKeys(string key);
 }
 

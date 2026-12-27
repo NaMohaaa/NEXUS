@@ -10,9 +10,13 @@ public readonly record struct NameKey(string Base, string? Version, string? Arch
 /// <summary>Cleaning display names and comparing them.</summary>
 public static partial class AppNames
 {
+    /// <summary>Nothing is called like that, and the patterns below would need minutes for a program that calls itself 30,000 dashes.</summary>
+    private const int LongestName = 2000;
+
     /// <summary>Removes what the shell added: " - Shortcut" in the language Windows had at the time, and file extensions.</summary>
     public static string StripDecorations(string raw)
     {
+        if (raw.Length > LongestName) return raw.Trim();
         var name = Whitespace().Replace(raw, " ").Trim();
         name = ShortcutSuffix().Replace(name, "");
         name = ShortcutPrefix().Replace(name, "");
@@ -28,6 +32,7 @@ public static partial class AppNames
     public static string Clean(string raw, bool allVersions = false)
     {
         var name = StripDecorations(raw);
+        if (name.Length > LongestName) return name;
         for (var pass = 0; pass < 4; pass++)
         {
             var next = LanguageSuffix().Replace(name, "");
@@ -43,6 +48,7 @@ public static partial class AppNames
     public static NameKey Key(string name)
     {
         var plain = StripDecorations(name);
+        if (plain.Length > LongestName) return new NameKey(Fold(plain), null, null);
         var bare = Clean(plain, allVersions: true);
         var tail = plain.Length > bare.Length && plain.StartsWith(bare, StringComparison.Ordinal) ? plain[bare.Length..] : "";
         var architecture = ArchitectureTag().Match(tail) is { Success: true } a ? NormalizeArchitecture(a.Value) : null;

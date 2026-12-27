@@ -18,6 +18,12 @@ internal sealed partial class PcView : IPcView
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
     }
 
+    public bool IsFile(string path)
+    {
+        try { return (File.GetAttributes(path) & (FileAttributes.Directory | FileAttributes.Device)) == 0; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
+    }
+
     public bool IsOnFixedDrive(string path)
     {
         try { return new DriveInfo(path[..2]) is { DriveType: DriveType.Fixed, IsReady: true }; }
@@ -59,13 +65,13 @@ internal sealed partial class PcView : IPcView
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return true; }
     }
 
-    public IReadOnlyList<string> Folders(string path)
+    public IReadOnlyList<string>? Folders(string path)
     {
         try
         {
             return [.. new DirectoryInfo(path).EnumerateDirectories("*", new EnumerationOptions { AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true }).Select(d => d.FullName)];
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return []; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
     }
 
     public IReadOnlyList<string> SubKeys(string key)

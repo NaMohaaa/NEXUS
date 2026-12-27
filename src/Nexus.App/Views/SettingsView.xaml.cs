@@ -406,12 +406,13 @@ public sealed partial class SettingsView : UserControl
         try
         {
             var content = new StackPanel { Spacing = 12, Children = { Dialogs.Text(L.T("Your current settings, favorites, collections, packs and edits are replaced by the ones in the file. NaRa backs up the current ones first.")) } };
-            var commands = _host.Backup.Review(path);
+            var import = _host.Backup.Review(path, _host.Catalog.Current.Entries);
+            var commands = import.Commands;
             if (commands.Count > 0) content.Children.Add(CommandList(commands));
             var dialog = Dialogs.Create(XamlRoot, L.T("Import {0}?", Path.GetFileName(path)), content, L.T("Import"));
             if (commands.Count > 0) dialog.DefaultButton = ContentDialogButton.Close;
             if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary) return;
-            _host.Backup.Import(path);
+            _host.Backup.Import(import);
             _host.Library.Reconcile(_host.Catalog.Current.Entries);
             _ = _host.RescanAsync(force: false);
             _host.Post(new Notice(NoticeKind.Success, L.T("Import finished.")));
@@ -424,12 +425,9 @@ public sealed partial class SettingsView : UserControl
     }
 
     /// <summary>All of them, however many: a file that hides one bad command behind many good ones is the case that matters.</summary>
-    private StackPanel CommandList(IReadOnlyList<ImportedCommand> commands)
+    private static StackPanel CommandList(IReadOnlyList<ImportedCommand> commands)
     {
-        // The name this PC knows an app by; the one in the file may be a lie.
-        var names = _host.Catalog.Current.Entries.ToDictionary(x => x.Id, x => x.Name);
-        var lines = commands.Select(c => (Name: c.AppId is null ? c.Name : names.GetValueOrDefault(c.AppId, c.Name), c.Command, c.AsAdmin))
-            .Select(c => c.AsAdmin ? L.T("{0} (as administrator): {1}", c.Name, c.Command) : L.T("{0}: {1}", c.Name, c.Command));
+        var lines = commands.Select(c => c.AsAdmin ? L.T("{0} (as administrator): {1}", c.Name, c.Command) : L.T("{0}: {1}", c.Name, c.Command));
         return new StackPanel
         {
             Spacing = 6,

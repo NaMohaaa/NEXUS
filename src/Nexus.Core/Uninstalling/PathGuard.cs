@@ -21,6 +21,9 @@ public sealed record ProtectedPlaces
     public string? AppData { get; init; }
 
     public IEnumerable<string> All => [.. ProgramRoots, .. DataRoots, .. Shared, .. Sealed, .. Personal, .. new[] { Users, Profile, AppData }.OfType<string>()];
+
+    /// <summary>Such a place, or a folder that has one in it.</summary>
+    public bool Has(string path) => All.Any(p => PathRules.SamePath(p, path) || PathRules.IsUnder(p, path));
 }
 
 /// <summary>
@@ -90,11 +93,11 @@ public static class PathGuard
         return RefuseOnDisk(path!, pc);
     }
 
-    /// <summary>The program file of an app that has no folder of its own. It is exactly what the user pointed at, so it may be in a personal folder.</summary>
+    /// <summary>The program file of an app that has no folder of its own. It is exactly what the user pointed at, so it may be in a personal folder. A folder there would be the user's work, so it is never one.</summary>
     public static string? RefuseProgramFile(string? path, ProtectedPlaces places, IPcView pc)
     {
         if (RefuseText(path, places, []) is { } no) return no;
-        return RefuseOnDisk(path!, pc);
+        return RefuseOnDisk(path!, pc) ?? (pc.IsFile(path!) ? null : Unclear);
     }
 
     public static string? RefuseInstallFolder(string? path, ProtectedPlaces places, IPcView pc) => RefuseInstallFolderName(path, places) ?? RefuseOnDisk(path!, pc);
@@ -124,8 +127,7 @@ public static class PathGuard
         if (IsWindows(path, places) || parts[1] is "windows" or "recovery" or "perflogs" or "boot" || parts.Any(NeverInside.Contains)) return Windows;
         // The library itself. The games below "common" are fine.
         if (parts[^1] is "steamapps" || parts[^1] == "common" && parts[^2] == "steamapps") return SharedFolder;
-        foreach (var place in places.All)
-            if (PathRules.SamePath(place, path) || PathRules.IsUnder(place, path)) return SharedFolder;
+        if (places.Has(path)) return SharedFolder;
         if (places.Sealed.Any(s => PathRules.IsUnder(path, s))) return Windows;
         if (personal.Any(s => PathRules.IsUnder(path, s))) return Yours;
         if (places.Users is { } users && PathRules.IsUnder(path, users))

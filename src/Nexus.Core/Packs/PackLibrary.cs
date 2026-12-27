@@ -6,8 +6,6 @@ namespace Nexus.Core.Packs;
 /// <summary>The user's own packs, in packs.json. The file is read when somebody asks for them, not when NaRa starts.</summary>
 public sealed class PackLibrary : IDisposable
 {
-    private const int MostPacks = 200;
-
     private readonly DocumentStore<PackData> _store;
     private readonly Lock _gate = new();
     private IReadOnlyList<Pack>? _packs;
@@ -42,5 +40,5 @@ public sealed class PackLibrary : IDisposable
     }
 
     private static IReadOnlyList<Pack> Sanitize(IReadOnlyList<Pack>? packs) =>
-        [.. (packs ?? []).Where(p => p is not null && !string.IsNullOrWhiteSpace(p.Id)).DistinctBy(p => p.Id).Take(MostPacks).Select(PackRules.Sanitize)];
+        [.. (packs ?? []).Where(p => p is not null && !string.IsNullOrWhiteSpace(p.Id)).DistinctBy(p => p.Id).Select(PackRules.Sanitize)];
 }

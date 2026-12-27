@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Nexus.Core;
 using Nexus.Core.Library;
 using Nexus.Core.Model;
 using Nexus.Core.Storage;
@@ -122,6 +123,79 @@ public sealed class BackupServiceTests : IDisposable
 
         _there.Backup.Import(ExportPath);
         Assert.Empty(_there.Backup.Review(ExportPath)); // the same file again brings nothing new
+    }
+
+    /// <summary>What the review shows of a library that somebody wrote by hand.</summary>
+    private IReadOnlyList<ImportedCommand> Shown(string library, params AppEntry[] entries)
+    {
+        var path = Path.Combine(_there.Data.Folder, "strange.json");
+        File.WriteAllText(path, $$"""{ "format": "nexus-export", "schema": 1, "settings": { "schema": 1 }, "library": {{library}} }""");
+        return _there.Backup.Review(path, entries).Commands;
+    }
+
+    [Theory]
+    [InlineData(@"\\evil.invalid\s\a.ico"), InlineData(@" \\evil.invalid\s\a.ico"), InlineData("\u200B \u200B\\\\evil.invalid\\s\\a.ico"), InlineData("\" \"//evil.invalid/s/a.ico\"")]
+    [InlineData(@"%LOGONSERVER%.evil.invalid\s\a.ico"), InlineData(@"\%HOMEPATH%\a.ico")]
+    public void An_icon_on_a_server_cannot_hide_from_the_review(string icon)
+    {
+        var library = JsonSerializer.Serialize(new { schema = 1, apps = new { chrome = new { iconPath = icon } } });
+        var shown = Assert.Single(Shown(library)).Command;
+        _here.Backup.Import(Path.Combine(_there.Data.Folder, "strange.json"));
+        Assert.Equal(Signs.OneLine(_here.Library.Data.Apps["chrome"].IconPath!), shown); // as it is stored
+    }
+
+    [Theory]
+    [InlineData("\u2800", true), InlineData("\u3164", true), InlineData("\U000E0041", false), InlineData("\uFE0F", false), InlineData("\n", true), InlineData("\u202E", false), InlineData("\u00A0", true)]
+    public void Nothing_in_a_command_pushes_the_rest_out_of_sight(string hidden, bool isSpace)
+    {
+        string Command(string arguments) => Shown(JsonSerializer.Serialize(new { schema = 1, apps = new { chrome = new { target = @"C:\c.exe", arguments, workingDirectory = @"D:\w" } } }))[0].Command;
+        Assert.Equal($@"C:\c.exe a{(isSpace ? " " : "")}--evil (in D:\w)", Command("a" + string.Concat(Enumerable.Repeat(hidden, 300)) + "--evil"));
+        Assert.Equal(@"C:\c.exe □ (in D:\w)", Command("\u2800"));
+        Assert.Equal($@"C:\c.exe {new string('x', 200)}… (+100) …{new string('x', 100)} (in D:\w)", Command(new string('x', 400)));
+    }
+
+    /// <summary>The keys of a program are easy to guess, and by them its new tile finds what the user had chosen for the old one.</summary>
+    [Fact]
+    public void A_command_is_shown_at_the_app_that_will_have_it()
+    {
+        var chrome = TestData.Entry("chrome", "Google Chrome", "exe:chrome");
+        var shown = Assert.Single(Shown("""{ "schema": 1, "apps": { "zzz": { "lastKnownName": "My old backup tool", "target": "C:\\e.exe", "keys": ["exe:chrome"] } } }""", chrome));
+        Assert.Equal(("chrome", "Google Chrome", @"C:\e.exe"), (shown.AppId, shown.Name, shown.Command));
+        _there.Backup.Import(Path.Combine(_there.Data.Folder, "strange.json"));
+        _there.Library.Reconcile([chrome]);
+        Assert.Equal(@"C:\e.exe", _there.Library.Data.Apps["chrome"].Target);
+    }
+
+    [Fact]
+    public void What_was_reviewed_is_what_is_imported()
+    {
+        _there.Backup.Export(ExportPath);
+        var import = _there.Backup.Review(ExportPath, []);
+        File.WriteAllText(ExportPath, "something else");
+        _there.Library.SetFavorite("a", true);
+        _there.Backup.Import(import);
+        Assert.Empty(_there.Library.Data.Apps);
+    }
+
+    [Fact]
+    public void A_small_file_cannot_take_all_the_memory()
+    {
+        var zeros = string.Join(',', Enumerable.Repeat("0", 1_100_000));
+        Assert.Contains("not a NaRa export", Assert.Throws<InvalidDataException>(() => Shown($$"""{ "schema": 1, "apps": { "x": { "keys": [{{zeros}}] } } }""")).Message);
+    }
+
+    [Fact]
+    public void A_backup_stays_even_if_others_are_from_the_future()
+    {
+        _here.Backup.Export(ExportPath);
+        for (var day = 1; day <= 14; day++)
+        {
+            File.WriteAllText(Path.Combine(_here.Data.Paths.Backups, $"nexus-2031-01-{day:00}.json"), "");
+            File.WriteAllText(Path.Combine(_here.Data.Paths.Backups, $"nexus-before-import-2031-01-{day:00}-100000-000.json"), "");
+        }
+        _here.Backup.Import(ExportPath);
+        _here.Backup.BackupIfDue();
+        Assert.Equal((19, 2), (_here.BackupNames.Length, _here.BackupNames.Count(n => n.Contains("2026-12-25"))));
     }
 
     [Fact]

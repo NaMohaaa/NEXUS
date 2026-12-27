@@ -1,5 +1,6 @@
 using Nexus.Core;
 using Nexus.Core.Model;
+using Nexus.Core.Storage;
 
 namespace Nexus.Tests.CoreServices;
 
@@ -33,6 +34,13 @@ internal sealed class TestData : IDisposable
         try { Directory.Delete(Folder, recursive: true); }
         catch (IOException) { /* a virus scanner still looks at it; the folder is unique, so leaving it is harmless */ }
     }
+}
+
+/// <summary>Without looking at what would be started.</summary>
+internal static class BackupShortcuts
+{
+    public static void Import(this BackupService backup, string path) => backup.Import(backup.Review(path, []));
+    public static IReadOnlyList<ImportedCommand> Review(this BackupService backup, string path) => backup.Review(path, []).Commands;
 }
 
 internal sealed class FixedClock(DateTimeOffset now) : TimeProvider

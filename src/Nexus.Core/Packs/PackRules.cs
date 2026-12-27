@@ -42,7 +42,7 @@ public static class PackRules
         LibraryRules.HexColor(pack.Color) ?? DefaultColor,
         [.. (pack.Apps ?? []).Select(App).OfType<PackApp>().DistinctBy(a => a.StoreId, StringComparer.OrdinalIgnoreCase).Take(MostApps)]);
 
-    /// <summary>One line without invisible signs, some of which turn the direction of writing around. Null if nothing is left.</summary>
+    /// <summary>One line without invisible signs, some of which turn the direction of writing around. Null if nothing is left to see.</summary>
     public static string? Line(string? text, int longest)
     {
         var line = new StringBuilder();
@@ -55,6 +55,6 @@ public static class PackRules
             if (isSpace) line.Append(' ');
             else line.Append(rune.ToString());
         }
-        return line.ToString().TrimEnd() is { Length: > 0 } result ? result : null;
+        return line.ToString().TrimEnd() is var result && Signs.HasAnyToSee(result) ? result : null;
     }
 }

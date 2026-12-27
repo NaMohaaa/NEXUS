@@ -54,8 +54,8 @@ public sealed partial class UninstallPlanner(ProtectedPlaces places, RegistryPla
         if (program is null && SteamId(entry) is null) return plan with { Refusal = L.T("Its location is not clear, so NaRa can't uninstall it.") };
 
         var matches = Matching(entry, program, facts);
-        var visible = matches.Where(r => !r.IsHidden).ToList();
-        if (matches.Any(r => r.NoRemove) || matches.Count > 0 && visible.Count == 0) return plan with { Refusal = L.T("Its maker does not allow it to be uninstalled.") };
+        if (matches.Exists(m => m.Record.NoRemove) || matches.Count > 0 && matches.TrueForAll(m => m.Record.IsHidden)) return plan with { Refusal = L.T("Its maker does not allow it to be uninstalled.") };
+        var visible = matches.Where(m => m.IsIts && !m.Record.IsHidden).Select(m => m.Record).ToList();
         // Several records are fine only when they are the same uninstaller, registered again by an update.
         var records = visible.Count > 0 && visible.TrueForAll(r => SameCommand(r, visible[0])) ? visible : [];
 
@@ -91,25 +91,31 @@ public sealed partial class UninstallPlanner(ProtectedPlaces places, RegistryPla
         };
     }
 
-    /// <summary>The records that are certainly about this app: they point at its program or into its folder. A similar name proves nothing.</summary>
-    private List<UninstallRecord> Matching(AppEntry entry, string? program, PcFacts facts)
+    /// <summary>
+    /// The records that point at the program of this app or into its folder. A similar name proves nothing. Those that are not "its" are about an app
+    /// that lies further down in the same folder; they still count when its maker forbids something.
+    /// </summary>
+    private List<(UninstallRecord Record, bool IsIts)> Matching(AppEntry entry, string? program, PcFacts facts)
     {
         var steam = SteamId(entry);
-        if (steam is not null) return [.. facts.Records.Where(r => r.KeyName.Equals("Steam App " + steam, StringComparison.OrdinalIgnoreCase))];
+        if (steam is not null) return Its(r => r.KeyName.Equals("Steam App " + steam, StringComparison.OrdinalIgnoreCase));
         var webApp = IdentityKeys.WebAppId(entry.Arguments);
-        if (webApp is not null || program is null || IsHosted(entry, program)) return webApp is null ? [] : [.. facts.Records.Where(r => IdentityKeys.WebAppId(r.UninstallString) == webApp)];
+        if (webApp is not null || program is null || IsHosted(entry, program)) return webApp is null ? [] : Its(r => IdentityKeys.WebAppId(r.UninstallString) == webApp);
         // A launcher uninstalls its games itself: "RiotClientServices.exe --uninstall-product=valorant".
-        if (IsGuest(entry, program, facts)) return [.. facts.Records.Where(r => IsNamesake(r, entry) && Plain(UninstallCommand.ProgramOf(r.UninstallString)) is { } launcher && PathRules.SamePath(launcher, program))];
+        if (IsGuest(entry, program, facts)) return Its(r => IsNamesake(r, entry) && Plain(UninstallCommand.ProgramOf(r.UninstallString)) is { } launcher && PathRules.SamePath(launcher, program));
 
         var product = Product(program);
         var shortcuts = entry.OriginPaths.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var products = facts.Shortcuts.Where(s => s.ProductCode is not null && shortcuts.Contains(s.Path)).Select(s => s.ProductCode!).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return [.. facts.Records.Where(r => IsAbout(r))];
+        return [.. facts.Records.Select(r => (Record: r, IsIts: IsAbout(r))).Where(m => m.IsIts is not null).Select(m => (m.Record, m.IsIts!.Value))];
 
-        bool IsAbout(UninstallRecord r)
+        List<(UninstallRecord, bool)> Its(Func<UninstallRecord, bool> matches) => [.. facts.Records.Where(matches).Select(r => (r, true))];
+
+        // Null: it has nothing to do with the app. False: it is about another one in its folder.
+        bool? IsAbout(UninstallRecord r)
         {
             // Games and web apps are uninstalled through the program that hosts them, which is not what they are.
-            if (IsSteamGame(r) || IdentityKeys.WebAppId(r.UninstallString) is not null) return false;
+            if (IsSteamGame(r) || IdentityKeys.WebAppId(r.UninstallString) is not null) return null;
             if (products.Contains(r.KeyName) || UninstallCommand.ProductCode(r.UninstallString) is { } code && products.Contains(code)) return true;
             var location = Plain(r.InstallLocation);
             var holds = location is not null && PathRules.IsUnder(program, location);
@@ -117,13 +123,22 @@ public sealed partial class UninstallPlanner(ProtectedPlaces places, RegistryPla
             var elsewhere = location is not null && !holds && pc.Exists(location) && !(product is not null && PathRules.IsUnder(location, product));
             if (!elsewhere && Plain(r.Icon) is { } icon && PathRules.SamePath(icon, program)) return true;
             if (holds && entry.OriginPaths.Contains(r.Key, StringComparer.OrdinalIgnoreCase)) return true;
-            if (product is null) return false;
+            if (product is null) return null;
             if (holds && (PathRules.SamePath(location!, product) || PathRules.IsUnder(location!, product) || IsNamedLike(location!, [entry.Name, r.Name]))) return true;
             // It says where the app is, and that is somewhere else.
-            if (location is not null && pc.Exists(location) && !holds) return false;
-            return new[] { Plain(r.Icon), UninstallCommand.ProgramOf(r.UninstallString) }.OfType<string>().Any(p => PathRules.IsUnder(Plain(p) ?? p, product));
+            if (location is not null && pc.Exists(location) && !holds) return null;
+            var pointers = new[] { Plain(r.Icon), Plain(UninstallCommand.ProgramOf(r.UninstallString)) }.OfType<string>().Where(p => PathRules.IsUnder(p, product)).ToList();
+            return pointers.Count == 0 ? null : IsNamesake(r, entry) || !IsOfAnother(pointers, product, entry, facts);
         }
     }
+
+    /// <summary>
+    /// Whether one of the files is in the folder of another app, which lies in the folder of this one: "Suite\Other\uninstall.exe" removes Other,
+    /// and not the program that lies in "Suite".
+    /// </summary>
+    private bool IsOfAnother(List<string> files, string product, AppEntry entry, PcFacts facts) =>
+        facts.Entries.Any(other => other.Id != entry.Id && !other.IsHelper && Plain(other.TargetPath) is { } program && Product(program) is { } theirs
+            && PathRules.IsUnder(theirs, product) && files.Exists(f => PathRules.IsUnder(f, theirs)));
 
     private static bool SameCommand(UninstallRecord a, UninstallRecord b) =>
         !string.IsNullOrWhiteSpace(a.UninstallString) && string.Equals(a.UninstallString.Trim(), b.UninstallString?.Trim(), StringComparison.OrdinalIgnoreCase)
@@ -184,7 +199,7 @@ public sealed partial class UninstallPlanner(ProtectedPlaces places, RegistryPla
     {
         if (hosted || other.IsPackaged || program is null || Plain(other.TargetPath) is not { } file || IsHosted(other, file)) return false;
         if (other.IsHelper) return records.Count > 0 && Product(program) is { } product && PathRules.IsUnder(file, product);
-        if (records.Count > 0 && Matching(other, file, facts) is { Count: > 0 } theirs) return theirs.Any(r => records.Exists(o => o.Key == r.Key));
+        if (records.Count > 0 && Matching(other, file, facts) is { Count: > 0 } theirs) return theirs.Exists(m => m.IsIts && records.Exists(o => o.Key == m.Record.Key));
         if (PathRules.SamePath(file, program)) return true;
         return PathRules.SamePath(PathRules.Folder(file)!, PathRules.Folder(program)!) && Publishers.Same(other.Publisher, entry.Publisher) && !IsHandPlaced(other);
     }
@@ -212,7 +227,7 @@ public sealed partial class UninstallPlanner(ProtectedPlaces places, RegistryPla
         {
             // Some installers write a second, hidden record with the product code the visible one uninstalls.
             if (own.Any(o => o.Key.Equals(r.Key, StringComparison.OrdinalIgnoreCase)) || r.IsHidden && products.Contains(r.KeyName)) continue;
-            string?[] paths = [Plain(r.InstallLocation), Plain(r.Icon), UninstallCommand.ProgramOf(r.UninstallString)];
+            string?[] paths = [Plain(r.InstallLocation), Plain(r.Icon), Plain(UninstallCommand.ProgramOf(r.UninstallString))];
             yield return new OtherApp(r.Name ?? r.KeyName, [.. paths.OfType<string>().Where(p => p.Length > 3)], OwnNames.For(r.Name), OwnNames.VendorNames(r.Publisher), []);
         }
     }
@@ -256,6 +271,8 @@ public sealed partial class UninstallPlanner(ProtectedPlaces places, RegistryPla
             // A script or a document may be the user's own work.
             var isProgram = PathRules.Extension(file) == ".exe";
             if (PathGuard.RefuseProgramFile(file, places, pc) is { } no) notes.Add(L.T("{0} is left alone: {1}.", file, L.T(no)));
+            // "C:\msys64\ucrt64\bin\gimp.exe" is a part of what is installed in "C:\msys64". A record that claims a whole drive says nothing.
+            else if (taken.Exists(t => t.Length > 3 && !places.Has(t) && PathRules.IsUnder(file, t))) notes.Add(L.T("{0} is left alone: {1}.", file, L.T(PathGuard.SharedFolder)));
             else if (Tenant(file) is not null) notes.Add(L.T("{0} is left alone: other apps are started with it too.", file));
             else items.Add(new Leftover(LeftoverKind.ProgramFile, file, Ticked: isProgram && PathGuard.Refuse(file, places, pc) is null, MayHoldUserData: !isProgram));
         }
@@ -282,10 +299,12 @@ public sealed partial class UninstallPlanner(ProtectedPlaces places, RegistryPla
         var names = plan.Names.Where(n => !others.Exists(o => o.Names.Contains(n) || o.Vendors.Contains(n))).ToHashSet(StringComparer.Ordinal);
         if (names.Count > 0)
         {
-            foreach (var root in places.DataRoots) AddData(pc.Folders(root), pc.Folders, f => PathGuard.RefuseDataFolder(f, names, [.. plan.Vendors], places, pc) is null && Tenant(f) is null, LeftoverKind.DataFolder);
+            foreach (var root in places.DataRoots) AddData(Folders(root), Folders, f => PathGuard.RefuseDataFolder(f, names, [.. plan.Vendors], places, pc) is null && Tenant(f) is null, LeftoverKind.DataFolder);
             AddData(pc.SubKeys(registry.Software), pc.SubKeys, _ => true, LeftoverKind.SoftwareKey);
         }
         return new LeftoverList(items, notes);
+
+        IReadOnlyList<string> Folders(string path) => pc.Folders(path) ?? [];
 
         string? Tenant(string candidate) => taken.Exists(t => PathRules.SamePath(t, candidate) || PathRules.IsUnder(t, candidate)) ? PathGuard.SharedFolder : null;
 
@@ -332,17 +351,21 @@ public sealed partial class UninstallPlanner(ProtectedPlaces places, RegistryPla
         }
     }
 
-    /// <summary>Whether a folder has a name in it, up to three levels down, under which programs keep the user's work. Too many folders to look through count as a yes.</summary>
+    /// <summary>Whether a folder has a name in it, up to three levels down, under which programs keep the user's work. Too many folders to look through count as a yes, and so does one that cannot be listed.</summary>
     private bool MayHoldWork(string folder)
     {
         List<string> level = [folder];
         for (int depth = 0, seen = 0; depth < 3; depth++)
         {
             var next = new List<string>();
-            foreach (var inside in level.SelectMany(pc.Folders))
+            foreach (var parent in level)
             {
-                if (UserDataFolders.Contains(AppNames.Fold(PathRules.FileName(inside))) || ++seen > 3000) return true;
-                next.Add(inside);
+                if (pc.Folders(parent) is not { } folders) return true;
+                foreach (var inside in folders)
+                {
+                    if (UserDataFolders.Contains(AppNames.Fold(PathRules.FileName(inside))) || ++seen > 3000) return true;
+                    next.Add(inside);
+                }
             }
             level = next;
         }

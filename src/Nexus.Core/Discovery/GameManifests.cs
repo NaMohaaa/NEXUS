@@ -30,6 +30,7 @@ public static partial class GameManifests
         {
             using var document = JsonDocument.Parse(json);
             var item = document.RootElement;
+            if (item.ValueKind != JsonValueKind.Object) return null;
             string? Text(string property) => item.TryGetProperty(property, out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is { Length: > 0 } s ? s : null;
 
             if (Text("AppName") is not { } app || Text("DisplayName") is not { } name || Text("InstallLocation") is not { } folder) return null;

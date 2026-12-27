@@ -13,7 +13,7 @@ internal static class LibraryReconciler
     }
 
     /// <summary>Old id to new id, for data whose app now appears under another id.</summary>
-    private static Dictionary<string, string> FindMoves(LibraryData data, IReadOnlyList<AppEntry> entries)
+    public static Dictionary<string, string> FindMoves(LibraryData data, IReadOnlyList<AppEntry> entries)
     {
         var moves = new Dictionary<string, string>();
         var present = entries.Select(e => e.Id).ToHashSet();

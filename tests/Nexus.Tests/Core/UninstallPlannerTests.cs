@@ -324,4 +324,101 @@ public sealed class UninstallPlannerTests
         Assert.Equal("SpotifyAB.SpotifyMusic_zpdnekdrzrea0", plan.PackageFamily);
         Assert.Empty(left.Items);
     }
+
+    // ---- Apps that lie in the folder of another one ----------------------------------------------
+
+    private const string Suite = Files + @"\Moonlight Suite", Aurora = Suite + @"\Aurora.exe", Borealis = Suite + @"\Borealis\Borealis.exe", Unwise = Suite + @"\Borealis\unwise.exe";
+
+    /// <summary>Aurora lies directly in the folder of the suite, Borealis in one below it.</summary>
+    private (AppEntry Aurora, AppEntry Borealis) PutSuite()
+    {
+        _pc.Paths.Clear();
+        _pc.Paths.UnionWith([Aurora, Borealis, Unwise]);
+        return (App("Aurora", Aurora, "Aurora Team"), App("Borealis", Borealis, "Borealis Ltd"));
+    }
+
+    [Fact]
+    public void The_uninstaller_of_an_app_further_down_is_not_this_app_s()
+    {
+        var (aurora, borealis) = PutSuite();
+        var theirs = Record(Machine + @"\Uninstall\Borealis", "Borealis", null, $"\"{Unwise}\"", Borealis, "Else");
+        var facts = new PcFacts { Entries = [borealis], Records = [theirs] };
+        var (plan, left) = Run(aurora, facts);
+        Assert.Null(plan.Command);
+        Assert.Empty(plan.Records);
+        Assert.Empty(plan.Together);
+        Assert.DoesNotContain(left.Items, i => i.Ticked || i.Kind == LeftoverKind.InstallFolder);
+        // Unless somebody has forbidden it, for whatever part.
+        Assert.NotNull(Run(aurora, facts with { Records = [theirs with { NoRemove = true }] }).Plan.Refusal);
+        // It still is that of the app it belongs to.
+        Assert.Equal(Unwise, Run(borealis, facts with { Entries = [aurora] }).Plan.Command!.Target);
+    }
+
+    [Fact]
+    public void A_folder_is_shared_however_the_other_uninstaller_is_written()
+    {
+        PutSuite();
+        const string shortName = @"C:\PROGRA~1\MOONLI~1";
+        _pc.Long[shortName] = Suite;
+        var moonlight = App("Moonlight", Aurora);
+        var own = Record(Machine + @"\Uninstall\Moonlight", "Moonlight", Suite, null, Aurora, "Else");
+        Assert.NotNull(Find(Run(moonlight, new PcFacts { Records = [own] }).Left, LeftoverKind.InstallFolder));
+        foreach (var command in (string[])[Unwise, shortName + @"\Borealis\unwise.exe"])
+        {
+            var (_, left) = Run(moonlight, new PcFacts { Records = [own, Record(Machine + @"\Uninstall\Borealis", "Borealis", null, command, null, "Else")] });
+            Assert.DoesNotContain(left.Items, i => i.Ticked || i.Kind == LeftoverKind.InstallFolder);
+            Assert.Contains(left.Notes, n => n.Contains(PathGuard.SharedFolder));
+        }
+    }
+
+    [Fact]
+    public void A_program_that_is_part_of_an_installation_is_no_loose_file()
+    {
+        const string program = @"C:\msys64\ucrt64\bin\gimp.exe";
+        _pc.Paths.Add(program);
+        var gimp = App("GIMP", program, sources: AppSources.Desktop);
+        PcFacts Whole(string location) => new() { Records = [Record(Machine + @"\Uninstall\MSYS2", "MSYS2", location, null, null, "Else")] };
+        var (plan, left) = Run(gimp, Whole(@"C:\msys64"));
+        Assert.True(plan.IsLoose);
+        Assert.Empty(left.Items);
+        Assert.Contains(left.Notes, n => n.Contains(PathGuard.SharedFolder));
+        // A record that claims a whole drive says nothing.
+        Assert.True(Find(Run(gimp, Whole(@"C:\")).Left, LeftoverKind.ProgramFile)!.Ticked);
+    }
+
+    [Fact]
+    public void A_folder_is_never_offered_as_a_program()
+    {
+        const string work = Me + @"\Documents\Thesis v1.2";
+        _pc.Paths.Add(work + @"\chapter1.docx");
+        var (plan, left) = Run(App("Thesis", work, sources: AppSources.Desktop), new PcFacts());
+        Assert.True(plan.IsLoose);
+        Assert.Empty(left.Items);
+        Assert.Equal(PathGuard.Unclear, _planner.RefuseNow(new Leftover(LeftoverKind.ProgramFile, work), plan));
+    }
+
+    [Fact]
+    public void A_folder_that_cannot_be_listed_may_hold_work()
+    {
+        bool Ticked() => Find(Run(Super, new PcFacts { Records = [Record()] }).Left, LeftoverKind.InstallFolder)!.Ticked;
+        Assert.True(Ticked());
+        _pc.Closed.Add(Files + @"\Super App");
+        Assert.False(Ticked());
+    }
+
+    /// <summary>One long text in the registry, or many apps, must not make every uninstall wait.</summary>
+    [Fact]
+    public void Crowded_PCs_are_answered_quickly()
+    {
+        static string Number(int i) => Files + @"\App " + i;
+        var facts = new PcFacts
+        {
+            Entries = [.. Enumerable.Range(0, 500).Select(i => App("App " + i, Number(i) + @"\app.exe"))],
+            Records = [.. Enumerable.Range(0, 800).Select(i => Record(Machine + @"\Uninstall\App " + i, "App " + i, Number(i), $"\"{Number(i)}\\unins000.exe\"", null, "Else")),
+                Record(), Record(Machine + @"\Uninstall\Endless", "Endless", null, string.Concat(Enumerable.Repeat("a.exe ", 200_000)), null, "Else")],
+        };
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Single(Run(Super, facts).Plan.Records);
+        Assert.InRange(watch.Elapsed.TotalSeconds, 0, 10); // far more than it needs
+    }
 }

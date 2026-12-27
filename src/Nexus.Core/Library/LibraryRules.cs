@@ -13,8 +13,13 @@ internal static class LibraryRules
     {
         if (text is null) return null;
         // Zero-width characters would give an app or a collection an invisible name.
-        var trimmed = text.Trim().Trim('\u200B', '\u200C', '\u200D', '\u200E', '\u200F', '\uFEFF').Trim();
-        return trimmed.Length == 0 ? null : trimmed;
+        // All in one go: what is still in front after one round would go with the next start, and a path would become another one.
+        int start = 0, end = text.Length;
+        while (start < end && IsNothing(text[start])) start++;
+        while (end > start && IsNothing(text[end - 1])) end--;
+        return start == end ? null : text[start..end];
+
+        static bool IsNothing(char c) => char.IsWhiteSpace(c) || c is (>= '\u200B' and <= '\u200F') or '\uFEFF';
     }
 
     /// <summary>"#RRGGBB" in upper case, or null.</summary>

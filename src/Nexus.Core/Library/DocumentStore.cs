@@ -27,6 +27,7 @@ internal sealed class DocumentStore<T> : IDisposable where T : class
     private T? _pending;
     private long _pendingSince;
     private bool _mainWasUnreadable;
+    private bool _backupWasUnreadable;
     private bool _disposed;
 
     public DocumentStore(string path, JsonTypeInfo<T> type, T defaults, int schema)
@@ -48,7 +49,7 @@ internal sealed class DocumentStore<T> : IDisposable where T : class
             if (Read(bytes, _path) is { } value) return value;
             SetAside();
         }
-        if (ReadBytes(_path + ".bak", out _) is not { } older || Read(older, _path + ".bak") is not { } restored) return null;
+        if (ReadBytes(_path + ".bak", out _backupWasUnreadable) is not { } older || Read(older, _path + ".bak") is not { } restored) return null;
         Log.Warn($"{Path.GetFileName(_path)} was missing or unusable; restored from .bak");
         return restored;
     }
@@ -104,6 +105,8 @@ internal sealed class DocumentStore<T> : IDisposable where T : class
                     KeepCopy(_path, ".unread");
                     _mainWasUnreadable = false;
                 }
+                // It was needed, and the second save from now on would replace it.
+                if (_backupWasUnreadable) _backupWasUnreadable = !KeepCopy(_path + ".bak", ".bak.unread");
                 SaveThroughShortLocks(value);
             }
             catch (Exception ex) // also runs on a timer thread, where an escaping exception would end the process
@@ -240,15 +243,17 @@ internal sealed class DocumentStore<T> : IDisposable where T : class
         }
     }
 
-    private void KeepCopy(string source, string suffix)
+    private bool KeepCopy(string source, string suffix)
     {
         try
         {
             File.Copy(source, _path + suffix, overwrite: true);
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.Warn($"Could not keep a copy of {source}", ex);
+            return false;
         }
     }
 

@@ -85,7 +85,7 @@ public sealed class PcDiary(NexusPaths paths)
         {
             Folders = data.Folders ?? [],
             Reader = data.Reader ?? "",
-            Entries = [.. (data.Entries ?? []).Where(e => IsText(e?.Name)).Take(DiaryRules.EntriesKept)
+            Entries = [.. (data.Entries ?? []).Where(e => IsText(e?.Name) && Enum.IsDefined(e!.Kind)).Take(DiaryRules.EntriesKept)
                 .Select(e => e with { Name = Cut(e.Name, LongestName)!, Publisher = Cut(e.Publisher, LongestName), FromVersion = Cut(e.FromVersion, LongestVersion), ToVersion = Cut(e.ToVersion, LongestVersion) })
                 .OrderByDescending(e => e.When)],
             Apps = [.. (data.Apps ?? []).Where(a => IsText(a?.Id) && IsText(a!.Name)).DistinctBy(a => a.Id).Take(MostKnown)],

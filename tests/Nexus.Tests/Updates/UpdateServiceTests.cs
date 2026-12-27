@@ -323,8 +323,22 @@ public sealed class UpdateServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_release_that_was_taken_back_or_never_confirmed_is_not_started()
+    {
+        Directory.CreateDirectory(Folder);
+        File.WriteAllBytes(SetupFile, FakeGitHub.Setup); // planted, with the right SHA-256
+        Assert.True((await Assert.ThrowsAsync<UpdateException>(() => _service.OpenSetupAsync(_update))).IsOutdated);
+        await _service.CheckAsync();
+        await (await _service.OpenSetupAsync(_update)).DisposeAsync();
+        _gitHub[FakeGitHub.Api] = () => FakeGitHub.Status(HttpStatusCode.NotFound);
+        Assert.Null(await _service.CheckAsync());
+        Assert.True((await Assert.ThrowsAsync<UpdateException>(() => _service.OpenSetupAsync(_update))).IsOutdated);
+    }
+
+    [Fact]
     public async Task A_file_that_was_changed_or_taken_is_not_opened()
     {
+        await _service.CheckAsync();
         await Assert.ThrowsAsync<UpdateException>(() => _service.OpenSetupAsync(_update));
         Directory.CreateDirectory(Folder);
         var changed = FakeGitHub.Setup.ToArray();

@@ -14,6 +14,8 @@ public sealed class StoreJob(string id, string name, IReadOnlyList<StoreTerms> a
     public StoreProgress Progress { get; internal set; } = new(StorePhase.Waiting);
     public StoreResult? Result { get; internal set; }
     public bool IsActive => State is StoreJobState.Waiting or StoreJobState.Running;
+    /// <summary>Still to be installed, and nobody has said otherwise.</summary>
+    internal bool IsWanted => IsActive && !Cancellation.IsCancellationRequested;
 
     /// <summary>For a while a finished job knows better than WinGet whether the app is here. After that, somebody may have removed it.</summary>
     private static readonly TimeSpan Trust = TimeSpan.FromMinutes(10);
@@ -43,14 +45,14 @@ public sealed class StoreQueue(IAppStore store)
     /// <summary>The latest job for this app, if there was one since NaRa started.</summary>
     public StoreJob? Find(string id) { lock (_gate) return _jobs.FindLast(j => j.Id.Equals(id, StringComparison.OrdinalIgnoreCase)); }
 
-    /// <summary>Asking twice for the same app changes nothing.</summary>
+    /// <summary>Asking twice for the same app changes nothing, unless the first time was cancelled: then it is installed after that has ended.</summary>
     public StoreJob Add(string id, string name, IReadOnlyList<StoreTerms> accepted)
     {
         StoreJob job;
         bool start;
         lock (_gate)
         {
-            if (_jobs.FindLast(j => j.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) is { IsActive: true } same) return same;
+            if (_jobs.FindLast(j => j.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) is { IsWanted: true } same) return same;
             _jobs.Add(job = new StoreJob(id, name, accepted));
             _round.Add(job);
             start = !_running;
@@ -66,7 +68,7 @@ public sealed class StoreQueue(IAppStore store)
     {
         lock (_gate)
         {
-            if (!job.IsActive || job.Progress.Phase is StorePhase.Installing or StorePhase.Finishing) return;
+            if (!job.IsWanted || job.Progress.Phase is StorePhase.Installing or StorePhase.Finishing) return;
             if (job.State == StoreJobState.Waiting) (job.State, job.Result) = (StoreJobState.Cancelled, new StoreResult { Cancelled = true });
         }
         job.Cancellation.Cancel();

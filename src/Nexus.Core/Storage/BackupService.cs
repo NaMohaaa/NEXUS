@@ -8,6 +8,17 @@ using Nexus.Core.Packs;
 
 namespace Nexus.Core.Storage;
 
+/// <summary>A file that was read and checked. What the user agreed to is what is imported, even if the file changes meanwhile.</summary>
+public sealed class ReviewedImport
+{
+    internal ReviewedImport(string path, ExportFile file, IReadOnlyList<ImportedCommand> commands) => (Path, File, Commands) = (path, file, commands);
+
+    internal string Path { get; }
+    internal ExportFile File { get; }
+    /// <summary>What the user should see first: a file from someone else can make the tile of a well-known app start anything.</summary>
+    public IReadOnlyList<ImportedCommand> Commands { get; }
+}
+
 /// <summary>Export, import and daily backups. All three use the same file format, so any backup can be imported.</summary>
 public sealed class BackupService(NexusPaths paths, ISettingsService settings, ILibraryService library, TimeProvider? clock = null, PackLibrary? packs = null) : IBackupService
 {
@@ -15,7 +26,10 @@ public sealed class BackupService(NexusPaths paths, ISettingsService settings, I
     private const int SafetyBackupsKept = 5;
     private const int SupportedSchema = 1;
     private const long LargestImport = 64 * 1024 * 1024;
-    private const int LongestText = 300;
+    /// <summary>Far more than an export has. Each of them takes about a hundred bytes of memory, but only two in the file.</summary>
+    private const int MostValues = 1_000_000;
+    /// <summary>What is shown of each part of a command: so much of its beginning and of its end.</summary>
+    private const int LongestStart = 200, LongestEnd = 100;
 
     private const string DailyPrefix = "nexus-";
     private const string SafetyPrefix = "nexus-before-import-";
@@ -35,55 +49,67 @@ public sealed class BackupService(NexusPaths paths, ISettingsService settings, I
         lock (_gate) Write(path);
     }
 
-    public void Import(string path)
+    public void Import(ReviewedImport import)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var import = ReadExport(path);
+        ArgumentNullException.ThrowIfNull(import);
+        var file = import.File;
         lock (_gate)
         {
-            // If this fails the import does not happen: there would be no way back.
-            Write(Path.Combine(paths.Backups, $"{SafetyPrefix}{_clock.GetLocalNow().ToString(MomentFormat, CultureInfo.InvariantCulture)}.json"));
-            Prune(SafetyPrefix, MomentFormat, SafetyBackupsKept);
+            var backup = NewPath(SafetyPrefix, MomentFormat);
+            Write(backup);
+            Prune(SafetyPrefix, MomentFormat, SafetyBackupsKept, backup);
 
             // Library first: a listener of the settings may start a scan, which reads the manual apps.
-            library.Replace(import.Library with { ArchivedShortcuts = MergeArchived(library.Data.ArchivedShortcuts, import.Library.ArchivedShortcuts) });
-            settings.Update(current => import.Settings with
+            library.Replace(file.Library with { ArchivedShortcuts = MergeArchived(library.Data.ArchivedShortcuts, file.Library.ArchivedShortcuts) });
+            settings.Update(current => file.Settings with
             {
                 Placement = current.Placement,
                 FlameSpot = current.FlameSpot,
-                FirstRunDone = current.FirstRunDone || import.Settings.FirstRunDone,
+                FirstRunDone = current.FirstRunDone || file.Settings.FirstRunDone,
                 // The file may be older than this switch, or someone else's: it can never make NaRa go online again.
-                UpdateCheck = current.UpdateCheck && import.Settings.UpdateCheck,
+                UpdateCheck = current.UpdateCheck && file.Settings.UpdateCheck,
                 LastUpdateCheck = current.LastUpdateCheck,
                 AnnouncedUpdate = current.AnnouncedUpdate,
             });
             // An export from before there were packs says nothing about them.
-            if (import.Packs is not null) packs?.Replace(import.Packs);
+            if (file.Packs is not null) packs?.Replace(file.Packs);
             library.Flush();
             settings.Flush();
             packs?.Flush();
         }
-        Log.Info($"Imported {path}");
+        Log.Info($"Imported {import.Path}");
     }
 
-    public IReadOnlyList<ImportedCommand> Review(string path)
+    public ReviewedImport Review(string path, IReadOnlyList<AppEntry> entries)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var import = ReadExport(path);
+        var file = ReadExport(path);
+        // Cleaned as it will be stored, or a sign that is cleaned away later could hide something from the review.
+        file = file with { Settings = SettingsRules.Sanitize(file.Settings, settings.Current), Library = LibraryRules.Sanitize(file.Library) };
+        return new ReviewedImport(path, file, Commands(file, entries));
+    }
+
+    private List<ImportedCommand> Commands(ExportFile import, IReadOnlyList<AppEntry> entries)
+    {
         var here = library.Data;
+        var moves = LibraryReconciler.FindMoves(import.Library, entries);
+        var names = entries.DistinctBy(e => e.Id).ToDictionary(e => e.Id, e => e.Name);
         var found = new List<ImportedCommand>();
 
-        foreach (var (id, app) in import.Library.Apps)
+        foreach (var (theirId, app) in import.Library.Apps)
         {
+            // By its keys, which are easy to guess, what the file says about an app nobody knows ends up at one that is here.
+            var id = moves.GetValueOrDefault(theirId, theirId);
             var mine = here.Apps.GetValueOrDefault(id, AppUserData.Default);
-            var name = OneLine(app.LastKnownName ?? app.Name ?? id);
+            // The name in the file may be a lie.
+            var name = OneLine(names.GetValueOrDefault(id) ?? app.LastKnownName ?? app.Name ?? id);
             if ((app.Target ?? app.Arguments ?? app.WorkingDirectory) is not null || app.AlwaysAdmin)
             {
                 if ((app.Target, app.Arguments, app.WorkingDirectory, app.AlwaysAdmin) != (mine.Target, mine.Arguments, mine.WorkingDirectory, mine.AlwaysAdmin))
                     found.Add(new(id, name, Command(app.Target, app.Arguments, app.WorkingDirectory), app.AlwaysAdmin));
             }
             // Merely showing it signs in to that server, see IsOnServer.
-            if (app.IconPath is { } icon && icon != mine.IconPath && PathProbe.IsOnServer(icon)) found.Add(new(id, name, Command(icon, null, null), false));
+            if (app.IconPath is { } icon && icon != mine.IconPath && MayBeOnServer(icon)) found.Add(new(id, name, Command(icon, null, null), false));
         }
 
         var manual = here.ManualApps.Select(m => (m.Target, m.Arguments, m.WorkingDirectory)).ToHashSet();
@@ -94,17 +120,23 @@ public sealed class BackupService(NexusPaths paths, ISettingsService settings, I
             found.Add(new(null, L.T("Folder to search"), Command(folder, null, null), false));
         return found;
 
+        // Also after quotes are taken off and %variables% are filled in, as is done when the path is used: "%LOGONSERVER%.a.b\c" is on a server.
+        static bool MayBeOnServer(string path) => path.AsSpan().TrimStart("\" \t").ToString() is var bare && (PathProbe.IsOnServer(bare) || bare is ['%' or '\\' or '/', ..]);
+
         // The sign in front keeps a command running from left to right, even if it begins with an Arabic word.
         static string Command(string? target, string? arguments, string? folder) =>
-            (L.IsArabic ? "\u200E" : "") + OneLine(string.Join(' ', target ?? L.T("(its own program)"), arguments, folder is null ? null : L.T("(in {0})", folder)));
+            (L.IsArabic ? "\u200E" : "") + string.Join(' ', new[] { target is null ? L.T("(its own program)") : Part(target), arguments is null ? null : Part(arguments), folder is null ? null : L.T("(in {0})", Part(folder)) }.OfType<string>());
+
+        // Each part is shortened by itself, so that a long one cannot hide the next.
+        static string Part(string text) => OneLine(text) is { Length: > 0 } line ? line : "□";
 
         // Whatever the file says, so that nothing in it can push the interesting part out of sight, pose as another line or, with a
         // sign that reverses the writing direction, read as something else.
         static string OneLine(string text)
         {
-            text = string.Concat(text.Where(c => char.GetUnicodeCategory(c) != UnicodeCategory.Format));
-            text = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-            return text.Length <= LongestText ? text : text[..LongestText] + "…";
+            var signs = Signs.OneLine(text).EnumerateRunes().ToArray();
+            var hidden = signs.Length - LongestStart - LongestEnd;
+            return hidden <= 0 ? string.Concat(signs) : $"{string.Concat(signs[..LongestStart])}… (+{hidden}) …{string.Concat(signs[^LongestEnd..])}";
         }
     }
 
@@ -114,10 +146,10 @@ public sealed class BackupService(NexusPaths paths, ISettingsService settings, I
         {
             lock (_gate)
             {
-                var today = Path.Combine(paths.Backups, $"{DailyPrefix}{_clock.GetLocalNow().ToString(DayFormat, CultureInfo.InvariantCulture)}.json");
+                var today = NewPath(DailyPrefix, DayFormat);
                 if (File.Exists(today)) return;
                 Write(today);
-                Prune(DailyPrefix, DayFormat, DailyBackupsKept);
+                Prune(DailyPrefix, DayFormat, DailyBackupsKept, today);
             }
         }
         catch (Exception ex)
@@ -150,6 +182,8 @@ public sealed class BackupService(NexusPaths paths, ISettingsService settings, I
         if (new FileInfo(path) is { Exists: true, Length: > LargestImport }) throw new InvalidDataException(NotAnExport);
         var bytes = File.ReadAllBytes(path).AsMemory();
         if (bytes.Span is [0xEF, 0xBB, 0xBF, ..]) bytes = bytes[3..];
+        // Every value but the first follows one of these.
+        if (bytes.Span.Count((byte)',') + bytes.Span.Count((byte)'[') + bytes.Span.Count((byte)'{') > MostValues) throw new InvalidDataException(NotAnExport);
 
         try
         {
@@ -239,9 +273,12 @@ public sealed class BackupService(NexusPaths paths, ISettingsService settings, I
     /// <summary>Nothing else is ever archived. "Put back" moves these files, so a file from someone else must not be able to name a document.</summary>
     private static bool IsShortcut(string path) => Path.GetExtension(path).ToLowerInvariant() is ".lnk" or ".url" or ".appref-ms";
 
-    private void Prune(string prefix, string format, int keep)
+    private string NewPath(string prefix, string format) => Path.Combine(paths.Backups, $"{prefix}{_clock.GetLocalNow().ToString(format, CultureInfo.InvariantCulture)}.json");
+
+    /// <summary>Whatever its date is, the one just made stays: the others may be from a time when the clock was ahead.</summary>
+    private void Prune(string prefix, string format, int keep, string newest)
     {
-        foreach (var (path, _) in Find(prefix, format).OrderByDescending(b => b.Stamp).Skip(keep))
+        foreach (var (path, _) in Find(prefix, format).Where(b => !b.Path.Equals(newest, StringComparison.OrdinalIgnoreCase)).OrderByDescending(b => b.Stamp).Skip(keep - 1))
         {
             try { File.Delete(path); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn($"Could not delete old backup {path}", ex); }

@@ -114,7 +114,7 @@ public static class Theme
     }
 
     public static Color OnAccent(Color accent) =>
-        Luminance(accent) > 0.42 ? Color.FromArgb(255, 0x10, 0x13, 0x1A) : Color.FromArgb(255, 255, 255, 255);
+        Luminance(accent) > 0.3 ? Color.FromArgb(255, 0x10, 0x13, 0x1A) : Color.FromArgb(255, 255, 255, 255);
 
     /// <summary>Mica came with Windows 11.</summary>
     public static bool HasMica => MicaController.IsSupported();
