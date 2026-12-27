@@ -12,6 +12,7 @@ NaRa shows the part about a new version before it updates. Write for people who 
 - **Safer updates and imports.** An update never cuts off an installation or an uninstallation. What a file from somebody else would start is shown exactly as it will be kept
 - **Honest about what is gone.** If the uninstaller of an app gives up and its program is still there, NaRa says so and leaves the rest of it alone
 - Fixed: after an update NaRa did not always open again
+- Fixed: once the internet had been away, *Get apps* found nothing until you pressed *Try again*. Now a new search is enough
 - Fixed: when Windows changed its colors, NaRa could keep some of the old ones
 - Fixed: the fire on the desktop could disappear with *Show desktop* (**Win+D**)
 - Fixed: one entry that Windows does not let NaRa read could hide other installed apps

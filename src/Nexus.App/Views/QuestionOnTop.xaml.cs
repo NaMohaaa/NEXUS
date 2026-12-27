@@ -12,7 +12,14 @@ namespace Nexus.App.Views;
 /// </summary>
 public sealed partial class QuestionOnTop : UserControl
 {
+    private static TaskCompletionSource? _open;
     private readonly TaskCompletionSource<bool> _answer = new();
+
+    /// <summary>
+    /// Done as soon as no question is open. The uninstalling goes on meanwhile, and its next dialog waits for this: what opens last lies
+    /// in front, and an Enter meant for the question would answer that one.
+    /// </summary>
+    public static Task Answered => _open?.Task ?? Task.CompletedTask;
 
     private QuestionOnTop(string title, string text, string confirm, string cancel)
     {
@@ -46,12 +53,16 @@ public sealed partial class QuestionOnTop : UserControl
         void OnChanged(XamlRoot sender, XamlRootChangedEventArgs e) => Fill();
         Fill();
         root.Changed += OnChanged;
+        var open = _open = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         popup.IsOpen = true;
-        try { return await question._answer.Task; }
+        var isYes = false;
+        try { return isYes = await question._answer.Task; }
         finally
         {
             root.Changed -= OnChanged;
             popup.IsOpen = false;
+            // After a yes NaRa quits, and nothing may open any more.
+            if (!isYes) { _open = null; open.SetResult(); }
         }
     }
 }

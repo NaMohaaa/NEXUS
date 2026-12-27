@@ -371,6 +371,14 @@ public sealed partial class StoreViewModel : Observable
         ShowResults([], keep: true);
         // Without a connection its part waits: it follows as soon as there is one.
         SetFinding(IsSearching && IsReady);
+        if (IsSearching && _state == StoreState.Offline)
+        {
+            // It may be back by now. Then this comes here again.
+            try { await Task.Delay(pause, stop.Token); }
+            catch (OperationCanceledException) { return; }
+            await ConnectAsync();
+            return;
+        }
         if (!_finding) return;
         IReadOnlyList<StoreApp> found = [];
         try

@@ -44,7 +44,11 @@ public static class Dialogs
     {
         if (_open is not null) return ContentDialogResult.None;
         _open = dialog;
-        try { return await dialog.ShowAsync(); }
+        try
+        {
+            await QuestionOnTop.Answered;
+            return await dialog.ShowAsync();
+        }
         finally { _open = null; }
     }
 
