@@ -45,6 +45,18 @@ Add-Type -Namespace Native -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool MoveWindow(System.IntPtr window, int x, int y, int width, int height, bool repaint);
 [DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr window, out Rect rect);
 [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(System.IntPtr context);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(System.IntPtr window, System.Text.StringBuilder name, int size);
+[DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr window, uint message, System.IntPtr wParam, System.IntPtr lParam);
+[DllImport("user32.dll")] static extern bool EnumWindows(Each each, System.IntPtr value);
+[DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(System.IntPtr window, out uint process);
+delegate bool Each(System.IntPtr window, System.IntPtr value);
+// All of them, also those that are never shown, such as the one that gets the clicks on the icon next to the clock.
+public static System.Collections.Generic.List<System.IntPtr> WindowsOf(uint process) {
+    var all = new System.Collections.Generic.List<System.IntPtr>();
+    EnumWindows((window, value) => { uint owner; GetWindowThreadProcessId(window, out owner); if (owner == process) all.Add(window); return true; }, System.IntPtr.Zero);
+    return all;
+}
+public static string ClassOf(System.IntPtr window) { var name = new System.Text.StringBuilder(256); GetClassName(window, name, 256); return name.ToString(); }
 [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern int SHSetKnownFolderPath(ref System.Guid id, uint flags, System.IntPtr token, string path);
 public struct Rect { public int Left, Top, Right, Bottom; }
 '@

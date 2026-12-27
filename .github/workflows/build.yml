@@ -3,7 +3,7 @@
 name: Build
 on:
   push:
-    branches: [main]
+    branches: [main, 'trial/**'] # on trial/… everything is tried, and nothing is published
   pull_request:
   workflow_dispatch:
 permissions:
@@ -38,6 +38,9 @@ jobs:
           .\build.ps1 -Installer -SkipTests
         env:
           NEXUS_DIST: ${{ github.workspace }}\dist
+      - name: Ask Windows Defender
+        shell: powershell
+        run: .\tools\ask-defender.ps1 dist
       - uses: actions/upload-artifact@v4
         with:
           name: installer
@@ -92,7 +95,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # The version people have now, once there is one.
-          if (gh release list --exclude-drafts --limit 1) { gh release download ${{ matrix.from }} --pattern '*-Setup-*.exe' --dir previous }
+          # Always from the public project: a copy of it may have other releases.
+          gh release download ${{ matrix.from }} -R NaMohaaa/NEXUS --pattern '*-Setup-*.exe' --dir previous
           $previous = Get-Item previous\NaRa-*.exe, previous\NEXUS-*.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
           .\tools\try-features.ps1 -Setup (Get-Item setup\*.exe).FullName -NextSetup (Get-Item next\*.exe).FullName -Previous "$previous" -Out features
       - uses: actions/upload-artifact@v4

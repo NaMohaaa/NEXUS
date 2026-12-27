@@ -315,6 +315,113 @@ function Test-UninstallMany([string]$hive = 'HKLM', [string]$root = $env:Program
     Check 'nothing is chosen any more but what stayed' ($null -eq (Find-Element 'Burn 4 apps' $ct::Button))
 }
 
+# ---- Quitting meanwhile --------------------------------------------------------------------------
+
+# What Windows sends for a right click on the icon next to the clock. Where that icon is differs from Windows to Windows.
+function Open-TrayMenu {
+    foreach ($p in Get-Process NaRa -ErrorAction SilentlyContinue) {
+        foreach ($window in [Native.Win]::WindowsOf($p.Id)) {
+            if ([Native.Win]::ClassOf($window) -like 'NaRa.MessageWindow.*') { [void][Native.Win]::PostMessage($window, 0x8001, [IntPtr](300 * 65536 + 300), [IntPtr](65536 + 0x7B)) }
+        }
+    }
+}
+function Test-Runs { $null -ne (Get-Process NaRa -ErrorAction SilentlyContinue) }
+function Test-Asks([int]$seconds = 15) { Test-Text 'NaRa is still uninstalling apps.*' $seconds }
+function Set-Setting([hashtable]$values) {
+    Start-Process $exe '--quit'; [void](Wait-Until { -not (Test-Runs) } 20)
+    $file = Join-Path $data 'settings.json'; $now = Get-Content $file -Raw -Encoding UTF8 | ConvertFrom-Json
+    foreach ($v in $values.Keys) { $now | Add-Member $v $values[$v] -Force }
+    [IO.File]::WriteAllText($file, ($now | ConvertTo-Json -Depth 10))
+}
+# The button in the title bar.
+function Close-Main {
+    $window = Get-Process NaRa | ForEach-Object { [Native.Win]::WindowsOf($_.Id) } | Where-Object { [Native.Win]::ClassOf($_) -like 'WinUIDesktop*' -and $ae::FromHandle($_).Current.Name -eq 'NaRa' } | Select-Object -First 1
+    Check 'the window can be closed' ($null -ne $window)
+    [void][Native.Win]::PostMessage($window, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
+}
+# Its uninstaller has a window and goes on once `$go is there, like one that waits for a click.
+function New-PatientApp([string]$name, [string]$go) {
+    $id = $name -replace ' '
+    New-SampleApp $name "$env:ProgramFiles\$name" 'HKLM' @"
+        var form = new Form { Text = "$name goes" }; var timer = new Timer { Interval = 200, Enabled = true };
+        timer.Tick += (s, e) => { if (File.Exists(@"$go")) form.Close(); };
+        Application.Run(form);
+        File.Delete(Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "$id.exe"));
+        Registry.LocalMachine.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\$id", false);
+"@
+}
+function Select-Apps($samples) {
+    Clear-Way; Start-Process $exe; Start-Sleep 2
+    Invoke-Element 'Uninstall'
+    foreach ($app in $samples) {
+        Search-App $app.Name
+        $box = Wait-Element "Choose $($app.Name)" $ct::CheckBox 60
+        Check "$($app.Name) can be chosen" ($null -ne $box)
+        $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+    }
+}
+function Test-Whole($sample) { (Test-Path $sample.Program) -and (Test-Path $sample.Shortcut) -and (Test-Path $sample.Key) }
+
+function Test-Quitting {
+    $go = Join-Path $env:PUBLIC 'go.txt'; Remove-Item $go -ErrorAction SilentlyContinue
+    $harp = New-PatientApp 'Sample Harp' $go; $horn = New-PatientApp 'Sample Horn' $go
+    Set-Setting @{ closeToTray = $false }
+
+    # As long as nothing has begun, nothing is lost: no question.
+    Select-Apps $harp, $horn
+    Invoke-Element 'Burn 2 apps'
+    Check 'it asks before it begins' (Test-Text 'Burn 2 apps[?]')
+    Close-Main
+    Check 'closing the window then quits at once' (Wait-Until { -not (Test-Runs) } 20)
+    Check 'and nothing was touched' ((Test-Whole $harp) -and (Test-Whole $horn) -and -not (Get-Process unins -ErrorAction SilentlyContinue))
+    Get-Process NaRa -ErrorAction SilentlyContinue | Stop-Process -Force
+
+    Select-Apps $harp, $horn
+    Invoke-Element 'Burn 2 apps'; Invoke-Element 'Burn'
+    Check 'the first uninstaller is open' (Wait-Until { Get-Process unins -ErrorAction SilentlyContinue } 40)
+    Check 'and NaRa waits for it' (Test-Text 'Follow the steps in its window.' 40)
+
+    Close-Main
+    Check 'closing the window asks first' (Test-Asks)
+    Save-Screen 'quit-1-window'
+    Start-Sleep 1; Close-Main; Start-Sleep 2 # impatient people
+    Invoke-Element 'No'
+    Check 'and only once' (Wait-Until { $null -eq (Find-Element 'NaRa is still uninstalling apps.*' $ct::Text) } 10)
+    Start-Sleep 2
+    Check '"No" keeps NaRa' (Test-Runs)
+    Check 'and the uninstalling' ((Get-Process unins -ErrorAction SilentlyContinue) -and (Test-Text '1 of 2: Sample Harp' 10))
+    Save-Screen 'quit-2-goes-on'
+
+    Open-TrayMenu; Start-Sleep 1; Save-Screen 'quit-3-menu'
+    Invoke-Element 'Quit NaRa' $ct::MenuItem
+    Check 'the menu next to the clock asks too' (Test-Asks)
+    Save-Screen 'quit-4-ask-again'
+    Invoke-Element 'Yes'
+    Check '"Yes" quits' (Wait-Until { -not (Test-Runs) } 20)
+    Check 'the open uninstaller stays' ($null -ne (Get-Process unins -ErrorAction SilentlyContinue))
+    New-Item $go -ItemType File | Out-Null
+    Check 'and finishes by itself' (Wait-Until { -not (Test-Path $harp.Key) } 20)
+    Start-Sleep 5
+    Check 'the app after it was not touched' (Test-Whole $horn)
+    Check 'what the first one left is still there' (Test-Path $harp.Folder)
+    Remove-Item $go
+
+    # Afterwards NaRa starts as always. The setup of a new version comes while the last app is being uninstalled: it never waits for an answer.
+    Select-Apps @($horn)
+    Invoke-Element 'Burn 1 app'; Invoke-Element 'Burn'
+    Check 'the other one can be burned later' (Test-Text 'Follow the steps in its window.' 40)
+    $p = Start-Process $Setup "/SILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1 `"/DIR=$app`"" -PassThru; $null = $p.Handle
+    $ended = $p.WaitForExit(120000)
+    Check 'the setup does not wait for an answer' ($ended -and $p.ExitCode -eq 0) "ended $ended, exit $($p.ExitCode)"
+    if (-not $ended) { Save-Screen 'quit-5-setup-waits' }
+    Check 'the uninstaller survives that' ($null -ne (Get-Process unins -ErrorAction SilentlyContinue))
+    Check 'NaRa is back' (Wait-Until { Test-Runs } 60)
+    New-Item $go -ItemType File | Out-Null
+    Check 'and the app goes' (Wait-Until { -not (Test-Path $horn.Key) } 20)
+    Remove-Item $go; Start-Sleep 3
+    Save-Screen 'quit-6-after-setup'
+}
+
 # ---- Get apps ------------------------------------------------------------------------------------
 
 # Keys that are pressed while a dialog closes get lost, so what arrived is compared.
@@ -429,7 +536,7 @@ function Test-Diary {
     Save-Screen 'diary-2-removed'
 }
 
-foreach ($part in 'Test-Update', 'Test-GetApps', 'Test-Packs', 'Test-ForceUninstall', 'Test-UninstallMany', 'Test-Diary') {
+foreach ($part in 'Test-Update', 'Test-GetApps', 'Test-Packs', 'Test-ForceUninstall', 'Test-UninstallMany', 'Test-Quitting', 'Test-Diary') {
     "---- $part"
     try { & $part }
     catch {
