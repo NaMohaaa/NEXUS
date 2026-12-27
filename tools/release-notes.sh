@@ -19,4 +19,7 @@ It needs 64-bit Windows 10 (version 2004 or newer) or Windows 11; PCs with an AR
 \`NEXUS-Setup-$1.exe\` is the same file. NEXUS, as NaRa was called before, needs it under that name to update itself.
 
 SHA-256 of the installer: \`$hash\`
+
+We plan to use free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+[Code signing policy](https://github.com/NaMohaaa/NEXUS/blob/main/docs/CODE_SIGNING.md) · [Privacy policy](https://github.com/NaMohaaa/NEXUS/blob/main/docs/PRIVACY.md)
 TEXT

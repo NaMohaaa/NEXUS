@@ -38,6 +38,7 @@ Get-Process NaRa -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.
 if (Test-Path $app) { Remove-Item $app -Recurse -Force }
 Invoke-Dotnet publish src\Nexus.App\Nexus.App.csproj -c Release -v minimal -o $app "-p:Version=$Version"
 Copy-Item THIRD-PARTY-NOTICES.txt $app
+Copy-Item LICENSE (Join-Path $app 'LICENSE.txt')
 # The installer of the next version reads this to know which files in the folder are ours to remove.
 $root = (Get-Item $app).FullName
 $files = Get-ChildItem $root -Recurse -File | ForEach-Object { $_.FullName.Substring($root.Length + 1) }

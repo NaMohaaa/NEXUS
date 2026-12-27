@@ -1,7 +1,9 @@
 THIRD-PARTY NOTICES FOR NaRa
 
 NaRa is distributed together with the components below. Each belongs to its owner and is covered by its own terms,
-which follow in full. They apply to these components only, not to NaRa itself.
+which follow in full. They apply to these components only, not to NaRa itself, which is under the MIT License (LICENSE.txt).
+
+The names and icons of the apps in "Get apps" and "Packs" belong to their makers and are not covered by the license of NaRa.
 
  1. .NET Runtime 10.0.16 (Microsoft.NETCore.App.Runtime.win-x64)
  2. Windows App SDK 2.7.2 (Microsoft.WindowsAppSDK.Base, .Foundation, .InteractiveExperiences, .WinUI)

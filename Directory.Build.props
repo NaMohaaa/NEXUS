@@ -4,6 +4,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Version>1.3.1</Version>
+    <!-- The same version in every file, the setup included, as code signing asks for. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>NaRa</Product>
     <Company>NaMoha</Company>
     <Copyright>© 2026 NaMoha</Copyright>

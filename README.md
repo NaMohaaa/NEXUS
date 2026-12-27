@@ -127,10 +127,22 @@ Once a day NaRa asks GitHub if there is a newer version. The request contains on
 your IP address, as with any visit. You can switch this off in Settings, under *Updates*. When you choose *Update now*, the new
 version is downloaded from GitHub too. The pages *Get apps* and *Packs* go online
 only when you open them: the Windows Package Manager on your PC then reads Microsoft's public list of apps, and what you install is
-downloaded from its maker. NaRa opens no other connection of its own. The Windows components from Microsoft inside it
-follow the diagnostics setting of your Windows. Their licenses and those of all other parts are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+downloaded from its maker. NaRa opens no other connection of its own. The licenses of the components from Microsoft
+inside it let Microsoft collect data about their use, which you can limit in the diagnostics settings of Windows. Their licenses and those of all other parts are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 The names and icons of the apps in *Get apps* and *Packs* belong to their makers. They are only there so that you recognize the apps; NaRa is not
 connected with any of them.
+
+The whole [privacy policy](docs/PRIVACY.md).
+
+## License
+
+NaRa is open source under the [MIT License](LICENSE). That covers the code and the pictures of NaRa itself. It does not cover the parts of others in
+[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), nor the names and icons of other apps.
+
+## Code signing policy
+
+NaRa is not signed yet. We plan to apply to the [SignPath Foundation](https://signpath.org), which signs open source programs for free.
+Who may change, review and sign what: [code signing policy](docs/CODE_SIGNING.md).
 
 How it works inside, and why it is built with C# and WinUI 3: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
