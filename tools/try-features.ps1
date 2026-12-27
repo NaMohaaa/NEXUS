@@ -634,7 +634,10 @@ function Test-Diary {
     Clear-Way; Start-Process $exe; Start-Sleep 2
     Invoke-Element 'PC diary'
     Check 'the diary has the new app' ($null -ne (Wait-Element 'Sample Drums Editor, New on this PC*' $ct::Button 150))
-    if ($script:hasWinget) { Check 'and knows what NaRa has installed' ($null -ne (Find-Element 'Notepad++, Installed with NaRa*' $ct::Button)) }
+    if ($script:hasWinget) {
+        # The page makes the first rows at once and those further down a moment later.
+        Check 'and knows what NaRa has installed' ($null -ne (Wait-Element 'Notepad++, Installed with NaRa*' $ct::Button))
+    }
     Save-Screen 'diary-1-added'
     # Removed behind NaRa's back. A second look a good minute later confirms it.
     Remove-Item $neighbour.Folder -Recurse -Force; Remove-Item $neighbour.Shortcut; Remove-Item $neighbour.Key -Recurse
