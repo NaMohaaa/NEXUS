@@ -360,6 +360,13 @@ function Open-TrayMenu {
         }
     }
 }
+# A menu of Windows is no part of the window, so it is used with its keys. They go to NaRa alone.
+function Select-LastInMenu {
+    foreach ($window in Get-Process NaRa -ErrorAction SilentlyContinue | ForEach-Object { [Native.Win]::WindowsOf($_.Id) }) {
+        if ([Native.Win]::ClassOf($window) -notlike 'NaRa.MessageWindow.*') { continue }
+        foreach ($key in 0x26, 0x0D) { [void][Native.Win]::PostMessage($window, 0x100, [IntPtr]$key, [IntPtr]1); Start-Sleep -Milliseconds 300 }
+    }
+}
 function Test-Runs { $null -ne (Get-Process NaRa -ErrorAction SilentlyContinue) }
 function Test-Asks([int]$seconds = 15) { Test-Text 'NaRa is still uninstalling apps.*' $seconds }
 function Set-Setting([hashtable]$values) {
@@ -430,7 +437,7 @@ function Test-Quitting {
     Save-Screen 'quit-2-goes-on'
 
     Open-TrayMenu; Start-Sleep 1; Save-Screen 'quit-3-menu'
-    Invoke-Element 'Quit NaRa' $ct::MenuItem
+    Select-LastInMenu # "Quit NaRa"
     Check 'the menu next to the clock asks too' (Test-Asks)
     Save-Screen 'quit-4-ask-again'
     Invoke-Element 'Quit NaRa'

@@ -1,8 +1,11 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Microsoft.UI.Composition.SystemBackdrops;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Nexus.Core;
 using Nexus.Core.Model;
 using Nexus.Windows.Integration;
 using Windows.UI;
@@ -136,11 +139,39 @@ public static class Theme
         var theme = ToElementTheme(settings.Theme);
         root.RequestedTheme = _shown = theme;
         foreach (var (hex, brush) in LabelBrushes) brush.Color = LabelColor(hex);
+        DressTitleBar(window, tries: 5);
+    }
 
-        var bar = window.AppWindow.TitleBar;
-        bar.PreferredTheme = theme == ElementTheme.Dark
-            ? Microsoft.UI.Windowing.TitleBarTheme.Dark
-            : Microsoft.UI.Windowing.TitleBarTheme.Light;
+    /// <summary>
+    /// Windows refuses this while it is drawing the title bar itself, as it does when it changes its own colours at that moment.
+    /// Everything else must not fail along with it, and a moment later it works.
+    /// </summary>
+    private static void DressTitleBar(Window window, int tries)
+    {
+        try
+        {
+            ColorTitleBar(window.AppWindow.TitleBar);
+        }
+        catch (COMException ex)
+        {
+            if (tries <= 1)
+            {
+                Log.Warn($"The title bar keeps its colors: {ex.Message.Trim()}");
+                return;
+            }
+            var again = window.DispatcherQueue.CreateTimer();
+            again.Interval = TimeSpan.FromMilliseconds(200);
+            again.IsRepeating = false;
+            again.Tick += (_, _) => DressTitleBar(window, tries - 1);
+            again.Start();
+        }
+    }
+
+    private static void ColorTitleBar(AppWindowTitleBar bar)
+    {
+        bar.PreferredTheme = _shown == ElementTheme.Dark
+            ? TitleBarTheme.Dark
+            : TitleBarTheme.Light;
         // From the tokens, which know the contrast themes as well: the buttons lie on our background, not on a title bar of their own.
         var ink = ((SolidColorBrush)Brush("NxTextBrush")).Color;
         bar.ButtonBackgroundColor = bar.ButtonInactiveBackgroundColor = Color.FromArgb(0, 0, 0, 0);
