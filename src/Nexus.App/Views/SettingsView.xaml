@@ -9,7 +9,7 @@
             <Setter Property="Stroke" Value="{ThemeResource NxTextMutedBrush}" />
         </Style>
     </UserControl.Resources>
-    <ScrollViewer x:Name="Scroller" HorizontalScrollMode="Disabled" Padding="28,20,28,0">
+    <ScrollViewer x:Name="Scroller" HorizontalScrollMode="Disabled" Padding="28,20,28,0" SizeChanged="OnSized">
         <Grid>
         <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="860" /></Grid.ColumnDefinitions>
         <StackPanel Spacing="8" Margin="0,0,0,40">
@@ -32,15 +32,15 @@
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
                     <controls:SettingRow Glyph="&#xE790;" Header="{controls:T Text='Accent color'}" Description="{controls:T Text='Used for selection, highlights and switches.'}">
-                        <StackPanel Orientation="Horizontal" Spacing="2" x:Name="AccentRow" />
+                        <controls:WrapRow Spacing="2" x:Name="AccentRow" />
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
                     <controls:SettingRow Glyph="&#xE8A0;" Header="{controls:T Text='Sidebar color'}" Description="{controls:T Text='Home, Favorites, collections and categories on the left.'}">
-                        <StackPanel Orientation="Horizontal" Spacing="2" x:Name="SidebarColorRow" />
+                        <controls:WrapRow Spacing="2" x:Name="SidebarColorRow" />
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
                     <controls:SettingRow x:Name="HeadingRow" Glyph="&#xE8D2;" Header="{controls:T Text='Heading color'}">
-                        <StackPanel Orientation="Horizontal" Spacing="2" x:Name="HeadingColorRow" />
+                        <controls:WrapRow Spacing="2" x:Name="HeadingColorRow" />
                     </controls:SettingRow>
                     <Border Style="{StaticResource NxDivider}" />
                     <controls:SettingRow Glyph="&#xE71D;" Header="{controls:T Text='Sidebar and home page'}" Description="{controls:T Text='Choose which categories, collections and pages to show.'}">

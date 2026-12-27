@@ -12,6 +12,7 @@ NaRa shows the part about a new version before it updates. Write for people who 
 - **Safer updates and imports.** An update never cuts off an installation or an uninstallation. What a file from somebody else would start is shown exactly as it will be kept
 - **Honest about what is gone.** If the uninstaller of an app gives up and its program is still there, NaRa says so and leaves the rest of it alone
 - **Open source.** The code of NaRa is now under the MIT License: everybody may read, use and improve it
+- Fixed: in a small window the button *Got it* was cut off on the first start, and the words next to the colors in Settings had no room
 - Fixed: after an update NaRa did not always open again
 - Fixed: once the internet had been away, *Get apps* could stay without a connection. Now a new search is enough when it is back
 - Fixed: when Windows changed its colors, NaRa could keep some of the old ones

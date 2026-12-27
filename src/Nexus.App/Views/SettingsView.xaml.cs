@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Nexus.App.Controls;
 using Nexus.App.Services;
 using Nexus.App.Theming;
 using Nexus.App.ViewModels;
@@ -176,9 +177,13 @@ public sealed partial class SettingsView : UserControl
 
     // ---- Colors ------------------------------------------------------------------------------
 
+    /// <summary>In a narrow window the colours take a second line, so that the words beside them keep their place.</summary>
+    private void OnSized(object sender, SizeChangedEventArgs e) =>
+        AccentRow.MaxWidth = SidebarColorRow.MaxWidth = HeadingColorRow.MaxWidth = Math.Max(158, (e.NewSize.Width - 160) * 0.65);
+
     /// <param name="what">For screen readers: three rows have the same colours.</param>
     /// <param name="own">The choice that is no fixed colour, and how it is stored.</param>
-    private void BuildSwatches(StackPanel row, string what, (string Name, string Value) own, Func<NexusSettings, string> get, Func<NexusSettings, string, NexusSettings> set)
+    private void BuildSwatches(WrapRow row, string what, (string Name, string Value) own, Func<NexusSettings, string> get, Func<NexusSettings, string, NexusSettings> set)
     {
         if (own.Value == "system") AddSwatch(L.T("Fire purple"), Theme.FirePurple, Theme.ParseHex(Theme.FirePurple, default));
         foreach (var (name, hex) in Theme.Presets) AddSwatch(L.T(name), hex, Theme.ParseHex(hex, default));
@@ -212,7 +217,7 @@ public sealed partial class SettingsView : UserControl
         }
     }
 
-    private static void SyncSwatches(StackPanel row, string chosen)
+    private static void SyncSwatches(WrapRow row, string chosen)
     {
         var matched = false;
         foreach (var b in row.Children.OfType<Button>())

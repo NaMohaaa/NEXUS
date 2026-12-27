@@ -1,7 +1,7 @@
 # Code signing policy
 
 **State: NaRa is not signed yet.** We plan to apply to the [SignPath Foundation](https://signpath.org), which signs open source programs for
-free. Until it accepts NaRa, neither the setup nor `NaRa.exe` has a signature. If you find one that has, it is not from us. The parts from
+free, with [NaRa in Rust](https://github.com/NaMohaaa/NaRa-Rust) first. Until it accepts NaRa, neither the setup nor `NaRa.exe` has a signature. If you find one that has, it is not from us. The parts from
 Microsoft in the program folder carry Microsoft's own signature.
 
 Once accepted, this applies: Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by

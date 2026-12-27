@@ -6,6 +6,9 @@ One place for every app on your PC. NaRa finds what is installed, keeps the list
 anything with a click or a few letters. It works offline and needs no account. On a new PC it can also download the apps you need.
 In English and Arabic. *NaRa was called NEXUS up to version 1.1.0.*
 
+This is the version in C#. There is also [one in Rust](https://github.com/NaMohaaa/NaRa-Rust). Both look and do nearly the same, can be on
+the same PC, and each gets its own updates.
+
 **[Download NaRa](https://github.com/NaMohaaa/NEXUS/releases/latest)** (free, Windows 10 and 11)
 
 ![NaRa showing the apps of a PC](docs/images/home.png)
@@ -33,7 +36,7 @@ window has a plain color, because the *Mica* material exists only on Windows 11.
 allows no exceptions. NaRa cannot run there for now. Turning that protection off for one app is not worth it.
 
 **Is it the real file?** Each release lists the SHA-256 of its installer. Compare it with
-`Get-FileHash .\NaRa-Setup-1.2.0.exe` in PowerShell.
+`Get-FileHash .\NaRa-Setup-1.3.1.exe` in PowerShell.
 
 **Update:** NaRa tells you when a new version is ready. One click installs it, and your settings stay. That is also how NEXUS
 becomes NaRa: choose *Update now* in NEXUS.
@@ -142,7 +145,8 @@ NaRa is open source under the [MIT License](LICENSE). That covers the code and t
 
 ## Code signing policy
 
-NaRa is not signed yet. We plan to apply to the [SignPath Foundation](https://signpath.org), which signs open source programs for free.
+NaRa is not signed yet. We plan to apply to the [SignPath Foundation](https://signpath.org), which signs open source programs for free, with the
+Rust version first.
 Who may change, review and sign what: [code signing policy](docs/CODE_SIGNING.md).
 
 How it works inside, and why it is built with C# and WinUI 3: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
