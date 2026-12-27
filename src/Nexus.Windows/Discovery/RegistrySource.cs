@@ -25,7 +25,7 @@ public sealed partial class RegistrySource : IAppSource
             foreach (var name in key.GetSubKeyNames())
             {
                 ct.ThrowIfCancellationRequested();
-                using var entry = key.OpenSubKey(name);
+                using var entry = UninstallKeys.Entry(key, name);
                 if (entry is null) continue;
                 digest.Add(name).Add(RegistryStamp.LastWrite(entry));
                 // The registry says nothing when the program itself appears later or is deleted by hand.
@@ -45,7 +45,7 @@ public sealed partial class RegistrySource : IAppSource
             foreach (var name in key.GetSubKeyNames())
             {
                 ct.ThrowIfCancellationRequested();
-                using var entry = key.OpenSubKey(name);
+                using var entry = UninstallKeys.Entry(key, name);
                 if (entry is not null && Read(entry, name) is { } record) found.Add(ToCandidate(record, ct));
             }
         }
@@ -218,5 +218,19 @@ internal static class UninstallKeys
     {
         using var root = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64);
         return root.OpenSubKey(path);
+    }
+
+    /// <summary>Null for an entry that this user may not read or that is just being deleted. The others still count.</summary>
+    public static RegistryKey? Entry(RegistryKey key, string name)
+    {
+        try
+        {
+            return key.OpenSubKey(name);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            Log.Warn($"Could not read {key.Name}\\{name}", ex);
+            return null;
+        }
     }
 }

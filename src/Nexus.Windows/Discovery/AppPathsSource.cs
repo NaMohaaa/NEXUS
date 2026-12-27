@@ -54,7 +54,7 @@ public sealed partial class AppPathsSource : IAppSource
             if (key is null) continue;
             foreach (var name in key.GetSubKeyNames())
             {
-                using var entry = key.OpenSubKey(name);
+                using var entry = UninstallKeys.Entry(key, name);
                 if (ShellLinkReader.AsPath(entry?.GetValue(null) as string) is { } program) yield return ($"{key.Name}\\{name}", program.Trim());
             }
         }

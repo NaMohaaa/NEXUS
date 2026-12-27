@@ -16,7 +16,7 @@ internal static class Mentions
             using var services = RegistryPath.Open(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services");
             foreach (var name in services?.GetSubKeyNames() ?? [])
             {
-                using var service = services!.OpenSubKey(name);
+                using var service = Discovery.UninstallKeys.Entry(services!, name);
                 if (service?.GetValue("ImagePath") is not string command) continue;
                 command = Environment.ExpandEnvironmentVariables(command);
                 if (command.StartsWith(@"\??\", StringComparison.Ordinal)) command = command[4..];

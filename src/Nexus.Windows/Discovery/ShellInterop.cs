@@ -158,7 +158,8 @@ internal static class ShellInterop
     /// <summary>Reads a string property; null when absent or of another type.</summary>
     public static string? GetString(IPropertyStore store, in PropertyKey key)
     {
-        if (store.GetValue(key, out var value) != SOk) return null;
+        // Windows has more than one way to say yes: the long arguments of a web app come with INPLACE_S_TRUNCATED.
+        if (store.GetValue(key, out var value) < 0) return null;
         try
         {
             const ushort vtBstr = 8, vtLpwstr = 31;

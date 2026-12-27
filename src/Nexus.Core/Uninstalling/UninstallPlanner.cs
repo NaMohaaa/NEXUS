@@ -271,9 +271,9 @@ public sealed partial class UninstallPlanner(ProtectedPlaces places, RegistryPla
             // A script or a document may be the user's own work.
             var isProgram = PathRules.Extension(file) == ".exe";
             if (PathGuard.RefuseProgramFile(file, places, pc) is { } no) notes.Add(L.T("{0} is left alone: {1}.", file, L.T(no)));
+            else if (Tenant(file) is not null) notes.Add(L.T("{0} is left alone: other apps are started with it too.", file));
             // "C:\msys64\ucrt64\bin\gimp.exe" is a part of what is installed in "C:\msys64". A record that claims a whole drive says nothing.
             else if (taken.Exists(t => t.Length > 3 && !places.Has(t) && PathRules.IsUnder(file, t))) notes.Add(L.T("{0} is left alone: {1}.", file, L.T(PathGuard.SharedFolder)));
-            else if (Tenant(file) is not null) notes.Add(L.T("{0} is left alone: other apps are started with it too.", file));
             else items.Add(new Leftover(LeftoverKind.ProgramFile, file, Ticked: isProgram && PathGuard.Refuse(file, places, pc) is null, MayHoldUserData: !isProgram));
         }
 
