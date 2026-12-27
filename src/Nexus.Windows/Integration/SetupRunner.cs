@@ -12,14 +12,17 @@ public static class SetupRunner
     /// <summary>Only a copy that the setup put there can be updated by it. One that was copied or built stays as it is.</summary>
     public static bool IsInstalled(string folder) => File.Exists(Path.Combine(folder, "unins000.exe"));
 
+    private static string NotStarted => L.T("Windows didn't let the update start. A virus scanner or a rule on this PC may block it.");
+
     /// <summary>
     /// Returns the exit code, or never when all goes well: NaRa has quit by then. Throws <see cref="UpdateException"/> when Windows
     /// refuses to start it.
     /// </summary>
-    /// <param name="setup">The checked file. Keeping it open is what guarantees that this very file is started.</param>
+    /// <param name="setup">The checked file. Keeping it open is what guarantees that this very file is started, by the path that it really has.</param>
     public static async Task<int> RunAsync(FileStream setup, string folder)
     {
-        var start = StartInfo(setup.Name, folder);
+        if (Disk.RealPath(setup.SafeFileHandle) is not { } file) throw new UpdateException(NotStarted);
+        var start = StartInfo(file, folder);
         try
         {
             // Off the UI thread: a virus scanner may hold the start up for seconds.
@@ -31,7 +34,7 @@ public static class SetupRunner
         catch (Win32Exception ex)
         {
             Log.Warn($"The setup didn't start (error {ex.NativeErrorCode})");
-            throw new UpdateException(L.T("Windows didn't let the update start. A virus scanner or a rule on this PC may block it."), ex);
+            throw new UpdateException(NotStarted, ex);
         }
     }
 

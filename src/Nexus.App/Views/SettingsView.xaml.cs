@@ -180,6 +180,7 @@ public sealed partial class SettingsView : UserControl
     /// <param name="own">The choice that is no fixed colour, and how it is stored.</param>
     private void BuildSwatches(StackPanel row, string what, (string Name, string Value) own, Func<NexusSettings, string> get, Func<NexusSettings, string, NexusSettings> set)
     {
+        if (own.Value == "system") AddSwatch(L.T("Fire purple"), Theme.FirePurple, Theme.ParseHex(Theme.FirePurple, default));
         foreach (var (name, hex) in Theme.Presets) AddSwatch(L.T(name), hex, Theme.ParseHex(hex, default));
         AddSwatch(own.Name, own.Value, own.Value == "system" ? Theme.ParseHex(SystemAppearance.AccentHex(), default) : null);
 

@@ -31,6 +31,10 @@ public sealed class UpdateController : IDisposable
     /// <summary>The setup runs. "Hide" closes its window, but a second setup must not start beside it.</summary>
     public bool IsInstalling { get; set; }
 
+    /// <summary>What the setup would break off when it closes NaRa, as a sentence. Null when nothing is on its way.</summary>
+    public string? WhyNotNow => _host.Downloads.IsBusy ? L.T("NaRa is still installing apps. Update it when they are done.")
+        : ForceUninstallDialog.IsBusy ? L.T("NaRa is still uninstalling apps. Update it when they are done.") : null;
+
     /// <summary>On the UI thread.</summary>
     public event Action? Changed;
 
@@ -62,8 +66,7 @@ public sealed class UpdateController : IDisposable
     {
         _host.ShowMain();
         if (IsInstalling) { _host.Post(new Notice(NoticeKind.Info, L.T("The update is being installed. NaRa closes in a moment and opens again by itself."))); return; }
-        // The setup would close NaRa in the middle of it.
-        if (_host.Downloads.IsBusy) { _host.Post(new Notice(NoticeKind.Info, L.T("NaRa is still installing apps. Update it when they are done."))); return; }
+        if (WhyNotNow is { } busy) { _host.Post(new Notice(NoticeKind.Info, busy)); return; }
         var root = (FrameworkElement)_host.MainWindow!.Content;
         // A window that was only just created cannot show a dialog yet.
         if (root.IsLoaded) Open();

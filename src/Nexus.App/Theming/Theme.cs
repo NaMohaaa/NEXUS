@@ -12,6 +12,9 @@ namespace Nexus.App.Theming;
 /// <summary>Accent colour, light/dark and backdrop, applied live without restarting or re-creating windows.</summary>
 public static class Theme
 {
+    /// <summary>NaRa's own colour.</summary>
+    public const string FirePurple = "#A855F7";
+
     public static readonly IReadOnlyList<(string Name, string Hex)> Presets =
     [
         ("Blue", "#5B8CFF"), ("Cyan", "#22B8DB"), ("Mint", "#2FBF93"), ("Lime", "#8DB83A"),

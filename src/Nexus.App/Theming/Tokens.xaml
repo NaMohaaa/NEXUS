@@ -24,6 +24,18 @@
             <SolidColorBrush x:Key="NxAccentSoftBrush" Color="#2E5B8CFF" />
             <SolidColorBrush x:Key="NxOnAccentBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="NxSelectionMarkBrush" Color="Transparent" />
+            <SolidColorBrush x:Key="NxHearthTextBrush" Color="#FBF7FF" />
+            <SolidColorBrush x:Key="NxHearthMutedBrush" Color="#C9BCDB" />
+            <SolidColorBrush x:Key="NxHearthStrokeBrush" Color="#1AECD6FF" />
+            <LinearGradientBrush x:Key="NxHearthBrush" StartPoint="0,0" EndPoint="1,0.35">
+                <GradientStop Offset="0.1" Color="#1B0D2E" />
+                <GradientStop Offset="0.7" Color="#0A0411" />
+            </LinearGradientBrush>
+            <RadialGradientBrush x:Key="NxEmberBrush" Center="0.5,1.05" GradientOrigin="0.5,1.05" RadiusX="0.5" RadiusY="0.95">
+                <GradientStop Offset="0" Color="#E67D14EA" />
+                <GradientStop Offset="0.38" Color="#6B7D14EA" />
+                <GradientStop Offset="1" Color="#007D14EA" />
+            </RadialGradientBrush>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="NxBaseBrush" Color="#F1F3F7" />
@@ -46,6 +58,18 @@
             <SolidColorBrush x:Key="NxAccentSoftBrush" Color="#295B8CFF" />
             <SolidColorBrush x:Key="NxOnAccentBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="NxSelectionMarkBrush" Color="Transparent" />
+            <SolidColorBrush x:Key="NxHearthTextBrush" Color="#FBF7FF" />
+            <SolidColorBrush x:Key="NxHearthMutedBrush" Color="#C9BCDB" />
+            <SolidColorBrush x:Key="NxHearthStrokeBrush" Color="#1AECD6FF" />
+            <LinearGradientBrush x:Key="NxHearthBrush" StartPoint="0,0" EndPoint="1,0.35">
+                <GradientStop Offset="0.1" Color="#1B0D2E" />
+                <GradientStop Offset="0.7" Color="#0A0411" />
+            </LinearGradientBrush>
+            <RadialGradientBrush x:Key="NxEmberBrush" Center="0.5,1.05" GradientOrigin="0.5,1.05" RadiusX="0.5" RadiusY="0.95">
+                <GradientStop Offset="0" Color="#E67D14EA" />
+                <GradientStop Offset="0.38" Color="#6B7D14EA" />
+                <GradientStop Offset="1" Color="#007D14EA" />
+            </RadialGradientBrush>
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <SolidColorBrush x:Key="NxBaseBrush" Color="{ThemeResource SystemColorWindowColor}" />
@@ -69,6 +93,11 @@
             <SolidColorBrush x:Key="NxOnAccentBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
             <!-- There the soft colour is the colour of the window, so a selected row needs a mark of its own. -->
             <SolidColorBrush x:Key="NxSelectionMarkBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="NxHearthTextBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="NxHearthMutedBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="NxHearthStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="NxHearthBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="NxEmberBrush" Color="Transparent" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 </ResourceDictionary>

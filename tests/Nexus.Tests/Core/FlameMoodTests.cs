@@ -82,4 +82,16 @@ public sealed class FlameMoodTests
         paused.Step(-5);
         Assert.InRange(paused.Moment, 0, 0.2);
     }
+
+    [Fact]
+    public void The_words_for_the_mood_do_not_flicker()
+    {
+        Assert.Equal([0, 1, 2], new[] { 0.10, 0.30, 0.90 }.Select(load => FlameMood.LevelOf(load, 0)));
+        // A little less than what made it busy is still busy.
+        Assert.Equal(0, FlameMood.LevelOf(0.15, 0));
+        Assert.Equal(1, FlameMood.LevelOf(0.15, 1));
+        Assert.Equal(0, FlameMood.LevelOf(0.12, 1));
+        Assert.Equal(1, FlameMood.LevelOf(0.52, 1));
+        Assert.Equal(2, FlameMood.LevelOf(0.52, 2));
+    }
 }

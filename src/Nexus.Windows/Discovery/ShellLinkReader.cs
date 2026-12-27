@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using Nexus.Core;
 using Nexus.Core.Library;
+using PackagedApps = Nexus.Windows.Launching.PackagedApps;
 
 namespace Nexus.Windows.Discovery;
 
@@ -56,6 +57,8 @@ public static unsafe class ShellLinkReader
         if (target is null && TargetFromIdList(shell) is { } name)
         {
             if (name.StartsWith(AppsFolderPrefix, StringComparison.OrdinalIgnoreCase)) aumid ??= name[AppsFolderPrefix.Length..];
+            // Shortcuts made from the id itself give back the bare id.
+            else if (PackagedApps.IsPackagedAumid(name)) aumid ??= name;
             else if (AsPath(name) is { } file) target = file;
             else if (ResolvedApp.LooksLikeUri(name)) uri = name;
             else shellTarget = name;

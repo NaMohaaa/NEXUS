@@ -63,6 +63,8 @@ public sealed class UpdateDialog
 
             await using var setup = await service.OpenSetupAsync(_update, _closed.Token);
             _closed.Token.ThrowIfCancellationRequested();
+            // Much can have begun while it was downloading. From here on nothing does.
+            if (_host.Updates.WhyNotNow is { } busy) throw new UpdateException(busy);
             _host.Updates.IsInstalling = true;
             Working(L.T("Installing. NaRa closes in a moment and opens again by itself."), L.T("Hide"));
             _bar.IsIndeterminate = true;

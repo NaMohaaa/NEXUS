@@ -211,7 +211,10 @@ internal static unsafe class IconFrames
         if (resource == 0) return null;
         var size = (int)IconInterop.SizeofResource(module, resource);
         var data = IconInterop.LockResource(IconInterop.LoadResource(module, resource));
-        return data == null || size <= 0 ? null : new ReadOnlySpan<byte>(data, size).ToArray();
+        if (data == null || size <= 0) return null;
+        // Mapped from the file: if its stick is pulled out now, reading it directly would end NaRa. This way it only fails.
+        var bytes = new byte[size];
+        fixed (byte* target = bytes) return IconInterop.ReadProcessMemory(-1 /* this process */, data, target, size, out var read) && read == size ? bytes : null;
     }
 
     /// <summary>Resource names seen so far, kept alive as native strings. There are few distinct ones ("MAINICON", "IDI_ICON1").</summary>

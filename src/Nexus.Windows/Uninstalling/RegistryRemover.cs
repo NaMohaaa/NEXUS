@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.Win32;
 using Nexus.Core;
 using Nexus.Core.Uninstalling;
+using Nexus.Windows.Integration;
 
 namespace Nexus.Windows.Uninstalling;
 
@@ -108,11 +109,12 @@ internal sealed class RegistryRemover(RegistryPlaces places, Func<string, bool>?
             File.WriteAllText(file, RegFile.Removal(items), Encoding.Unicode);
             try
             {
-                // Held open until it is done: what runs with administrator rights must be what was written here.
+                // Held open until it is done: what runs with administrator rights must be what was written here. And it is called by the name that it
+                // really has, because a folder above it could be a link that leads somewhere else a moment later.
                 using var hold = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
                 using (var reader = new StreamReader(hold, Encoding.Unicode, true, -1, leaveOpen: true))
                     if (reader.ReadToEnd() != RegFile.Removal(items)) return false;
-                return _importElevated(file);
+                return _importElevated(Disk.RealPath(hold.SafeFileHandle) ?? throw new IOException("Windows does not say where it is"));
             }
             finally { File.Delete(file); }
         }

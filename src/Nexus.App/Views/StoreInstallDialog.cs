@@ -60,6 +60,7 @@ public sealed class StoreInstallDialog
         closed.Cancel();
         var ready = await loading;
         if (answer != ContentDialogResult.Primary) return false;
+        if (_host.Updates.IsInstalling) { _host.Updates.Show(); return false; }
         // With the terms that were shown. Should there be others by then, the installation stops and says so.
         foreach (var (item, details) in ready) _host.Downloads.Add(item.Id, NameOf(item, details), details.Terms);
         return ready.Count > 0;

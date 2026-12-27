@@ -786,7 +786,13 @@
     "{0}, {1}": "{0}، {1}",
     "{0}: {1}": "{0}: {1}",
     "{0}: {1}.": "{0}: {1}.",
-    "“Uninstall” runs their own uninstallers. “Burn” also clears away what they leave behind.": "«إلغاء التثبيت» يشغّل برامج إلغاء التثبيت الخاصة بها. و«حرق» يزيل أيضًا ما تتركه خلفها."
+    "“Uninstall” runs their own uninstallers. “Burn” also clears away what they leave behind.": "«إلغاء التثبيت» يشغّل برامج إلغاء التثبيت الخاصة بها. و«حرق» يزيل أيضًا ما تتركه خلفها.",
+    "Your PC is at rest": "جهازك مرتاح",
+    "Your PC is busy": "جهازك مشغول",
+    "Your PC is working hard": "جهازك يعمل بجهد",
+    "NaRa is still uninstalling apps. If it quits now, the uninstaller that is open goes on by itself, but nothing after it is removed.": "لا يزال NaRa يزيل التطبيقات. إذا أُغلق الآن فستكمل أداة الإزالة المفتوحة وحدها، ولن يُزال ما بعدها.",
+    "NaRa is still uninstalling apps. Update it when they are done.": "لا يزال NaRa يزيل تطبيقات. حدّثه بعد اكتمالها.",
+    "Fire purple": "بنفسجي النار"
   },
   "counts": {
     "Add all {0} apps": ["إضافة تطبيق واحد", "إضافة كلا التطبيقين", "إضافة كل التطبيقات ({0})", "إضافة كل التطبيقات ({0})", "إضافة كل التطبيقات ({0})"],

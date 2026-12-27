@@ -21,15 +21,23 @@ namespace Nexus.App.Views;
 /// </summary>
 public static class ForceUninstallDialog
 {
-    private static bool _busy;
-
     /// <summary>One uninstallation at a time, whether it is of one app or of several.</summary>
-    internal static bool TryBegin() => !_busy && (_busy = true);
-    internal static void End() => _busy = false;
+    public static bool IsBusy { get; private set; }
+    /// <summary>From the user's yes until everything is done. What is only asked or reported can be broken off without harm.</summary>
+    public static bool IsWorking { get; internal set; }
+
+    internal static bool TryBegin(AppHost host)
+    {
+        // The setup of the update is going to close NaRa, and this with it.
+        if (host.Updates.IsInstalling) { host.Updates.Show(); return false; }
+        return !IsBusy && (IsBusy = true);
+    }
+
+    internal static void End() => IsBusy = IsWorking = false;
 
     public static async Task ShowAsync(AppHost host, AppItem item, XamlRoot root)
     {
-        if (!TryBegin()) return;
+        if (!TryBegin(host)) return;
         var changed = false;
         using var tooLate = new CancellationTokenSource();
         try
@@ -52,7 +60,7 @@ public static class ForceUninstallDialog
             await Task.WhenAny(measuring, Task.Delay(1000));
             var show = new Show(new BurningIcon(item, root.RasterizationScale), measuring.IsCompleted ? await measuring : null, () => host.Diary.NoteOwnWork(item.App.Entry.Name, DiaryKind.Removed));
             tooLate.Cancel();
-            changed = true;
+            changed = IsWorking = true;
             if (plan.PackageFamily is not null) await RemoveStoreAppAsync(root, plan, show);
             else if (await RunUninstallerAsync(root, uninstaller, plan))
             {
@@ -181,6 +189,7 @@ public static class ForceUninstallDialog
         var report = await Busy(root, L.N(chosen.Count, "Removing {0} item…", "Removing {0} items…"), uninstaller.RemoveAsync(plan, chosen, host.MainWindow?.Handle ?? 0), BurnRules.WillGo(plan, chosen, left.Items.Count, MayExist) ? show.Icon : null);
         var gone = BurnRules.IsGone(plan, report.Items.Count(i => i.Error is null), left.Items.Count, MayExist);
         if (gone) show.Gone();
+        IsWorking = false;
         await ReportAsync(host, root, plan, report, gone ? show : null);
     }
 
@@ -346,7 +355,7 @@ public static class ForceUninstallDialog
     {
         // Added by hand and gone now: nothing else would take it out of the list.
         foreach (var item in items)
-            if (item.App.Entry.TargetPath is { } target && !Path.Exists(target) && Directory.Exists(Path.GetPathRoot(target)))
+            if (item.App.Entry.TargetPath is { } target && !MayExist(target))
                 foreach (var manual in host.Library.Data.ManualApps.Where(m => item.App.Entry.Keys.Contains("manual:" + m.Id)).ToList()) host.Library.RemoveManual(manual.Id);
         _ = host.RescanAsync(force: false);
     }

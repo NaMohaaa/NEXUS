@@ -2,6 +2,7 @@ using System.Globalization;
 using Nexus.Core;
 using Nexus.Core.Model;
 using Nexus.Core.Uninstalling;
+using Nexus.Windows.Integration;
 using Nexus.Windows.Launching;
 using Windows.ApplicationModel;
 using Windows.Management.Deployment;
@@ -138,7 +139,7 @@ public sealed class ForceUninstaller
         var files = chosen.Where(i => !i.IsRegistry && !done.ContainsKey(i)).ToList();
         var recycled = Recycler.Recycle([.. files.Select(f => f.Path)], path => files.Find(f => f.Path.Equals(path, StringComparison.OrdinalIgnoreCase)) is { } file ? Check(file, plan) : PathGuard.Unclear, owner, attended);
         foreach (var file in files)
-            done[file] = new RemovedItem(file, recycled.Failed.TryGetValue(file.Path, out var why) ? why : Path.Exists(file.Path) ? "Windows did not allow it" : null, recycled.Removed.GetValueOrDefault(file.Path));
+            done[file] = new RemovedItem(file, recycled.Failed.TryGetValue(file.Path, out var why) ? why : Disk.IsGoneForGood(file.Path) ? null : "Windows did not allow it", recycled.Removed.GetValueOrDefault(file.Path));
 
         var entries = chosen.Where(i => i.IsRegistry && !done.ContainsKey(i)).ToList();
         // The folder stayed, so the program still needs its entries, and Windows the record to uninstall it another day.
@@ -166,7 +167,7 @@ public sealed class ForceUninstaller
         return known && PcReader.Shortcut(item.Path) is not null ? null : PathGuard.Unclear;
     }
 
-    private static bool IsGone(Leftover item) => item.IsRegistry ? !RegistryRemover.Exists(item) : !Path.Exists(item.Path);
+    private static bool IsGone(Leftover item) => item.IsRegistry ? !RegistryRemover.Exists(item) : Disk.IsGoneForGood(item.Path);
 
     private string NewBackupFolder(string app)
     {

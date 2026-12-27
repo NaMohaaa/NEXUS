@@ -14,6 +14,10 @@ public sealed class FlameMood
     /// <summary>After a pause the fire goes on where it was instead of jumping.</summary>
     private const double LongestStep = 0.25;
 
+    /// <summary>From which load on the PC is said to be busy, and to work hard. Less to go back, so that the words do not flicker.</summary>
+    private static readonly double[] Levels = [0.18, 0.55];
+    private const double Margin = 0.05;
+
     private double _aim = FirePainter.Normal;
 
     /// <summary>0 is calm, 1 is wild.</summary>
@@ -29,6 +33,10 @@ public sealed class FlameMood
         var aim = Math.Clamp((load - Idle) / (Busy - Idle), 0, 1);
         if (aim is 0 or 1 || Math.Abs(aim - _aim) >= Unimportant) _aim = aim;
     }
+
+    /// <summary>0 when the PC is at rest, 1 when it is busy, 2 when it works hard.</summary>
+    /// <param name="before">What it was the last time.</param>
+    public static int LevelOf(double load, int before) => Levels.Where((from, at) => load >= from - (before > at ? Margin : 0)).Count();
 
     /// <summary>The fire burns as usual, whatever the PC does.</summary>
     public void Relax() => _aim = FirePainter.Normal;

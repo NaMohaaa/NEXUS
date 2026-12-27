@@ -159,6 +159,9 @@ public sealed partial class AppItem : Observable
         Raise(nameof(Icon)); Raise(nameof(SmallIcon)); Raise(nameof(MonogramVisibility)); Raise(nameof(HasMonogram));
     }
 
+    /// <summary>The file with its icon, once that is known.</summary>
+    public string? IconFile => _iconPath;
+
     public static string RelativeTime(DateTimeOffset then, DateTimeOffset now)
     {
         var span = now - then;

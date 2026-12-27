@@ -73,6 +73,30 @@ public sealed class DesktopTidyTests : IDisposable
         Assert.Equal("Shared", Assert.Single(found, f => f.IsPublic).Name);
     }
 
+    [Fact]
+    public void An_internet_shortcut_is_read_by_section()
+    {
+        Assert.True(DesktopTidy.IsAppShortcut(File_(_user, "A.url", "[Other]\r\nURL=https://example.com/\r\n[InternetShortcut]\r\nURL=steam://rungameid/1\r\n")));
+        Assert.False(DesktopTidy.IsAppShortcut(File_(_user, "B.url", "[Other]\r\nURL=steam://rungameid/1\r\n[InternetShortcut]\r\nURL=https://example.com/\r\n")));
+    }
+
+    [Fact]
+    public void A_shortcut_to_the_address_of_a_launcher_is_one_to_an_app()
+    {
+        Assert.True(DesktopTidy.IsAppShortcut(LinkToItem(_user, "Game.lnk", "steam://rungameid/1")));
+        Assert.False(DesktopTidy.IsAppShortcut(LinkToItem(_user, "Site.lnk", "https://example.com/")));
+    }
+
+    [Fact, Trait("Category", "Machine")]
+    public async Task A_shortcut_to_a_Store_app_names_its_id()
+    {
+        const string id = "windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel";
+        var file = LinkToItem(_user, "Settings app.lnk", @"shell:AppsFolder\" + id);
+        var link = await StaThread.Run("test", () => Nexus.Windows.Discovery.ShellLinkReader.Read(file));
+        Assert.Equal(id, link?.Aumid);
+        Assert.Null(link?.ShellTarget);
+    }
+
     [Fact, Trait("Category", "Machine")]
     public void Tells_Store_apps_from_places()
     {

@@ -33,6 +33,7 @@ public sealed partial class LibraryView : UserControl
     private readonly LibraryViewModel _vm;
     private bool _welcome;
     private bool _dragging;
+    private bool _hearthInSight = true;
     /// <summary>The last real width: while another page covers this view, ActualWidth reads zero.</summary>
     private double _gridWidth;
     private IconScale _sizedFor;
@@ -63,8 +64,13 @@ public sealed partial class LibraryView : UserControl
         _vm.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(LibraryViewModel.IsEmpty) or nameof(LibraryViewModel.IsScanning)) SyncEmpty();
+            else if (e.PropertyName is nameof(LibraryViewModel.Status)) SyncMood();
         };
         _host.HotkeyStateChanged += () => { if (_welcome) SyncWelcome(); };
+        _host.AppearanceChanged += SyncMood;
+        Flame.PcLevelChanged += SyncMood;
+        // Scrolled out of sight it needs no fire.
+        Hearth.EffectiveViewportChanged += (_, e) => { _hearthInSight = e.BringIntoViewDistanceY < Hearth.ActualHeight; LightHearth(); };
         OnViewChanged();
     }
 
@@ -76,6 +82,10 @@ public sealed partial class LibraryView : UserControl
 
     private void OnViewChanged()
     {
+        LightHearth();
+        // What was chosen on one page is out of sight on the next, and must not be meant there.
+        if (AppGrid.SelectedItems.Count > 0) AppGrid.SelectedItems.Clear();
+        if (AppList.SelectedItems.Count > 0) AppList.SelectedItems.Clear();
         if (!_vm.ShowsLibrary) return;
         Sync();
         ActiveList.ScrollIntoViewTop();
@@ -101,7 +111,8 @@ public sealed partial class LibraryView : UserControl
 
         TitleText.Text = searching ? L.T("Search") : _vm.Title;
         var hasGrid = !IsHome || Wants(ShownParts.HomeApps);
-        SubtitleText.Text = searching || !hasGrid ? "" : _vm.Subtitle;
+        // On Home the hearth says how many there are.
+        SubtitleText.Text = searching || IsHome ? "" : _vm.Subtitle;
 
         var list = ListMode;
         AppGrid.Visibility = !searching && !list ? Visibility.Visible : Visibility.Collapsed;
@@ -121,6 +132,8 @@ public sealed partial class LibraryView : UserControl
         AppsHeading.Visibility = Show(_vm.ViewItems.Count > 0);
         SyncCards();
         if (_welcome) SyncWelcome();
+        SyncMood();
+        LightHearth();
 
         SortButton.Visibility = Show(!_vm.HasOwnOrder && !searching && hasGrid);
         var order = L.T(SortNames.First(n => n.Mode == s.Sort).Text);
@@ -171,9 +184,26 @@ public sealed partial class LibraryView : UserControl
         }
     }
 
+    private void LightHearth()
+    {
+        var isLit = _vm.ShowsLibrary && IsHome && !_vm.IsSearching && _hearthInSight;
+        foreach (var fire in Fires.Children.OfType<Flame>()) fire.IsLit = isLit;
+    }
+
+    /// <summary>In words what the fire shows. Without a fire that follows the PC there is only the list of apps to speak of.</summary>
+    private void SyncMood()
+    {
+        var level = _host.Animate && _host.Settings.Current.FlameFollowsPc ? Flame.PcLevel : null;
+        var mood = level switch { 0 => L.T("Your PC is at rest"), 1 => L.T("Your PC is busy"), 2 => L.T("Your PC is working hard"), _ => null };
+        MoodText.Text = mood ?? _vm.Status;
+        MoodStatus.Text = _vm.Status;
+        MoodStatus.Visibility = Show(mood is not null);
+    }
+
     private void SyncWelcome()
     {
         WelcomeCard.Visibility = Show(_vm.ViewItems.Count > 0);
+        Greeting.Visibility = Show(_vm.ViewItems.Count == 0);
         var count = _vm.ViewItems.Count;
         var s = _host.Settings.Current;
         WelcomeTitle.Text = L.N(count, "NaRa found {0} app on this PC", "NaRa found {0} apps on this PC");
@@ -190,6 +220,8 @@ public sealed partial class LibraryView : UserControl
     private void OnGridSizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (e.NewSize.Width > 0) _gridWidth = e.NewSize.Width;
+        // In a narrow window the words come first, and the fires get smaller.
+        FiresColumn.Width = new GridLength(Math.Clamp((_gridWidth - 56) * 0.5, 140, 440));
         SizeAllTiles();
         SyncCards();
     }
@@ -396,6 +428,7 @@ public sealed partial class LibraryView : UserControl
     {
         _welcome = false;
         WelcomeCard.Visibility = Visibility.Collapsed;
+        Greeting.Visibility = Visibility.Visible;
     }
 }
 

@@ -1,5 +1,6 @@
 using Nexus.Core;
 using Nexus.Core.Model;
+using UrlFile = Nexus.Windows.Discovery.UrlFile;
 using Nexus.Windows.Launching;
 
 namespace Nexus.Windows.Integration;
@@ -145,7 +146,7 @@ public sealed class DesktopTidy
             return Path.GetExtension(file).ToLowerInvariant() switch
             {
                 ".appref-ms" => true,
-                ".url" => PointsToApp(ReadUrl(file)),
+                ".url" => PointsToApp(UrlFile.Read(file)?.Url),
                 ".lnk" => ShellLinkFile.TryRead(file) is { } link && PointsToApp(link),
                 _ => false,
             };
@@ -179,17 +180,10 @@ public sealed class DesktopTidy
         }
         // No file behind it. Apps are named by their id alone; places such as the Recycle Bin by "::{…}".
         if (link.TargetName is not { } id || id.StartsWith("::", StringComparison.Ordinal)) return false;
-        if (PackagedApps.IsPackagedAumid(id)) return true;
+        if (PackagedApps.IsPackagedAumid(id) || PointsToApp(id)) return true;
         if (!LaunchInterop.TryParse(AppLauncher.AppsFolder + id, out var pidl)) return false;
         System.Runtime.InteropServices.Marshal.FreeCoTaskMem(pidl);
         return true;
-    }
-
-    private static string? ReadUrl(string file)
-    {
-        foreach (var line in File.ReadLines(file))
-            if (line.StartsWith("URL=", StringComparison.OrdinalIgnoreCase)) return line[4..].Trim();
-        return null;
     }
 
     private static string KnownFolder(Environment.SpecialFolder folder) => Environment.GetFolderPath(folder, Environment.SpecialFolderOption.DoNotVerify);

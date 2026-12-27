@@ -47,6 +47,10 @@ internal static unsafe partial class IconInterop
         public fixed char Path[260];
     }
 
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool ReadProcessMemory(nint process, void* from, void* to, nint size, out nint read);
+
     [LibraryImport("shell32.dll")]
     internal static partial int SHCreateItemFromIDList(nint pidl, in Guid interfaceId, out nint item);
 

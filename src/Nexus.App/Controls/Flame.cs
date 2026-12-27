@@ -36,6 +36,19 @@ public sealed partial class Flame : Grid
     private uint[] _pixels = [];
     private Stream? _screen;
     private bool _loading;
+    private bool _isLit = true;
+
+    /// <summary>On the black plate of the icon. Otherwise what is behind shines through. To set before it is shown.</summary>
+    public bool Plate { get; set; } = true;
+    /// <summary>How far it is ahead in the loop, from 0 to 1, so that fires side by side do not move as one.</summary>
+    public double Ahead { get; set; }
+    /// <summary>Off while the page around it is not shown.</summary>
+    public bool IsLit { get => _isLit; set { if (_isLit != value) { _isLit = value; Sync(); } } }
+
+    /// <summary>See <see cref="FlameMood.LevelOf"/>. Null until the load of the PC was measured for the first time.</summary>
+    public static int? PcLevel { get; private set; }
+    /// <summary>On the UI thread.</summary>
+    public static event Action? PcLevelChanged;
 
     public Flame()
     {
@@ -73,7 +86,7 @@ public sealed partial class Flame : Grid
 
     private void Sync()
     {
-        if (_root is not { IsHostVisible: true })
+        if (!_isLit || _root is not { IsHostVisible: true })
         {
             // The last picture stays on the control, so that the window does not open with a hole. Everything else can go.
             Stop();
@@ -91,7 +104,7 @@ public sealed partial class Flame : Grid
         else
         {
             Stop();
-            Show(0, FirePainter.Normal);
+            Show(Ahead, FirePainter.Normal);
         }
     }
 
@@ -101,11 +114,11 @@ public sealed partial class Flame : Grid
         _loading = true;
         try
         {
-            var painter = await Task.Run(() => new FirePainter(FireFilm.Open(Film), side, plate: true));
+            var painter = await Task.Run(() => new FirePainter(FireFilm.Open(Film), side, Plate));
             var picture = new WriteableBitmap(side, side);
             (_painter, _pixels, _screen) = (painter, new uint[side * side], picture.PixelBuffer.AsStream());
             _image.Source = picture;
-            Show(Mood.Moment, Mood.Strength);
+            Show(Mood.Moment + Ahead, Mood.Strength);
         }
         catch (Exception ex)
         {
@@ -166,9 +179,14 @@ public sealed partial class Flame : Grid
     {
         var now = Stopwatch.GetTimestamp();
         if (_following is null) Mood.Relax();
-        else if (PcLoad.Current is { } load) Mood.Feel(load.Highest);
+        else if (PcLoad.Current is { } load)
+        {
+            Mood.Feel(load.Highest);
+            var level = FlameMood.LevelOf(load.Highest, PcLevel ?? 0);
+            if (level != PcLevel) { PcLevel = level; PcLevelChanged?.Invoke(); }
+        }
         Mood.Step(Stopwatch.GetElapsedTime(_lastStep, now).TotalSeconds);
         _lastStep = now;
-        foreach (var flame in Burning) flame.Show(Mood.Moment, Mood.Strength);
+        foreach (var flame in Burning) flame.Show(Mood.Moment + flame.Ahead, Mood.Strength);
     }
 }

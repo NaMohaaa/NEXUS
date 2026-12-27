@@ -68,6 +68,8 @@ public sealed partial class PacksView : UserControl, IPage
     private async Task EditAsync(Pack pack)
     {
         if (await PackEditDialog.ShowAsync(_host, XamlRoot, pack, pack.Apps.Count == 0 && pack.Id.Length == 0 ? L.T("New pack") : L.T("Edit pack")) is not { } saved) return;
+        // What was typed in the search box must not hide the pack that was just made.
+        if (!Vm.Mine.Any(i => i.Pack.Id == saved.Id)) _host.MainWindow?.ClearSearch();
         // The card was replaced by a new one, and the focus went with the old one.
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
@@ -82,7 +84,9 @@ public sealed partial class PacksView : UserControl, IPage
 
     private async void OnOpenFile(object sender, RoutedEventArgs e)
     {
-        if (await Pickers.OpenFileAsync(XamlRoot, PackFile.Extension) is { } path) await PackOpenDialog.ShowAsync(_host, XamlRoot, path);
+        if (await Pickers.OpenFileAsync(XamlRoot, PackFile.Extension) is not { } path) return;
+        _host.MainWindow?.ClearSearch();
+        await PackOpenDialog.ShowAsync(_host, XamlRoot, path);
     }
 
     private void OnMore(object sender, RoutedEventArgs e)

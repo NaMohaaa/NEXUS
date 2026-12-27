@@ -88,7 +88,7 @@ internal static class Recycler
             // The disk has the last word.
             foreach (var path in queued)
             {
-                if (!Path.Exists(path)) result.Removed[path] = sink.InBin.GetValueOrDefault(path);
+                if (Disk.IsGoneForGood(path)) result.Removed[path] = sink.InBin.GetValueOrDefault(path);
                 else if (string.Equals(path, sink.WithoutBin, StringComparison.OrdinalIgnoreCase)) result.Failed[path] = NoBin;
                 else if (sink.Refused is { } refused && string.Equals(path, refused.Path, StringComparison.OrdinalIgnoreCase)) result.Failed[path] = refused.Why;
                 else if (declined) result.Failed[path] = elevate ? "administrator rights were not given" : "it was cancelled";

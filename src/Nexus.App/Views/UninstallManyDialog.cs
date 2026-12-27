@@ -32,7 +32,7 @@ public static class UninstallManyDialog
     {
         if (items.Count == 0) return;
         if (burn && items.Count == 1) { await ForceUninstallDialog.ShowAsync(host, items[0], root); return; }
-        if (!TryBegin()) return;
+        if (!TryBegin(host)) return;
         var changed = false;
         using var tooLate = new CancellationTokenSource();
         try
@@ -62,9 +62,10 @@ public static class UninstallManyDialog
                 await Task.WhenAny(Task.WhenAll(lines.Select(l => l.Measuring!)), Task.Delay(1500));
             }
             tooLate.Cancel();
-            changed = true;
+            changed = IsWorking = true;
             await RunAsync(host, root, uninstaller, lines, burn);
             if (burn) await RemoveLeftoversAsync(host, root, uninstaller, lines);
+            IsWorking = false;
             await ReportAsync(host, root, lines, burn);
         }
         catch (Exception ex)

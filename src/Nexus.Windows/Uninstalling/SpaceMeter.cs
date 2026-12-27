@@ -2,6 +2,7 @@ using Nexus.Core;
 using Nexus.Core.Discovery;
 using Nexus.Core.Uninstalling;
 using Windows.Management.Deployment;
+using Nexus.Windows.Integration;
 
 namespace Nexus.Windows.Uninstalling;
 
@@ -44,8 +45,8 @@ public sealed class SpaceMeter
         try
         {
             // Windows tidies up after a Store app when it has already said that it is done.
-            for (var i = 0; _isStoreApp && i < 10 && _before.Exists(p => Path.Exists(p.Path)); i++) await Task.Delay(200, ct).ConfigureAwait(false);
-            var places = _before.ConvertAll(p => new MeasuredPlace(p.Path, p.Bytes, !Path.Exists(p.Path) ? 0 : _isStoreApp ? null : Measure(p.Path, ct)));
+            for (var i = 0; _isStoreApp && i < 10 && _before.Exists(p => !Disk.IsGoneForGood(p.Path)); i++) await Task.Delay(200, ct).ConfigureAwait(false);
+            var places = _before.ConvertAll(p => new MeasuredPlace(p.Path, p.Bytes, Disk.IsGoneForGood(p.Path) ? 0 : _isStoreApp ? null : Measure(p.Path, ct)));
             var binned = removed.Where(r => r is { Error: null, Item.IsRegistry: false }).Select(r => new BinnedItem(r.Item.Path, r.InBin is { } bin ? Measure(bin, ct) : null));
             return Reclaimed.From(places, [.. binned]);
         }

@@ -71,8 +71,10 @@ public sealed class AppHost
         _settings = new SettingsService(paths);
         L.Use(_settings.Current.Language);
         _library = new LibraryService(paths);
-        _applied = _settings.Current;
         IsFirstRun = !_settings.Current.FirstRunDone;
+        // The purple of its fire, for whoever starts it for the first time. Everybody else keeps the colour they have.
+        if (IsFirstRun && _settings.Current.Accent == new NexusSettings().Accent) _settings.Update(s => s with { Accent = Theme.FirePurple });
+        _applied = _settings.Current;
         Catalog = new CatalogService(paths, WindowsDiscovery.CreateSources(), new RuleBasedCategorizer());
         Packs = new PackLibrary(paths);
         Backup = new BackupService(paths, _settings, _library, packs: Packs);
@@ -203,11 +205,23 @@ public sealed class AppHost
         if (!options.Autostart && !options.Minimized && !options.Rescan) ShowMain();
     }
 
-    /// <summary>When the user wants it: while apps are being installed, only after a question. Windows and the setup do not wait for an answer.</summary>
+    /// <summary>When the user wants it: while apps are being installed or uninstalled, only after a question. Windows and the setup do not wait for an answer.</summary>
     public async Task AskToQuitAsync(bool startAgain = false)
     {
         if (_asking) { ShowMain(); return; }
-        if (Downloads.IsBusy)
+        if (ForceUninstallDialog.IsWorking)
+        {
+            _asking = true;
+            try
+            {
+                ShowMain();
+                var text = L.T("NaRa is still uninstalling apps. If it quits now, the uninstaller that is open goes on by itself, but nothing after it is removed.");
+                // Not a dialog of the window: that would close the one that shows how far it is, and closing that one means "Stop".
+                if (!await Question.AskAsync(_main!.Handle, L.T("Quit NaRa now?"), text, L.IsArabic)) return;
+            }
+            finally { _asking = false; }
+        }
+        else if (Downloads.IsBusy)
         {
             _asking = true;
             try
@@ -324,6 +338,7 @@ public sealed class AppHost
     public void OpenPack(string path)
     {
         ShowMain();
+        _main!.ClearSearch();
         Apps.Navigate(new ViewKey(ViewKind.Packs));
         var root = (FrameworkElement)_main!.Content;
         if (root.IsLoaded) Show();

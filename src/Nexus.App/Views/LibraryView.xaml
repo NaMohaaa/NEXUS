@@ -93,24 +93,36 @@
                 </GridView.ItemsPanel>
                 <GridView.Header>
                     <StackPanel x:Name="HomeHeader" Margin="6,4,6,10" Spacing="26">
-                        <!-- First run -->
-                        <Border x:Name="WelcomeCard" Style="{StaticResource NxCard}" Padding="20,18" Visibility="Collapsed">
-                            <Grid ColumnSpacing="18">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                <controls:Flame Width="56" Height="56" VerticalAlignment="Top" />
-                                <StackPanel Grid.Column="1" Spacing="12">
-                                    <StackPanel Spacing="3">
-                                        <TextBlock x:Name="WelcomeTitle" Style="{StaticResource NxSection}" FontSize="16" />
-                                        <TextBlock x:Name="WelcomeText" Style="{StaticResource NxBody}" FontSize="13" Foreground="{ThemeResource NxTextMutedBrush}" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Button x:Name="WelcomeTidy" Content="{controls:T Text='Tidy my desktop'}" Style="{StaticResource AccentButtonStyle}" CornerRadius="8" Click="OnWelcomeTidy" />
-                                        <Button x:Name="WelcomeStartup" Content="{controls:T Text='Start with Windows'}" CornerRadius="8" Click="OnWelcomeStartup" />
-                                        <Button Content="{controls:T Text='Got it'}" Style="{StaticResource NxGhostButton}" Click="OnWelcomeDismiss" />
-                                    </StackPanel>
+                        <!-- The hearth: the fire burns as hard as the PC works. It is always dark, because fire needs the night. -->
+                        <Grid x:Name="Hearth" RequestedTheme="Dark" MinHeight="168" CornerRadius="18" BorderThickness="1" Background="{ThemeResource NxHearthBrush}" BorderBrush="{ThemeResource NxHearthStrokeBrush}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition x:Name="FiresColumn" Width="440" /></Grid.ColumnDefinitions>
+                            <Border Grid.Column="1" Background="{ThemeResource NxEmberBrush}" />
+                            <Viewbox Grid.Column="1" Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Bottom" AutomationProperties.AccessibilityView="Raw">
+                                <Grid x:Name="Fires" Width="440" FlowDirection="LeftToRight">
+                                    <controls:Flame Plate="False" Ahead="0.61" Width="71" Height="71" Margin="9,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
+                                    <controls:Flame Plate="False" Ahead="0.23" Width="77" Height="77" Margin="358,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
+                                    <controls:Flame Plate="False" Ahead="0.37" Width="111" Height="111" Margin="59,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
+                                    <controls:Flame Plate="False" Ahead="0.83" Width="121" Height="121" Margin="265,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
+                                    <controls:Flame Plate="False" Ahead="0" Width="168" Height="168" Margin="136,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
+                                </Grid>
+                            </Viewbox>
+                            <StackPanel x:Name="Greeting" Margin="28,24,8,24" Spacing="6" VerticalAlignment="Center">
+                                <TextBlock x:Name="MoodText" Foreground="{ThemeResource NxHearthTextBrush}" FontFamily="{StaticResource NxDisplayFont}" FontSize="28" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
+                                <TextBlock x:Name="MoodStatus" Foreground="{ThemeResource NxHearthMutedBrush}" FontSize="13" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <!-- First run -->
+                            <StackPanel x:Name="WelcomeCard" Margin="28,22,8,22" Spacing="14" VerticalAlignment="Center" Visibility="Collapsed">
+                                <StackPanel Spacing="6">
+                                    <TextBlock x:Name="WelcomeTitle" Foreground="{ThemeResource NxHearthTextBrush}" FontFamily="{StaticResource NxDisplayFont}" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
+                                    <TextBlock x:Name="WelcomeText" Foreground="{ThemeResource NxHearthMutedBrush}" FontSize="13" TextWrapping="Wrap" />
                                 </StackPanel>
-                            </Grid>
-                        </Border>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button x:Name="WelcomeTidy" Content="{controls:T Text='Tidy my desktop'}" Style="{StaticResource AccentButtonStyle}" CornerRadius="8" Click="OnWelcomeTidy" />
+                                    <Button x:Name="WelcomeStartup" Content="{controls:T Text='Start with Windows'}" CornerRadius="8" Click="OnWelcomeStartup" />
+                                    <Button Content="{controls:T Text='Got it'}" Style="{StaticResource NxGhostButton}" Click="OnWelcomeDismiss" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
                         <StackPanel x:Name="FavoritesSection" Spacing="8">
                             <TextBlock Text="{controls:T Text='Favorites'}" Style="{StaticResource NxSection}" />
                             <GridView x:Name="FavoritesGrid"

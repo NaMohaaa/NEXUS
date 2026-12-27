@@ -44,6 +44,39 @@ public sealed class SetupRunnerTests : IDisposable
         Assert.NotEqual(0, await SetupRunner.RunAsync(locked, _folder.Path).WaitAsync(TimeSpan.FromSeconds(30)));
     }
 
+    /// <summary>Whoever can write to the folder could lead it somewhere else between the check and the start.</summary>
+    [Fact]
+    public async Task The_checked_file_is_started_wherever_the_folder_leads()
+    {
+        string real = _folder.Folder("real"), evil = _folder.Folder("evil"), link = _folder.File("Updates");
+        File.WriteAllText(Path.Combine(real, "setup.exe"), "checked");
+        File.WriteAllText(Path.Combine(evil, "setup.exe"), "evil");
+        LeadTo(real);
+        await using var setup = new FileStream(Path.Combine(link, "setup.exe"), FileMode.Open, FileAccess.Read, FileShare.Read);
+        Directory.Delete(link);
+        LeadTo(evil);
+        Assert.Equal("evil", File.ReadAllText(setup.Name));
+        Assert.Equal("checked", File.ReadAllText(Disk.RealPath(setup.SafeFileHandle)!));
+        Directory.Delete(link);
+
+        void LeadTo(string folder)
+        {
+            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", ["/c", "mklink", "/J", link, folder]) { CreateNoWindow = true })!;
+            process.WaitForExit();
+            Assert.Equal(0, process.ExitCode);
+        }
+    }
+
+    [Fact]
+    public void What_is_on_a_drive_that_is_not_there_is_not_gone()
+    {
+        Assert.False(Disk.IsGoneForGood(_folder.Path));
+        Assert.True(Disk.IsGoneForGood(_folder.File("nothing.exe")));
+        var free = Enumerable.Range('D', 23).Select(c => (char)c + ":\\").Except(DriveInfo.GetDrives().Select(d => d.Name)).Last();
+        Assert.False(Disk.IsGoneForGood(free + @"Apps\app.exe"));
+        Assert.False(Disk.IsGoneForGood(@"\\server.invalid\apps\app.exe"));
+    }
+
     [Fact]
     public async Task What_windows_does_not_start_is_an_error_for_the_user()
     {
